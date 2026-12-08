@@ -57,7 +57,7 @@ Each is for someone else's bug, and goes when the bug does.
 
 - **asyncmy's stubs** leave the parameters of `Cursor.execute`, `executemany` and `fetchmany` unannotated, so strict pyright rejects a call of them (`reportUnknownMemberType`). A query module on asyncmy calls them through a protocol of its own, `_typed(cur)` (`prelude` in `src/backend/pymysql.rs`).
   - Fixed upstream when, after an asyncmy upgrade, `cargo xtask verify --mutants` no longer catches "asyncmy's execute called without the bridge".
-  - Then remove the asynchronous half of `prelude` (`src/backend/pymysql.rs`), `Flavor::untyped` and `Body::typed` (`src/backend/dbapi.rs`), the names only they read (`src/python/vocabulary.rs`), the mutant and their specs; make the fixed release the minimum asyncmy (in the README), and re-bless.
+  - Then remove the asynchronous half of `prelude` (`src/backend/pymysql.rs`), `Flavor::untyped` and `Body::typed` (`src/backend/dbapi.rs`), the names only they read (`src/python/vocabulary.rs`), its pinned copy `ASYNCMY` (`tests/rust/support/prelude.rs`), the mutant and their specs; make the fixed release the minimum asyncmy (in the README), and re-bless.
 
 - **sqlc's SQLite parser** places each statement by characters but cuts the file by bytes, so after non-ASCII text every statement of the file is shifted and cut short ([sqlc#4235](https://github.com/sqlc-dev/sqlc/issues/4235)). We refuse such a file (`checked_queries` in `src/sqlc_typing/sqlc_fixes/mod.rs`).
   - Upstream added a [regression test](https://github.com/sqlc-dev/sqlc/pull/4568). On a sqlc upgrade, `sqlite_query_text` in `cargo xtask capture` flags when both statements around a non-ASCII comment reach us whole.

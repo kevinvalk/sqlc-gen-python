@@ -14,8 +14,8 @@ use sqlc_gen_python::config::Config;
 use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::plugin;
 use sqlc_gen_python::python::defines;
-use sqlc_gen_python::render;
 
+use super::prelude::definitions;
 use super::python::{fields, is_name, unparse};
 use execution::{runs_its_statement, sql_round_trips};
 use result::result_follows_sqlc;
@@ -34,8 +34,8 @@ pub(super) fn queries_follow_sqlc(
 ) {
     let (backend, asynchronous) = (config.backend, config.asynchronous);
     let (held, body) = (&body[prelude.clone()], &body[prelude.end..]);
-    if !holds_what_it_reads(held, &render::prelude(backend, asynchronous), body) {
-        problems.push("its prelude is not what it reads of the generator's".into());
+    if !holds_what_it_reads(held, &definitions(backend, asynchronous), body) {
+        problems.push("its prelude is not what it reads of its backend's".into());
     }
 
     let engine = Engine::of(request).expect("an engine generate accepted");
@@ -70,7 +70,7 @@ pub(super) fn queries_follow_sqlc(
             Ok(result) => result,
             Err(error) => return problems.push(format!("{}: {error}", query.name)),
         };
-        let signature = (connection_annotation.as_str(), takes, (config, engine));
+        let signature = (connection_annotation.as_str(), takes, (request, config));
         if function_follows_sqlc(query, function, &parameters, signature, problems) {
             runs_its_statement(
                 query,
@@ -102,7 +102,7 @@ pub(super) fn queries_follow_sqlc(
 }
 
 /// Whether a module holds exactly the definitions of the prelude that it reads, directly or through another, each as
-/// the generator writes it and in its order.
+/// pinned and in its order.
 fn holds_what_it_reads<'a>(held: &[Stmt], definitions: &'a [Stmt], body: &'a [Stmt]) -> bool {
     #[derive(Default)]
     struct Reads<'a>(BTreeSet<&'a str>);

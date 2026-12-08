@@ -113,6 +113,38 @@ pub fn array_problem(data_type: &str, is_parameter: bool, asyncpg: bool) -> Opti
         .map(|(_, problem)| *problem)
 }
 
+/// Types asyncpg cannot read inside a row: it decodes a row in binary, and has no binary decoder of these, so every read
+/// of a row with a column of one raises `UnsupportedClientFeatureError`. `tests/python/typemap_postgres.py` reads each
+/// type inside a row through every driver, and holds this list to what asyncpg does.
+const ASYNCPG_TEXT_ONLY: &[&str] = &[
+    "citext",
+    "hstore",
+    "lquery",
+    "ltree",
+    "ltxtquery",
+    "macaddr",
+    "macaddr8",
+    "money",
+    "regclass",
+    "tsvector",
+];
+
+/// Why a driver cannot read a column of `data_type`, or an array of it, inside a row, on a backend that may run on
+/// asyncpg when `asyncpg`. psycopg reads every type inside a row as it reads it alone.
+pub fn row_problem(data_type: &str, asyncpg: bool) -> Option<&'static str> {
+    (asyncpg && ASYNCPG_TEXT_ONLY.contains(&type_name(data_type).as_str()))
+        .then_some("asyncpg, which an async SQLAlchemy may run on, cannot decode inside a row")
+}
+
+/// `data_type` as a `regtype` names it, each part quoted, as PostgreSQL folds an unquoted name to lower case and reads
+/// a keyword (`user`) as one.
+pub fn regtype(data_type: &str) -> String {
+    let parts: Vec<String> = (data_type.split('.'))
+        .map(|part| format!("\"{}\"", part.replace('"', "\"\"")))
+        .collect();
+    parts.join(".")
+}
+
 /// The types of [`TYPES`] and the backends' maps that an extension creates, in whichever schema it was created in.
 const EXTENSIONS: &[&str] = &["citext", "hstore", "lquery", "ltree", "ltxtquery"];
 

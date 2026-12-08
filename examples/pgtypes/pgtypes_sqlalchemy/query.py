@@ -217,7 +217,7 @@ _LIST_ARRAYS: Final = sqlalchemy.text(
 
 
 def list_arrays(connection: sqlalchemy.Connection) -> list[models.Array]:
-    _register_types(connection, "citext", "lquery", "ltree")
+    _register_types(connection, '"citext"', '"lquery"', '"ltree"')
     return [models.Array.from_row(row) for row in connection.execute(_LIST_ARRAYS)]
 
 
@@ -225,7 +225,7 @@ def list_arrays(connection: sqlalchemy.Connection) -> list[models.Array]:
 def stream_list_arrays(
     connection: sqlalchemy.Connection,
 ) -> Generator[Iterator[models.Array], None, None]:
-    _register_types(connection, "citext", "lquery", "ltree")
+    _register_types(connection, '"citext"', '"lquery"', '"ltree"')
     with connection.execute(
         _LIST_ARRAYS, execution_options={"stream_results": True}
     ) as cur:

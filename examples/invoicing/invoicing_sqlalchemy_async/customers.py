@@ -72,7 +72,7 @@ async def create_customer(
     | float
     | None = None,
 ) -> models.Customer | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (
         await connection.execute(
             _CREATE_CUSTOMER,
@@ -97,7 +97,7 @@ _GET_CUSTOMER: Final = sqlalchemy.text(
 async def get_customer(
     connection: AsyncConnection, *, id: UUID
 ) -> models.Customer | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (await connection.execute(_GET_CUSTOMER, {"id": id})).one_or_none()
     return None if row is None else models.Customer.from_row(row)
 
@@ -139,7 +139,7 @@ async def get_customer_by_name(
     connection: AsyncConnection, *, name: str
 ) -> models.Customer | None:
     """Names are not unique: more than one match is an error, never a guess."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (
         await connection.execute(_GET_CUSTOMER_BY_NAME, {"name": name})
     ).one_or_none()
@@ -171,7 +171,7 @@ async def get_accepted_methods(
     """PostgreSQL names this column `coalesce`, and sqlc nothing. It is cast, as
     sqlc types a coalesce as its first argument whatever the others are.
     """
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     value = (
         await connection.execute(_GET_ACCEPTED_METHODS, {"id": id})
     ).scalar_one_or_none()
@@ -213,7 +213,7 @@ async def compare_accepted_methods(
     connection: AsyncConnection, *, first: UUID, second: UUID
 ) -> CompareAcceptedMethodsRow | None:
     """Two columns of one name, as when merging two customers."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (
         await connection.execute(
             _COMPARE_ACCEPTED_METHODS, {"first": first, "second": second}
@@ -244,7 +244,7 @@ async def search_customers(
     connection: AsyncConnection, *, query: str
 ) -> list[models.Customer]:
     """Case-insensitive search on name or email."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     return [
         models.Customer.from_row(row)
         for row in await connection.execute(_SEARCH_CUSTOMERS, {"query": query})
@@ -256,7 +256,7 @@ async def stream_search_customers(
     connection: AsyncConnection, *, query: str
 ) -> AsyncGenerator[AsyncIterator[models.Customer], None]:
     """Case-insensitive search on name or email."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with connection.stream(_SEARCH_CUSTOMERS, {"query": query}) as cur:
         yield (models.Customer.from_row(row) async for row in cur)
 
@@ -402,7 +402,7 @@ async def merge_customer_metadata(
     id: UUID,
 ) -> models.Customer | None:
     """A partial update: what is NULL leaves its column as it is, and a document merges into the stored one"""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (
         await connection.execute(
             _MERGE_CUSTOMER_METADATA, {"metadata": metadata, "email": email, "id": id}
@@ -476,7 +476,7 @@ class ListLastEmailsByNameRow:
 async def list_last_emails_by_name(
     connection: AsyncConnection,
 ) -> list[ListLastEmailsByNameRow]:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     return [
         ListLastEmailsByNameRow.from_row(row)
         for row in await connection.execute(_LIST_LAST_EMAILS_BY_NAME)
@@ -487,7 +487,7 @@ async def list_last_emails_by_name(
 async def stream_list_last_emails_by_name(
     connection: AsyncConnection,
 ) -> AsyncGenerator[AsyncIterator[ListLastEmailsByNameRow], None]:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with connection.stream(_LIST_LAST_EMAILS_BY_NAME) as cur:
         yield (ListLastEmailsByNameRow.from_row(row) async for row in cur)
 

@@ -311,13 +311,21 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
     true
 }
 
-/// How many items the statement's result list holds, where it has one list we read.
-pub(super) fn listed(tokens: &[Token], engine: Engine) -> Option<usize> {
+/// Whether the statement may give `table`'s name to another relation: a CTE, or a source that is another table, a
+/// subquery or a function (case-insensitively, as PostgreSQL folds an unquoted alias). Any statement whose sources we
+/// do not read may.
+pub(super) fn renames(tokens: &[Token], engine: Engine, table: &str) -> bool {
     let branches = branches(&leveled(tokens));
     let [branch] = branches.as_slice() else {
-        return None;
+        return true;
     };
-    Some(Branch::read(branch, &aggregates(engine))?.expressions().count())
+    // Which sources an outer join or an aggregate of no rows leaves without a row does not matter to their names
+    let read = list(branch).and_then(|range| sources_of(branch, &branch[range.end..], false, engine));
+    let Some((ctes, sources)) = read else {
+        return true;
+    };
+    let spells = |name: &String| name.eq_ignore_ascii_case(table);
+    ctes.iter().any(spells) || sources.iter().any(|source| source.alias.as_ref().is_some_and(spells))
 }
 
 pub(super) fn present_tables(tokens: &[Token], engine: Engine) -> Vec<String> {
@@ -391,11 +399,12 @@ fn sources_of(
     // What the statement writes, then what it reads beside it
     let (target, read): (&[Leveled], &[Leveled]) = match verb {
         "select" => {
-            let read = match tail {
-                [(_, _, from), read @ ..] if is(from, &["from"]) => read,
-                // Without a `FROM` there is nothing to read, but one after an `INTO` is one we do not
-                _ if top(tail, &["from"]).is_none() => &[],
-                _ => return None,
+            // Without a `FROM` there is nothing to read, but one after an `INTO` is one we do not. One after what we took
+            // as the end of the list still is, as MySQL and SQLite allow a column named as a clause (`offset`).
+            let read = match top(tail, &["from", "into"]) {
+                None => &[][..],
+                Some(at) if is(tail[at].2, &["from"]) => &tail[at + 1..],
+                Some(_) => return None,
             };
             let (read, after) = read.split_at(top(read, ENDS).unwrap_or(read.len()));
             // A join after what we took as the end of the clause means it was none, as MySQL and SQLite allow a column
@@ -428,6 +437,12 @@ const QUERY: &[&str] = &["select", "with", "values"];
 /// Whether `inner`, what parentheses hold, is a statement, possibly in parentheses of its own with at most what orders
 /// or limits it after them.
 fn is_statement(mut inner: &[Leveled]) -> bool {
+    // We look past the parentheses for the statement's first word before we close any of them, as most parentheses hold
+    // none, and closing every one again at each level we are asked about takes time cubic in how deep they nest
+    let opened = inner.iter().take_while(|&&(_, _, t)| t == "(").count();
+    if !inner.get(opened).is_some_and(|&(_, _, first)| is(first, QUERY)) {
+        return false;
+    }
     // A loop and not recursion, for the same reason as in `branches`
     loop {
         match (inner, parenthesised(inner)) {
@@ -813,6 +828,9 @@ struct Source {
     alias: Option<String>,
     /// Whether an outer join may leave it without a row.
     outer: bool,
+    /// Whether a `USING` or `NATURAL` join merges a column of it with another source's of the same name, which `*`
+    /// then lists once.
+    merged: bool,
 }
 
 /// The sources a `FROM` clause names, each `outer` if a join may leave it without a row: what a `LEFT` join brings,
@@ -885,6 +903,7 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
                 table,
                 schema,
                 outer,
+                merged: false,
             });
             continue;
         }
@@ -900,6 +919,9 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
             next = Some((at + 1, false));
         } else if is(token, &["on", "using"]) {
             awaits_on = false;
+            if let Some(source) = sources.last_mut() {
+                source.merged |= is(token, &["using"]);
+            }
         } else if is(token, &["join", "straight_join"]) && !(at > 0 && is(from[at - 1].2, &["for"])) {
             let sides: Vec<&str> = (from[..at].iter().rev())
                 .take_while(|&&(d, _, t)| d == 0 && is(t, SIDES))
@@ -911,6 +933,9 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
             }
             if side("right") || side("full") {
                 (sources[joined..].iter_mut()).for_each(|source| source.outer = true);
+            }
+            if let Some(source) = sources.last_mut() {
+                source.merged |= side("natural");
             }
             awaits_on = !side("cross") && !side("natural");
             next = Some((at + 1, side("left") || side("full")));

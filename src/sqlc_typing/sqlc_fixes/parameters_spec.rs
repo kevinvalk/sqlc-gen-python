@@ -260,6 +260,57 @@ fn a_parameter_that_a_case_compares_or_tests_needs_its_own_type() {
 }
 
 #[test]
+fn a_case_parameter_already_of_the_type_its_case_tests_or_compares_it_as_is_right() {
+    // sqlc types the parameter by the column, `SET flag = CASE ...` or `SET label = CASE ...`, as it reports
+    let set = |engine: Engine, sql: &str, data_type: &str| {
+        let column = plugin::Column {
+            table: Some(plugin::Identifier {
+                name: "t".into(),
+                ..Default::default()
+            }),
+            ..column("c", data_type, false)
+        };
+        check_parameters(
+            engine,
+            &plugin::Query {
+                params: vec![param(1, column)],
+                ..query(":exec", &format!("UPDATE t SET {sql} END"))
+            },
+        )
+    };
+    // A searched `CASE` tests a bool, and PostgreSQL types the operand of a simple one `text`, which compares with a
+    // string as a string on every engine
+    for (engine, sql, data_type) in [
+        (Engine::PostgreSql, "flag = CASE WHEN $1 THEN true ELSE flag", "bool"),
+        (
+            Engine::PostgreSql,
+            "flag = CASE WHEN NOT $1 THEN true ELSE flag",
+            "bool",
+        ),
+        (Engine::Sqlite, "flag = CASE WHEN ? THEN 1 ELSE flag", "BOOLEAN"),
+        (
+            Engine::PostgreSql,
+            "label = CASE $1 WHEN 'a' THEN 'x' WHEN 'b' THEN 'y' ELSE label",
+            "text",
+        ),
+        (Engine::MySql, "label = CASE ? WHEN 'a' THEN 'x' ELSE label", "varchar"),
+    ] {
+        set(engine, sql, data_type).unwrap_or_else(|error| panic!("{engine:?}: {sql}: {error}"));
+    }
+    // A string compared with a number, a value a simple `CASE` compares with its operand, which takes the operand's
+    // type, and an operand compared with what we cannot tell the type of
+    for (sql, data_type) in [
+        ("label = CASE $1 WHEN 1 THEN 'x' ELSE label", "text"),
+        ("flag = CASE n WHEN $1 THEN true ELSE flag", "bool"),
+        ("label = CASE $1 WHEN other THEN 'x' ELSE label", "text"),
+        ("label = CASE WHEN $1 THEN 'x' ELSE label", "text"),
+    ] {
+        let error = error_of(set(Engine::PostgreSql, sql, data_type));
+        assert!(error.contains("but the CASE compares or tests it"), "{sql}: {error}");
+    }
+}
+
+#[test]
 fn a_postgres_parameter_needs_its_own_type_when_its_operand_differs() {
     for (comparison, ty) in [
         ("issued + $1", "date"),

@@ -120,7 +120,7 @@ async def list_invoice_payment_methods(
     connection: psycopg.AsyncConnection[Any], *, invoice_id: UUID
 ) -> list[models.BillingPaymentMethod]:
     """An unnamed column: PostgreSQL names it `array`, and sqlc nothing."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_LIST_INVOICE_PAYMENT_METHODS, (invoice_id,))
         match await cur.fetchmany(2):

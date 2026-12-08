@@ -10,6 +10,7 @@ use super::types;
 use crate::engine::{Engine, Kind, Token, placeholders};
 use crate::plugin;
 use crate::problem::Problem;
+use crate::python::Type;
 use crate::sqlc_typing::tokens::{Leveled, column, is, is_name, is_name_at, leveled, parenthesised};
 
 fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
@@ -78,24 +79,13 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
             };
         }
 
-        // The `CASE` keyword before the operand, at its depth or outside it and past a `CASE ... END` within, opens
-        // what the `CASE` compares or tests, or a branch
-        let (mut level, mut ends) = (leveled[start].0, 0usize);
-        let is_in_test = (0..start).rev().find_map(|i| {
-            let (depth, _, word) = leveled[i];
-            level = level.min(depth);
-            if depth > level || is_name_at(&leveled, i) {
-                None
-            } else if is(word, &["end"]) {
-                ends += 1;
-                None
-            } else if is(word, &["case"]) && ends > 0 {
-                ends -= 1;
-                None
-            } else {
-                (ends == 0 && is(word, &["case", "when", "then", "else"])).then(|| is(word, &["case", "when"]))
-            }
-        }) == Some(true);
+        // The `CASE` keyword before the operand opens what the `CASE` compares or tests, or a branch
+        let opener = keyword_before(&leveled, start, &["case", "when", "then", "else"]);
+        let case = opener.and_then(|at| match text(at).to_ascii_lowercase().as_str() {
+            "case" => Some(at),
+            "when" => keyword_before(&leveled, at, &["case"]),
+            _ => None,
+        });
 
         // `BETWEEN`'s own `AND` compares, and `IS NULL` takes a value of any type
         let between = |and: usize| {
@@ -111,10 +101,23 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
         let column = (parameters.iter().enumerate())
             .find(|&(position, parameter)| bind_number(engine, position, parameter) == number)
             .and_then(|(_, parameter)| parameter.column.as_ref());
-        if is_in_test
+        // A tested parameter of a bool type, or a compared operand of a str type that each `WHEN` compares with a
+        // string, is right: PostgreSQL types the operand `text`, and every engine compares two strings as strings
+        let right = |column: &plugin::Column| match case.map(|case| (is(text(case + 1), &["when"]), case)) {
+            Some((true, _)) => matches!(engine.scalar_type(column), Some(Type::BOOL | Type::BOOL_FROM_INT)),
+            Some((false, case)) if opener == Some(case) => {
+                engine.scalar_type(column) == Some(Type::STR)
+                    && compared_values(&leveled, case)
+                        .iter()
+                        .all(|value| matches!(value, [(_, Kind::String, _)]))
+            }
+            _ => false,
+        };
+        if case.is_some()
             && is_tested
             && let Some(column) = column
             && !types::is_guess(engine, column, true)
+            && !right(column)
         {
             bail!(Problem::new(
                 format!(
@@ -127,6 +130,49 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
         }
     }
     Ok(())
+}
+
+/// The nearest of `words` before `at`, at `at`'s depth or outside it, past each `CASE ... END` within.
+fn keyword_before(leveled: &[Leveled], at: usize, words: &[&str]) -> Option<usize> {
+    let (mut level, mut ends) = (leveled[at].0, 0usize);
+    (0..at).rev().find(|&i| {
+        let (depth, _, word) = leveled[i];
+        level = level.min(depth);
+        if depth > level || is_name_at(leveled, i) {
+            return false;
+        }
+        if is(word, &["end"]) {
+            ends += 1;
+        } else if is(word, &["case"]) && ends > 0 {
+            ends -= 1;
+            return false;
+        }
+        ends == 0 && is(word, words)
+    })
+}
+
+/// What each `WHEN` of the `CASE` at `case` compares its operand with, past each `CASE ... END` within.
+fn compared_values<'a, 't>(leveled: &'a [Leveled<'t>], case: usize) -> Vec<&'a [Leveled<'t>]> {
+    let depth = leveled[case].0;
+    let (mut values, mut when, mut cases) = (Vec::new(), None, 0usize);
+    for (i, &(level, _, word)) in leveled.iter().enumerate().skip(case + 1) {
+        if level != depth || is_name_at(leveled, i) {
+            continue;
+        }
+        if is(word, &["case"]) {
+            cases += 1;
+        } else if is(word, &["end"]) {
+            let Some(inner) = cases.checked_sub(1) else { break };
+            cases = inner;
+        } else if cases > 0 {
+            continue;
+        } else if is(word, &["when"]) {
+            when = Some(i + 1);
+        } else if is(word, &["then"]) {
+            values.extend(when.take().map(|from| &leveled[from..i]));
+        }
+    }
+    values
 }
 
 /// Plain placeholders compared positionally to columns in a PostgreSQL row comparison. A cast on the

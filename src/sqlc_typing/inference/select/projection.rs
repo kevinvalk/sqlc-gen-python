@@ -139,13 +139,16 @@ impl Read<'_> {
             let sources = branch.sources.as_ref().map(|(_, sources)| sources.as_slice());
             // A column we cannot place among derived rows, in a `FROM` we did not read, or of a qualifier no source
             // spells (of a `FROM` we did not read as it is written), may be any of theirs, an outer join's among them.
-            // So may one of a table we do not know (`pg_class`), where an outer join may leave that without a row.
+            // So may one of rows we did not read (a subquery in a join's parentheses, a function), and one of a table
+            // we do not know (`pg_class`) where an outer join may leave that without a row.
             let unplaced = |parts: &[&str], sources: &[Source]| {
                 let qualifier = parts.iter().rev().nth(1).map(|qualifier| unquoted(qualifier));
                 let spelled = |source: &Source| {
                     qualifier.is_none() || source.alias.as_ref().or(source.table.as_ref()) == qualifier.as_ref()
                 };
-                let unknown = |source: &Source| source.outer && spelled(source) && self.table(source).is_none();
+                let unknown = |source: &Source| {
+                    spelled(source) && self.table(source).is_none() && (source.outer || source.table.is_none())
+                };
                 sources
                     .iter()
                     .any(|source| self.derived(source, &local).is_some() || unknown(source))
@@ -189,6 +192,10 @@ impl Read<'_> {
                 let (expression, alias) = aliased(tokens);
                 if let [(_, _, "*")] | [(_, _, _), (_, _, "."), (_, _, "*")] = expression {
                     let qualifier = (expression.len() == 3).then(|| unquoted(expression[0].2));
+                    // PostgreSQL lists a merged column once, before the rest of each side, which we do not model
+                    if qualifier.is_none() && sources?.iter().any(|source| source.merged) {
+                        return None;
+                    }
                     for source in sources? {
                         let exposed = source.alias.as_ref().or(source.table.as_ref());
                         if qualifier.is_some() && qualifier.as_ref() != exposed {
@@ -421,9 +428,9 @@ impl Read<'_> {
             let literal = |&(kind, _): &(Kind, &str)| matches!(kind, Kind::String | Kind::Number);
             return nullable(!case_literals(tokens).is_some_and(|values| values.iter().all(literal)));
         }
-        if let Some(at) =
-            (tokens.iter()).position(|&(d, _, t)| d == level && is(t, &["and", "or", "like", "ilike", "in", "between"]))
-        {
+        // An operator within a `CASE` is its condition's or its branch's, not one of the whole
+        let operator = |words: &[&str]| operators(tokens).find(|&at| is(tokens[at].2, words));
+        if let Some(at) = operator(&["and", "or", "like", "ilike", "in", "between"]) {
             return Field {
                 item: Item::nullable(
                     is(tokens[at].2, &["in", "between"])
@@ -439,7 +446,7 @@ impl Read<'_> {
                 ..valued("bool")
             };
         }
-        if let Some(at) = tokens.iter().position(|&(d, _, t)| d == level && is(t, &["is"])) {
+        if let Some(at) = operator(&["is"]) {
             let tested = &tokens[at + 1..];
             let truth = match tested {
                 [(_, _, not), truth @ ..] if is(not, &["not"]) => truth,
@@ -449,13 +456,9 @@ impl Read<'_> {
                 return valued("bool");
             }
         }
-        if let Some(at) = tokens.iter().position(|&(d, _, t)| {
-            d == level
-                && matches!(
-                    t,
-                    "+" | "-" | "*" | "/" | "%" | "||" | "=" | "<>" | "!=" | "<" | ">" | "<=" | ">=" | "!"
-                )
-        }) && at > 0
+        if let Some(at) = operator(&[
+            "+", "-", "*", "/", "%", "||", "=", "<>", "!=", "<", ">", "<=", ">=", "!",
+        ]) && at > 0
         {
             let op = tokens[at].2;
             // SQLite's and MySQL's lexers read `>=`, `<>` and `!=` as two tokens
@@ -630,12 +633,28 @@ fn aggregate_input<'b, 't>(arguments: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
     &arguments[..order.unwrap_or(arguments.len())]
 }
 
+/// Where `tokens` stand at their own level, outside every `CASE` and its `END`.
+fn operators<'b>(tokens: &'b [Leveled]) -> impl Iterator<Item = usize> + 'b {
+    let level = tokens.first().map_or(0, |&(d, _, _)| d);
+    let mut open = 0usize;
+    (0..tokens.len()).filter(move |&at| {
+        if tokens[at].0 != level || is_name_at(tokens, at) {
+            return false;
+        }
+        open += usize::from(is(tokens[at].2, &["case"]));
+        let outside = open == 0;
+        open -= usize::from(is(tokens[at].2, &["end"]) && open > 0);
+        outside
+    })
+}
+
 /// Whether `tokens` are one pair of parentheses or brackets and what it holds.
 fn closes(tokens: &[Leveled]) -> bool {
     let [(depth, _, "(" | "["), held @ ..] = tokens else {
         return false;
     };
-    held.iter().position(|&(d, _, t)| d == *depth && matches!(t, ")" | "]")) == Some(held.len() - 1)
+    (held.iter().position(|&(d, _, t)| d == *depth && matches!(t, ")" | "]")))
+        .is_some_and(|close| close + 1 == held.len())
 }
 
 fn renamed(mut fields: Option<Vec<Field>>, names: Option<&[Leveled]>) -> Option<Vec<Field>> {

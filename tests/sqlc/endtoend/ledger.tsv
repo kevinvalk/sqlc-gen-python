@@ -2303,18 +2303,18 @@ omit_sqlc_version/request.managed-db.json	psycopg_async	error:2 problems: query.
 omit_sqlc_version/request.managed-db.json	sqlalchemy	error:2 problems: query.sql: query "GetAuthor": parameter $1 ("id") has a type sqlc could not infer query.sql: query "DeleteAuthor": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_sqlc_version/request.managed-db.json	sqlalchemy_async	error:2 problems: query.sql: query "GetAuthor": parameter $1 ("id") has a type sqlc could not infer query.sql: query "DeleteAuthor": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_sqlc_version/request.managed-db.json	unknown_any	ok	30afe242
-omit_unused_structs/postgresql/stdlib/request.json	exact_names	ok	bb059951
-omit_unused_structs/postgresql/stdlib/request.json	psycopg	ok	4e7304b9
-omit_unused_structs/postgresql/stdlib/request.json	psycopg_async	ok	70577363
-omit_unused_structs/postgresql/stdlib/request.json	sqlalchemy	ok	bb059951
-omit_unused_structs/postgresql/stdlib/request.json	sqlalchemy_async	ok	cd41dee6
-omit_unused_structs/postgresql/stdlib/request.json	unknown_any	ok	c53607d9
+omit_unused_structs/postgresql/stdlib/request.json	exact_names	ok	ff22d0b7
+omit_unused_structs/postgresql/stdlib/request.json	psycopg	ok	516d9f5e
+omit_unused_structs/postgresql/stdlib/request.json	psycopg_async	ok	79af2f0a
+omit_unused_structs/postgresql/stdlib/request.json	sqlalchemy	ok	ff22d0b7
+omit_unused_structs/postgresql/stdlib/request.json	sqlalchemy_async	ok	e3b5a1ec
+omit_unused_structs/postgresql/stdlib/request.json	unknown_any	ok	cb04414b
 omit_unused_structs/postgresql/stdlib/request.managed-db.json	exact_names	error:4 problems: query.sql: query "query_param_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_sqlc_embed_table": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_unused_structs/postgresql/stdlib/request.managed-db.json	psycopg	error:4 problems: query.sql: query "query_param_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_sqlc_embed_table": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_unused_structs/postgresql/stdlib/request.managed-db.json	psycopg_async	error:4 problems: query.sql: query "query_param_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_sqlc_embed_table": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_unused_structs/postgresql/stdlib/request.managed-db.json	sqlalchemy	error:4 problems: query.sql: query "query_param_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_sqlc_embed_table": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
 omit_unused_structs/postgresql/stdlib/request.managed-db.json	sqlalchemy_async	error:4 problems: query.sql: query "query_param_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_return_struct_enum_table": parameter $1 ("id") has a type sqlc could not infer query.sql: query "query_sqlc_embed_table": parameter $1 ("id") has a type sqlc could not infer add a cast, as @id::<type>, or sqlc.narg('id')::<type> if it can be NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked	-
-omit_unused_structs/postgresql/stdlib/request.managed-db.json	unknown_any	ok	dafdd1a9
+omit_unused_structs/postgresql/stdlib/request.managed-db.json	unknown_any	ok	5183dfe4
 on_duplicate_key_update/mysql/request.json	exact_names	ok	6ff666c7
 on_duplicate_key_update/mysql/request.json	pymysql	ok	5d514ea4
 on_duplicate_key_update/mysql/request.json	pymysql_async	ok	b9f52310
@@ -3065,24 +3065,24 @@ select_subquery_alias/postgresql/pgx/request.managed-db.json	psycopg_async	error
 select_subquery_alias/postgresql/pgx/request.managed-db.json	sqlalchemy	error:query.sql: query "FindWallets": column "total_balance" comes from a derived expression whose type sqlc cannot establish; cast the expression in its SELECT; or set unknown_type: Any to leave it unchecked	-
 select_subquery_alias/postgresql/pgx/request.managed-db.json	sqlalchemy_async	error:query.sql: query "FindWallets": column "total_balance" comes from a derived expression whose type sqlc cannot establish; cast the expression in its SELECT; or set unknown_type: Any to leave it unchecked	-
 select_subquery_alias/postgresql/pgx/request.managed-db.json	unknown_any	ok	3517505f
-select_subquery_no_alias/mysql/request.json	exact_names	ok	767156a7
-select_subquery_no_alias/mysql/request.json	pymysql	ok	ccd9e74b
-select_subquery_no_alias/mysql/request.json	pymysql_async	ok	bf4b3359
-select_subquery_no_alias/mysql/request.json	sqlalchemy	ok	767156a7
-select_subquery_no_alias/mysql/request.json	sqlalchemy_async	ok	80a5e33a
-select_subquery_no_alias/mysql/request.json	unknown_any	ok	1a7a59c8
-select_subquery_no_alias/postgres/stdlib/request.json	exact_names	ok	767156a7
-select_subquery_no_alias/postgres/stdlib/request.json	psycopg	ok	2a3caf28
-select_subquery_no_alias/postgres/stdlib/request.json	psycopg_async	ok	3ef47e9e
-select_subquery_no_alias/postgres/stdlib/request.json	sqlalchemy	ok	767156a7
-select_subquery_no_alias/postgres/stdlib/request.json	sqlalchemy_async	ok	80a5e33a
-select_subquery_no_alias/postgres/stdlib/request.json	unknown_any	ok	1a7a59c8
-select_subquery_no_alias/sqlite/request.json	exact_names	ok	767156a7
-select_subquery_no_alias/sqlite/request.json	sqlalchemy	ok	767156a7
-select_subquery_no_alias/sqlite/request.json	sqlalchemy_async	ok	80a5e33a
-select_subquery_no_alias/sqlite/request.json	sqlite3	ok	305bea8a
-select_subquery_no_alias/sqlite/request.json	sqlite3_async	ok	00fabb21
-select_subquery_no_alias/sqlite/request.json	unknown_any	ok	1a7a59c8
+select_subquery_no_alias/mysql/request.json	exact_names	ok	8fa8c27c
+select_subquery_no_alias/mysql/request.json	pymysql	ok	05f9ccd6
+select_subquery_no_alias/mysql/request.json	pymysql_async	ok	2ea7b801
+select_subquery_no_alias/mysql/request.json	sqlalchemy	ok	8fa8c27c
+select_subquery_no_alias/mysql/request.json	sqlalchemy_async	ok	d6f88f39
+select_subquery_no_alias/mysql/request.json	unknown_any	ok	aa459bb9
+select_subquery_no_alias/postgres/stdlib/request.json	exact_names	ok	8fa8c27c
+select_subquery_no_alias/postgres/stdlib/request.json	psycopg	ok	f6576d4c
+select_subquery_no_alias/postgres/stdlib/request.json	psycopg_async	ok	8f00016d
+select_subquery_no_alias/postgres/stdlib/request.json	sqlalchemy	ok	8fa8c27c
+select_subquery_no_alias/postgres/stdlib/request.json	sqlalchemy_async	ok	d6f88f39
+select_subquery_no_alias/postgres/stdlib/request.json	unknown_any	ok	aa459bb9
+select_subquery_no_alias/sqlite/request.json	exact_names	ok	8fa8c27c
+select_subquery_no_alias/sqlite/request.json	sqlalchemy	ok	8fa8c27c
+select_subquery_no_alias/sqlite/request.json	sqlalchemy_async	ok	d6f88f39
+select_subquery_no_alias/sqlite/request.json	sqlite3	ok	11440ebb
+select_subquery_no_alias/sqlite/request.json	sqlite3_async	ok	ecb744d2
+select_subquery_no_alias/sqlite/request.json	unknown_any	ok	aa459bb9
 select_system/pgx/request.managed-db.json	exact_names	error:query.sql: query "GetSystemColumns": column "xmin" has type "xid", which has no verified Python mapping; name its Python type with an override (db_type "xid"), or, for a domain, declare the column with its base type and a CHECK constraint; or set unknown_type: Any to leave it unchecked	-
 select_system/pgx/request.managed-db.json	psycopg	ok	3a372899
 select_system/pgx/request.managed-db.json	psycopg_async	ok	b8741179

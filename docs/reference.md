@@ -15,6 +15,8 @@ asyncpg has no backend of its own: pass a SQLAlchemy async connection.
 
 psycopg reads an array of a type outside PostgreSQL's own, an extension's such as `citext` or your own enum, as its text until the type is registered on the connection. So a function that reads one registers its types first, once per connection, with one query to the catalog per type, as [psycopg recommends](https://www.psycopg.org/psycopg3/docs/basic/pgtypes.html). On SQLAlchemy it does so on the psycopg connection underneath, so such a module imports psycopg. asyncpg returns a broken item for an empty string in an array of `citext`, `ltree` or `lquery`, so async SQLAlchemy refuses those arrays: use the `psycopg` backend, or cast the array to `text[]`.
 
+A connection keeps the types it registered as they were, columns of a row type included. So after a migration that changes a table you read as a row type, reconnect, or dispose of the pool, before reading it again. And as registering runs in a savepoint of its own, do not share one async connection among tasks that run at once, as you would not for any other query.
+
 ## Rows and parameters
 
 A `:one` that finds no row returns `None`, and one that finds a second row raises. With `raise_on_none` the missing row raises too. On SQLAlchemy those are `NoResultFound` and `MultipleResultsFound`, on the other backends `models.NoRowError` and `models.MultipleRowsError`. Without `raise_on_none`, a `:one` of a single nullable column returns `None` for no row and for a NULL alike.

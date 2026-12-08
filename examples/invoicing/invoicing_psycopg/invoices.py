@@ -199,8 +199,10 @@ def get_invoice_document(
     """An invoice with its lines, payments and customer in one row, each a row of
     its table and so its model: an array of a table's row type, once cast.
     """
-    _register_types(connection, "billing.payment_method")
-    _register_composites(connection, "billing.payments", "customers", "line_items")
+    _register_types(connection, '"billing"."payment_method"')
+    _register_composites(
+        connection, '"billing"."payments"', '"customers"', '"line_items"'
+    )
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_INVOICE_DOCUMENT, (id,))
         match cur.fetchmany(2):
@@ -233,7 +235,7 @@ class GetInvoiceWithCustomerRow:
 def get_invoice_with_customer(
     connection: psycopg.Connection[Any], *, id: UUID
 ) -> GetInvoiceWithCustomerRow:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_INVOICE_WITH_CUSTOMER, (id,))
         match cur.fetchmany(2):
@@ -885,7 +887,7 @@ _LIST_CUSTOMER_INVOICE_STATUSES: Final = """SELECT ARRAY(
 def list_customer_invoice_statuses(
     connection: psycopg.Connection[Any], *, customer_id: UUID
 ) -> list[models.InvoiceStatus]:
-    _register_types(connection, "invoice_status")
+    _register_types(connection, '"invoice_status"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_LIST_CUSTOMER_INVOICE_STATUSES, (customer_id,))
         match cur.fetchmany(2):
@@ -908,7 +910,7 @@ def get_legacy_invoice_statuses(
     """The statuses of an invoice of the system we replaced: a type of its own,
     though named as ours.
     """
-    _register_types(connection, "legacy.invoice_status")
+    _register_types(connection, '"legacy"."invoice_status"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_LEGACY_INVOICE_STATUSES, (number,))
         match cur.fetchmany(2):

@@ -5,7 +5,9 @@ Every type in the generator's map (``TYPES`` in ``src/engine/postgresql/types.rs
 cannot have a column of a type outside the map or it would not generate. So its columns are the map. We select each of
 ``EDGES`` through psycopg and asyncpg, alone and inside arrays as deep as a column has, and the value must inhabit the
 annotation exactly (``deep.check``) or the driver must raise. JSON is annotated ``object``, which every value inhabits,
-so it must also be the decoded document. We then bind the value back through the same driver, and when PostgreSQL does not read it
+so it must also be the decoded document. A table's row type reads its columns inside a row, so we read each edge there
+too, where it must be what it is alone, unless asyncpg cannot decode the type inside a row (``ASYNCPG_TEXT_ONLY``), or
+SQLAlchemy converts it (a range), as the generator refuses a row of either. We then bind the value back through the same driver, and when PostgreSQL does not read it
 as the value it sent, the edge is **lossy** (``'1 mon'`` comes back as 30 days): a property of the driver worth knowing,
 not a wrong annotation.
 """
@@ -20,6 +22,7 @@ from typing import Any
 
 import sqlalchemy
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo, register_composite
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import servers
@@ -34,6 +37,10 @@ PGTYPES = "pgtypes_sqlalchemy"  # The generated models of that schema, whose ann
 # Each driver as the document names it, and as SQLAlchemy does.
 DRIVERS = {"psycopg": "psycopg", "asyncpg": "asyncpg"}
 TIMEZONE = "Europe/Amsterdam"  # Not UTC, as that would hide what a driver does with the session's TimeZone
+# Keep in sync with `ASYNCPG_TEXT_ONLY` in src/engine/postgresql/types.rs, which refuses a row with a column of one.
+ASYNCPG_TEXT_ONLY = {
+    "citext", "hstore", "lquery", "ltree", "ltxtquery", "macaddr", "macaddr8", "money", "regclass", "tsvector",
+}  # fmt: skip
 
 # NULL, the extremes, NaN and infinities, empty and unicode values of each type, as SQL expressions.
 EDGES: dict[str, tuple[str, ...]] = {
@@ -105,6 +112,13 @@ def spelt(pg: Pg) -> str:
     return pg.name + "[]" * pg.dims
 
 
+def row_type(pg: Pg) -> str:
+    """The row type we read the type inside: of a column of it, and one more, as psycopg reads a row of one NULL column
+    as a row of none (the generator refuses such a row).
+    """
+    return f'"row of {spelt(pg)}"'
+
+
 def probe(server: sqlalchemy.URL) -> Section:
     """Probe every type of a column of the generated pgtypes models, at every array depth a column has.
 
@@ -134,14 +148,17 @@ def probe(server: sqlalchemy.URL) -> Section:
                     if annotations.setdefault(key, annotation) != annotation:
                         message = f"{PGTYPES}: {column.pg.name} is annotated two ways"
                         raise LookupError(message)
-        engine.dispose()
 
-        probes = [
-            (pg, Probe(spelt(pg), annotation))
-            for pg, annotation in (
-                (Pg(name, dims), annotation) for (name, dims), annotation in sorted(annotations.items())
-            )
-        ]
+            probes = [
+                (pg, Probe(spelt(pg), annotation))
+                for pg, annotation in (
+                    (Pg(name, dims), annotation) for (name, dims), annotation in sorted(annotations.items())
+                )
+            ]
+            for pg, _ in probes:
+                connection.exec_driver_sql(f"CREATE TYPE {row_type(pg)} AS (v {spelt(pg)}, k int)")
+            connection.commit()
+        engine.dispose()
         for driver in DRIVERS:
             asyncio.run(_drive(url, driver, probes))
 
@@ -167,6 +184,10 @@ async def _drive(url: sqlalchemy.URL, driver: str, probes: list[Typed]) -> None:
             for name in EXTENSIONS:
                 if (info := await aw(TypeInfo.fetch(raw, name))) is not None:
                     info.register(raw)
+            # As generated code registers a row type, by position
+            for pg, _ in probes:
+                row = await aw(CompositeInfo.fetch(raw, row_type(pg)))
+                register_composite(row, raw, lambda *values: values)
         for pg, probe in probes:
             probe.seen[driver] = set()
             if pg.name not in EDGES:
@@ -219,6 +240,8 @@ async def _edge(connection: Any, probed: Typed, driver: str, edge: str, sql: str
             value, *document = result.one()
         except Exception as error:  # noqa: BLE001 -- what a driver raises is the observation
             return f"raises {raised(error)}"
+        if (inside := await _inside_row(connection, pg, sql, value, driver)) != "":
+            return inside
         if edge == "NULL":
             return "" if value is None else f"MISMATCH: NULL read as {value!r}"
         if value is not None:
@@ -228,6 +251,29 @@ async def _edge(connection: Any, probed: Typed, driver: str, edge: str, sql: str
         return await _round_trip(connection, pg, sql, value)
     finally:
         await aw(transaction.rollback())
+
+
+async def _inside_row(connection: Any, pg: Pg, sql: str, alone: object, driver: str) -> str:
+    """Read the edge inside a row, and return empty when it is what it is alone, or raises where we say it does."""
+    savepoint = await aw(connection.begin_nested())
+    try:
+        row = (await aw(connection.execute(sqlalchemy.text(f"SELECT ROW({sql}, 0)::{row_type(pg)}")))).scalar_one()
+        inside, raising = row[0], None
+    except Exception as error:  # noqa: BLE001 -- what a driver raises is the observation
+        await aw(savepoint.rollback())
+        inside, raising = None, error
+    else:
+        await aw(savepoint.commit())
+
+    text_only = driver == "asyncpg" and pg.name in ASYNCPG_TEXT_ONLY
+    if text_only or sqlalchemy_type(pg) is not None:
+        if text_only and raising is None:
+            return f"MISMATCH: asyncpg reads it inside a row, so drop {pg.name} from ASYNCPG_TEXT_ONLY"
+        return ""
+    if raising is not None:
+        return f"MISMATCH: inside a row raises {raised(raising)}"
+    same = type(inside) is type(alone) and (repr(inside) == repr(alone) or inside == alone)
+    return "" if same else f"MISMATCH: inside a row reads {inside!r}, alone {alone!r}"
 
 
 def _undecoded(value: object, document: list[str]) -> str | None:

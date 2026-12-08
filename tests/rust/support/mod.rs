@@ -1,6 +1,7 @@
 mod fixtures;
 mod models;
 mod module;
+mod prelude;
 mod python;
 mod queries;
 mod records;

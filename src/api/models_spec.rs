@@ -476,7 +476,11 @@ fn omit_unused_writes_the_models_and_enums_the_queries_use_and_reports_no_others
         vec![
             table("authors", authors()),
             table("books", vec![column("id", "int8", true)]),
-            table("labels", vec![column("id", "int8", true)]),
+            // Read only as rows of its row type, whose enum the queries then use too
+            table(
+                "labels",
+                vec![column("id", "int8", true), column("colour", "colour", true)],
+            ),
             // An unknown type, which is no problem of a table no query uses
             table("reviews", vec![column("body", "amount", true)]),
         ],
@@ -506,7 +510,20 @@ fn omit_unused_writes_the_models_and_enums_the_queries_use_and_reports_no_others
         params: vec![named(1, "mood", "mood", true)],
         ..query(":exec", "UPDATE authors SET bio = $1")
     };
-    let request = request("postgresql", schemas, vec![list_authors, get_book, set_mood]);
+    let list_labels = plugin::Query {
+        name: "ListLabels".into(),
+        columns: vec![plugin::Column {
+            is_array: true,
+            array_dims: 1,
+            ..column("labels", "labels", true)
+        }],
+        ..query(":one", "SELECT ARRAY(SELECT labels FROM labels)::labels[] AS labels")
+    };
+    let request = request(
+        "postgresql",
+        schemas,
+        vec![list_authors, get_book, set_mood, list_labels],
+    );
     let config = |omit_unused| Config {
         models: ModelConfig {
             omit_unused,
@@ -516,8 +533,11 @@ fn omit_unused_writes_the_models_and_enums_the_queries_use_and_reports_no_others
     };
 
     let api = crate::api::resolve(&request, &config(true)).unwrap();
-    assert_eq!(model_names(&api), ["Author", "Book"]);
-    assert_eq!(api.enums.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Mood"]);
+    assert_eq!(model_names(&api), ["Author", "Book", "Label"]);
+    assert_eq!(
+        api.enums.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        ["Colour", "Mood"]
+    );
 
     let error = error_of(crate::api::resolve(&request, &config(false)));
     assert!(error.contains(r#"table "reviews""#), "{error}");

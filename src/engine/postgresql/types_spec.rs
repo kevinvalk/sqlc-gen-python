@@ -196,3 +196,12 @@ fn the_date_and_time_types_are_distinguished() {
     assert_eq!(scalar_type("timestamptz"), Some(Type::DATETIME));
     assert_eq!(scalar_type("pg_catalog.interval"), Some(Type::TIMEDELTA));
 }
+
+#[test]
+fn a_regtype_quotes_each_part_of_a_name_as_postgresql_would_fold_or_read_it_otherwise() {
+    assert_eq!(regtype("line_items"), r#""line_items""#);
+    assert_eq!(regtype("billing.Payment"), r#""billing"."Payment""#);
+    // A keyword, and a quote within a name
+    assert_eq!(regtype("user"), r#""user""#);
+    assert_eq!(regtype(r#"a"b"#), r#""a""b""#);
+}

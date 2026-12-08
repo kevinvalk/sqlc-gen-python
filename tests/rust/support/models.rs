@@ -68,7 +68,9 @@ pub(super) fn models_follow_catalog(
         let follows = |(table, names): &&(&plugin::Table, Vec<String>)| {
             names.len() == fields.len()
                 && (names.iter().zip(&table.columns).zip(&fields)).all(|((name, column), (field, annotation))| {
-                    name == field && Shape::of(annotation, &overrides_of(config, engine, column)) == Shape::from(column)
+                    name == field
+                        && Shape::of(annotation, &overrides_of((request, config), column))
+                            == Shape::result((request, config), column)
                 })
         };
         match tables.iter().position(|table| follows(&table)) {

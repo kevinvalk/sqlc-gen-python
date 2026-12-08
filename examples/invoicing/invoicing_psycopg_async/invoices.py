@@ -216,9 +216,9 @@ async def get_invoice_document(
     """An invoice with its lines, payments and customer in one row, each a row of
     its table and so its model: an array of a table's row type, once cast.
     """
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     await _register_composites(
-        connection, "billing.payments", "customers", "line_items"
+        connection, '"billing"."payments"', '"customers"', '"line_items"'
     )
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_INVOICE_DOCUMENT, (id,))
@@ -252,7 +252,7 @@ class GetInvoiceWithCustomerRow:
 async def get_invoice_with_customer(
     connection: psycopg.AsyncConnection[Any], *, id: UUID
 ) -> GetInvoiceWithCustomerRow | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_INVOICE_WITH_CUSTOMER, (id,))
         match await cur.fetchmany(2):
@@ -913,7 +913,7 @@ _LIST_CUSTOMER_INVOICE_STATUSES: Final = """SELECT ARRAY(
 async def list_customer_invoice_statuses(
     connection: psycopg.AsyncConnection[Any], *, customer_id: UUID
 ) -> list[models.InvoiceStatus]:
-    await _register_types(connection, "invoice_status")
+    await _register_types(connection, '"invoice_status"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_LIST_CUSTOMER_INVOICE_STATUSES, (customer_id,))
         match await cur.fetchmany(2):
@@ -936,7 +936,7 @@ async def get_legacy_invoice_statuses(
     """The statuses of an invoice of the system we replaced: a type of its own,
     though named as ours.
     """
-    await _register_types(connection, "legacy.invoice_status")
+    await _register_types(connection, '"legacy"."invoice_status"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_LEGACY_INVOICE_STATUSES, (number,))
         match await cur.fetchmany(2):

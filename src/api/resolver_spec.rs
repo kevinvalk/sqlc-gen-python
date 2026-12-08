@@ -517,3 +517,89 @@ fn a_type_override_never_reaches_a_parameter_sqlc_typed_itself() {
         assert_eq!(types, ["app.Age", "int"], "{engine}");
     }
 }
+
+#[test]
+fn a_row_type_is_read_only_where_each_column_reads_inside_a_row_as_it_does_alone() {
+    // `ARRAY(SELECT t FROM t)::t[] AS rows` on a table `t` of `columns`, by the options `json`
+    let rows = |json: &str, columns: Vec<plugin::Column>| {
+        let config = Config::from_request(&plugin::GenerateRequest {
+            plugin_options: json.as_bytes().to_vec(),
+            ..plugin::GenerateRequest::default()
+        })
+        .unwrap();
+        let query = plugin::Query {
+            columns: vec![plugin::Column {
+                is_array: true,
+                array_dims: 1,
+                ..column("rows", "t", true)
+            }],
+            ..authors::query(":one", "SELECT ARRAY(SELECT t FROM t)::t[] AS rows")
+        };
+        crate::api::resolve(
+            &request("postgresql", public(vec![table("t", columns)]), vec![query]),
+            &config,
+        )
+        .map(|api| {
+            api.modules[0].queries[0].columns[0]
+                .ty
+                .describe(crate::python::Scope::Queries)
+        })
+        .map_err(|error| format!("{error:#}"))
+    };
+    let with = |name: &str, data_type: &str| vec![column("id", "int4", true), column(name, data_type, true)];
+    let refused = |json: &str, columns, problem: &str| {
+        let error = rows(json, columns).unwrap_err();
+        assert!(error.contains(problem), "{error}");
+    };
+    let psycopg = r#"{"backend": "psycopg", "async": false}"#;
+
+    assert_eq!(rows(psycopg, with("n", "text")), Ok("list[models.T]".into()));
+    // psycopg reads a domain inside a row by the domain's own type, which it has no loader for
+    let domain = r#"{"backend": "psycopg", "async": false, "overrides": [{"db_type": "qty", "python_type": "int"}]}"#;
+    refused(domain, with("q", "qty"), "reads as its text inside a row");
+    // SQLAlchemy converts a range of a column of the result alone
+    let sqlalchemy = r#"{"backend": "sqlalchemy", "async": false}"#;
+    refused(sqlalchemy, with("r", "int4range"), "SQLAlchemy's own type");
+    // asyncpg has no binary decoder of an extension's type, which psycopg reads as it does alone
+    refused(
+        r#"{"backend": "sqlalchemy", "async": true}"#,
+        with("e", "citext"),
+        "cannot decode inside a row",
+    );
+    assert!(rows(r#"{"backend": "psycopg", "async": true}"#, with("e", "citext")).is_ok());
+    // psycopg reads the text of a row whose one column is NULL, `()`, as a row of no columns
+    refused(
+        psycopg,
+        vec![column("n", "text", false)],
+        "one column \"n\" psycopg reads as no column",
+    );
+    // A row of a type we cannot verify is itself one, which `unknown_type` accepts as asked
+    let unknown = r#"{"backend": "psycopg", "async": false, "unknown_type": "Any"}"#;
+    assert_eq!(rows(unknown, with("q", "qty")), Ok("Any".into()));
+}
+
+#[test]
+fn two_overrides_of_one_column_or_type_are_an_error() {
+    let of_t = |name: &str| plugin::Column {
+        table: Some(plugin::Identifier {
+            name: "t".into(),
+            ..plugin::Identifier::default()
+        }),
+        ..column(name, "money", true)
+    };
+    // `nullable` makes two rules of one column natural to write, which would leave one unused without a word
+    for rules in [
+        r#"{"column": "t.price", "nullable": true}, {"column": "public.t.price", "python_type": "decimal.Decimal"}"#,
+        r#"{"db_type": "int8", "python_type": "int"}, {"db_type": "bigint", "python_type": "str"}"#,
+    ] {
+        let schema = public(vec![table(
+            "t",
+            vec![of_t("price"), column("n", "pg_catalog.int8", true)],
+        )]);
+        let error = resolve_options(schema, &options(&format!(r#""overrides": [{rules}]"#))).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("is named by both overrides[0] and overrides[1]"),
+            "{error:#}"
+        );
+    }
+}

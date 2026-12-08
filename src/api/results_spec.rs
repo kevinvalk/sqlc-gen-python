@@ -150,12 +150,9 @@ fn an_embed_an_outer_join_may_leave_without_a_row_is_none_then() {
     assert_eq!(embedded(inner), None);
     let left = "SELECT b.id, authors.id, authors.name, authors.bio FROM books b LEFT JOIN authors ON true";
     assert_eq!(embedded(left), Some(0));
-    // Nor is a row of it proven by what is not read: a subquery under its
-    // name, a join in parentheses.
+    // Nor is a row of it proven by what is not read: a join in parentheses.
     for unproven in [
         "SELECT b.id, authors.id, authors.name, authors.bio FROM authors RIGHT JOIN books b ON true",
-        "SELECT b.id, authors.id, authors.name, authors.bio FROM books b \
-         LEFT JOIN LATERAL (SELECT * FROM authors LIMIT 1) authors ON true",
         "SELECT b.id, authors.id, authors.name, authors.bio FROM books b \
          LEFT JOIN (authors JOIN publishers p ON true) ON true",
     ] {
@@ -202,13 +199,15 @@ fn an_embed_of_a_table_whose_name_the_statement_gives_another_is_an_error() {
          FROM author_overview AS authors",
         "WITH authors AS (SELECT id, name, bio, books FROM author_overview) \
          SELECT authors.id, authors.name, authors.bio, authors.books, 5::integer AS total FROM authors",
+        "SELECT authors.id, authors.name, authors.bio, 5::integer AS total \
+         FROM books b LEFT JOIN LATERAL (SELECT * FROM authors LIMIT 1) authors ON true",
     ] {
         let error = error(plugin::Query {
             columns: vec![embed.clone(), column("total", "int4", true)],
             ..query(":one", text)
         });
         assert!(
-            error.contains("sqlc lists the columns of the one and reads them as the other's"),
+            error.contains("sqlc may list the columns of the one and read them as the other's"),
             "{error}"
         );
     }

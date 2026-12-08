@@ -1,7 +1,6 @@
 use ruff_python_ast::{Expr, StmtFunctionDef};
 use sqlc_gen_python::api::names::{Binding, Repeats};
 use sqlc_gen_python::config::Config;
-use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::plugin;
 
 use super::{Takes, uses};
@@ -15,7 +14,7 @@ pub(super) fn function_follows_sqlc(
     query: &plugin::Query,
     function: &StmtFunctionDef,
     parameters: &[(&str, &Expr)],
-    (connection, takes, (config, engine)): (&str, Takes, (&Config, Engine)),
+    (connection, takes, (request, config)): (&str, Takes, (&plugin::GenerateRequest, &Config)),
     problems: &mut Vec<String>,
 ) -> bool {
     let asynchronous = config.asynchronous;
@@ -78,9 +77,8 @@ pub(super) fn function_follows_sqlc(
             depth: column.array_dims as usize + usize::from(column.is_sqlc_slice),
             unknown: false,
             override_admits_none: false,
-            widened: false,
         };
-        if Shape::of(annotation, &overrides_of(config, engine, &column)) != expected {
+        if Shape::of(annotation, &overrides_of((request, config), &column)) != expected {
             problems.push(format!(
                 "{}: parameter `{name}` disagrees with sqlc's {} on NULL or array depth",
                 query.name, parameter.number

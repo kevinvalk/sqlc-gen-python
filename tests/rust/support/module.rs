@@ -9,11 +9,11 @@ use ruff_python_ast::{Expr, ModModule, Stmt};
 use ruff_python_parser::{Parsed, parse_module};
 use ruff_text_size::Ranged;
 
+use super::prelude::definitions;
 use super::python::{docstring, is_enum, is_error, unparse, unparse_stmt, unwrapped};
 use sqlc_gen_python::backend::Backend;
 use sqlc_gen_python::config::Records;
 use sqlc_gen_python::python::defines;
-use sqlc_gen_python::render;
 
 pub(super) const JSON_DOCUMENT: &str = "Mapping[str, object] | list[Any] | tuple[object, ...] | float";
 
@@ -22,8 +22,7 @@ pub fn check_module(source: &str) -> Vec<String> {
     module_problems(&parsed, source, false, Records::Dataclass)
 }
 
-/// What a module may define before its own statements, as the generator writes it: the prelude of any backend
-/// (`render::prelude`).
+/// What a module may define before its own statements: the prelude of any backend.
 static DEFINITIONS: LazyLock<Vec<Stmt>> = LazyLock::new(|| {
     let backends = [
         Backend::SqlAlchemy,
@@ -32,7 +31,7 @@ static DEFINITIONS: LazyLock<Vec<Stmt>> = LazyLock::new(|| {
         Backend::Pymysql,
     ];
     (backends.into_iter())
-        .flat_map(|backend| [false, true].map(|asynchronous| render::prelude(backend, asynchronous)))
+        .flat_map(|backend| [false, true].map(|asynchronous| definitions(backend, asynchronous)))
         .flatten()
         .collect()
 });

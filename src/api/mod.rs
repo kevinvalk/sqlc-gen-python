@@ -55,7 +55,7 @@ pub fn resolve(request: &plugin::GenerateRequest, config: &Config) -> Result<Api
     let queries: &[plugin::Query] = if config.models.only { &[] } else { &request.queries };
     let modules = queries::modules(queries, &resolver, &models, config, &mut problems);
     let (enums, models) = match config.models.omit_unused {
-        true => models::resolve(&resolver, Some(&used(&modules)), &mut problems),
+        true => models::resolve(&resolver, Some(&used(&modules, &models)), &mut problems),
         false => (enums, models),
     };
     problems.check()?;
@@ -99,18 +99,25 @@ pub fn resolve(request: &plugin::GenerateRequest, config: &Config) -> Result<Api
     Ok(api)
 }
 
-/// The classes of the models module that `modules` use: the models of their rows and the enums of their fields.
-fn used(modules: &[queries::Module]) -> BTreeSet<String> {
+/// The classes of the models module that `modules` use: the models of their rows, embeds and row types, the enums of
+/// their fields, and the enums of those models' fields.
+fn used(modules: &[queries::Module], models: &[models::Model]) -> BTreeSet<String> {
     let queries = modules.iter().flat_map(|module| &module.queries);
-    let enums = (queries.clone())
-        .flat_map(|query| query.params.iter().chain(&query.columns))
+    let fields = (queries.clone()).flat_map(|query| query.params.iter().chain(&query.columns));
+    let classes: BTreeSet<&str> = (queries.flat_map(queries::Query::models))
+        .chain(fields.filter_map(|field| match &field.ty.element {
+            Type::Enum(class) | Type::Record(class) => Some(class.as_str()),
+            _ => None,
+        }))
+        .collect();
+    let enums = (models.iter())
+        .filter(|model| classes.contains(model.name.as_str()))
+        .flat_map(|model| &model.fields)
         .filter_map(|field| match &field.ty.element {
             Type::Enum(class) => Some(class.as_str()),
             _ => None,
         });
-    (queries.flat_map(queries::Query::models).chain(enums))
-        .map(String::from)
-        .collect()
+    classes.iter().copied().chain(enums).map(String::from).collect()
 }
 
 /// sqlc shows diagnostics only after generation fails. We report every problem together and print each remedy once.

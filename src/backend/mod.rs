@@ -19,7 +19,7 @@ use serde::Deserialize;
 
 use crate::api::models::Registered;
 use crate::api::queries::{Command, Query, Shape, Takes};
-use crate::engine::Engine;
+use crate::engine::{Engine, regtype};
 use crate::python::vocabulary::{CONNECTION, DATE, DATETIME, DECIMAL, INT, LIST, NAMES, PARAMS, R, STR, Symbol};
 use crate::python::{Expression, Function, Type, expression, name, none, parameter, string};
 use dbapi::Driver;
@@ -189,7 +189,7 @@ fn registering(query: &Query, asynchronous: bool, body: Vec<ast::Stmt>) -> Vec<a
         let names: Vec<ast::Expr> = (registered.iter())
             .filter_map(|registered| match (registered, registration) {
                 (Registered::Type(name), Registration::Array) | (Registered::Composite(name), Registration::Row) => {
-                    Some(string(name))
+                    Some(string(&regtype(name)))
                 }
                 _ => None,
             })

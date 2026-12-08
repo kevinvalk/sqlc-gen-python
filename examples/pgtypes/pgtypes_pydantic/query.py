@@ -172,7 +172,7 @@ _LIST_ARRAYS: Final = "SELECT int2s, int4s, int8s, oids, float4s, float8s, numer
 
 
 def list_arrays(connection: psycopg.Connection[Any]) -> list[models.Array]:
-    _register_types(connection, "citext", "lquery", "ltree")
+    _register_types(connection, '"citext"', '"lquery"', '"ltree"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_LIST_ARRAYS)
         return [models.Array.from_row(row) for row in cur.fetchall()]
@@ -182,7 +182,7 @@ def list_arrays(connection: psycopg.Connection[Any]) -> list[models.Array]:
 def stream_list_arrays(
     connection: psycopg.Connection[Any],
 ) -> Generator[Iterator[models.Array], None, None]:
-    _register_types(connection, "citext", "lquery", "ltree")
+    _register_types(connection, '"citext"', '"lquery"', '"ltree"')
     with psycopg.RawServerCursor(
         connection, "stream_list_arrays", row_factory=tuple_row
     ) as cur:

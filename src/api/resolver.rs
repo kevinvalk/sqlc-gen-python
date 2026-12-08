@@ -9,7 +9,7 @@ use super::Problems;
 use super::inflection::singular;
 use super::models::{Field, FieldType, Registered};
 use super::names::{Binding, Repeats, names};
-use crate::config::{Config, Override};
+use crate::config::{Config, Override, UnknownType};
 use crate::engine::Engine;
 use crate::plugin;
 use crate::problem::Problem;
@@ -143,9 +143,11 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// The override that names `column` itself.
-    fn column_override(&self, column: &plugin::Column) -> Option<&'a Override> {
-        let table = column.table.as_ref()?;
+    /// The override that names `column` itself, which `what` describes.
+    fn column_override(&self, column: &plugin::Column, what: &str) -> Result<Option<&'a Override>> {
+        let Some(table) = column.table.as_ref() else {
+            return Ok(None);
+        };
         let name = match column.original_name.as_str() {
             "" => &column.name,
             original => original,
@@ -154,7 +156,7 @@ impl<'a> Resolver<'a> {
             "" => &self.catalog.default_schema,
             schema => schema,
         };
-        self.first_override(|rule| {
+        self.only_override(what, |rule| {
             (rule.column.as_deref()).is_some_and(|named| self.names_column(named, schema, &table.name, name))
         })
     }
@@ -165,11 +167,21 @@ impl<'a> Resolver<'a> {
             || (schema == self.catalog.default_schema && named == format!("{table}.{column}"))
     }
 
-    /// The first override that `matches`, which we then note as used.
-    fn first_override(&self, matches: impl Fn(&Override) -> bool) -> Option<&'a Override> {
-        let i = self.config.overrides.iter().position(matches)?;
+    /// The override that `matches` what `what` describes, which we then note as used. Two would leave one unused
+    /// without a word, as they may name one column or type by two spellings (`t.price`, `public.t.price`).
+    fn only_override(&self, what: &str, matches: impl Fn(&Override) -> bool) -> Result<Option<&'a Override>> {
+        let mut matching = (self.config.overrides.iter().enumerate()).filter(|(_, rule)| matches(rule));
+        let Some((i, rule)) = matching.next() else {
+            return Ok(None);
+        };
+        if let Some((other, _)) = matching.next() {
+            bail!(Problem::new(
+                format!("{what} is named by both overrides[{i}] and overrides[{other}]"),
+                "merge them into one rule"
+            ));
+        }
         self.used.borrow_mut().1.insert(i);
-        Some(&self.config.overrides[i])
+        Ok(Some(rule))
     }
 
     /// The class name of a table, singular unless the user opted out.
@@ -249,7 +261,7 @@ impl<'a> Resolver<'a> {
         // An override naming the column wins over all sqlc reports of it, as on SQLite it is how a column declared
         // without a type gets one. One naming a type only reaches a type sqlc read: its guess is spelled as a type too
         // (`bigint` for the `sum` of a numeric column), and is no column of that type.
-        let column_rule = self.column_override(column);
+        let column_rule = self.column_override(column, what)?;
         // sqlc reports a view's column of an outer join or a CASE without ELSE as NOT NULL, and sends no view's SQL
         // that would tell. Only a result widens, as a parameter that may be None would compare with NULL and match
         // nothing.
@@ -264,11 +276,11 @@ impl<'a> Resolver<'a> {
                         );
                         return self.unknown(column, Problem::new(problem, "cast it to TEXT, INTEGER, REAL or BLOB"));
                     }
-                    Ok(true) => self.first_override(|rule| {
+                    Ok(true) => self.only_override(what, |rule| {
                         rule.db_type
                             .as_deref()
                             .is_some_and(|ty| self.names_type(ty, &data_type))
-                    }),
+                    })?,
                     Ok(false) => None,
                     Err(problem) => return self.unknown(column, problem),
                 }
@@ -338,6 +350,10 @@ impl<'a> Resolver<'a> {
                         format!("{what} is a row of \"{data_type}\", which a driver reads but does not bind"),
                         "take its columns as parameters of their own"
                     ));
+                }
+                if let Some(problem) = self.row_problem(table) {
+                    let problem = format!("{what} is a row of \"{data_type}\", {problem}");
+                    return self.unknown(column, Problem::new(problem, "select the columns themselves"));
                 }
                 let name = table.rel.as_ref().map_or("", |relation| relation.name.as_str());
                 Type::Record(self.model_name(schema, name))
@@ -447,6 +463,41 @@ impl<'a> Resolver<'a> {
         let table =
             (schema.tables.iter()).find(|table| table.rel.as_ref().is_some_and(|relation| relation.name == name))?;
         Some((schema, table))
+    }
+
+    /// Why a driver would read a row of `table` otherwise than its model reads the table's columns, if it would. Inside
+    /// a row psycopg loads each column by its own type, where alone PostgreSQL describes a domain's column by its base
+    /// type; SQLAlchemy converts none of its columns; and asyncpg decodes it in binary.
+    fn row_problem(&self, table: &plugin::Table) -> Option<String> {
+        // psycopg reads the text of a row whose one column is NULL, `()`, as a row of no columns
+        if let [column] = table.columns.as_slice()
+            && !column.not_null
+        {
+            return Some(format!(
+                "whose one column \"{}\" psycopg reads as no column where it is NULL",
+                column.name
+            ));
+        }
+        let unknown = self.config.unknown_type.map(UnknownType::ty);
+        table.columns.iter().find_map(|column| {
+            let data_type = column.data_type();
+            let problem = if self.row_type(&data_type).is_some() {
+                "holds rows of a table"
+            } else {
+                let field = self.field(column.name.clone(), column, &sqlc_typing::Column::default());
+                match field.map(|field| field.ty.element) {
+                    Err(_) => "has no verified Python type",
+                    Ok(element) if Some(&element) == unknown.as_ref() || *element.wire() == Type::OBJECT => {
+                        "has a type a driver reads as its text inside a row, as it does a domain's"
+                    }
+                    Ok(element) if matches!(element.wire(), Type::Library { sql_type: Some(_), .. }) => {
+                        "is read through SQLAlchemy's own type, which it applies to a column of the result alone"
+                    }
+                    Ok(_) => self.engine.row_problem(&data_type, self.config.may_run_asyncpg())?,
+                }
+            };
+            Some(format!("whose column \"{}\" {problem}", column.name))
+        })
     }
 
     /// Whether a schema of the catalog declares `data_type`, `schema.name` or bare for the default schema, as an enum

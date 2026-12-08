@@ -11,6 +11,8 @@ mod spec;
 
 use std::ops::Range;
 
+pub use postgresql::regtype;
+
 use anyhow::{Result, bail};
 
 use crate::plugin;
@@ -200,6 +202,15 @@ impl Engine {
             Self::PostgreSql => postgresql::array_problem(data_type, is_parameter, asyncpg),
             Self::Sqlite => Some("SQLite does not have"),
             Self::MySql => Some("MySQL does not have"),
+        }
+    }
+
+    /// Why a driver cannot read a column of `data_type` inside a row, on a backend that may run on asyncpg when
+    /// `asyncpg`. Only PostgreSQL has row types.
+    pub fn row_problem(self, data_type: &str, asyncpg: bool) -> Option<&'static str> {
+        match self {
+            Self::PostgreSql => postgresql::row_problem(data_type, asyncpg),
+            Self::Sqlite | Self::MySql => None,
         }
     }
 

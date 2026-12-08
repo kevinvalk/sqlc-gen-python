@@ -214,9 +214,9 @@ async def get_invoice_document(
     """An invoice with its lines, payments and customer in one row, each a row of
     its table and so its model: an array of a table's row type, once cast.
     """
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     await _register_composites(
-        connection, "billing.payments", "customers", "line_items"
+        connection, '"billing"."payments"', '"customers"', '"line_items"'
     )
     row = (await connection.execute(_GET_INVOICE_DOCUMENT, {"id": id})).one_or_none()
     return None if row is None else GetInvoiceDocumentRow.from_row(row)
@@ -243,7 +243,7 @@ class GetInvoiceWithCustomerRow:
 async def get_invoice_with_customer(
     connection: AsyncConnection, *, id: UUID
 ) -> GetInvoiceWithCustomerRow | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     row = (
         await connection.execute(_GET_INVOICE_WITH_CUSTOMER, {"id": id})
     ).one_or_none()
@@ -884,7 +884,7 @@ _LIST_CUSTOMER_INVOICE_STATUSES: Final = sqlalchemy.text("""SELECT ARRAY(
 async def list_customer_invoice_statuses(
     connection: AsyncConnection, *, customer_id: UUID
 ) -> list[models.InvoiceStatus]:
-    await _register_types(connection, "invoice_status")
+    await _register_types(connection, '"invoice_status"')
     value = (
         await connection.execute(
             _LIST_CUSTOMER_INVOICE_STATUSES, {"customer_id": customer_id}
@@ -904,7 +904,7 @@ async def get_legacy_invoice_statuses(
     """The statuses of an invoice of the system we replaced: a type of its own,
     though named as ours.
     """
-    await _register_types(connection, "legacy.invoice_status")
+    await _register_types(connection, '"legacy"."invoice_status"')
     value = (
         await connection.execute(_GET_LEGACY_INVOICE_STATUSES, {"number": number})
     ).scalar_one_or_none()

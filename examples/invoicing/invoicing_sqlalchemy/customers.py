@@ -70,7 +70,7 @@ def create_customer(
     | float
     | None = None,
 ) -> models.Customer:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return models.Customer.from_row(
         connection.execute(
             _CREATE_CUSTOMER,
@@ -92,7 +92,7 @@ _GET_CUSTOMER: Final = sqlalchemy.text(
 
 
 def get_customer(connection: sqlalchemy.Connection, *, id: UUID) -> models.Customer:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return models.Customer.from_row(connection.execute(_GET_CUSTOMER, {"id": id}).one())
 
 
@@ -132,7 +132,7 @@ def get_customer_by_name(
     connection: sqlalchemy.Connection, *, name: str
 ) -> models.Customer:
     """Names are not unique: more than one match is an error, never a guess."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return models.Customer.from_row(
         connection.execute(_GET_CUSTOMER_BY_NAME, {"name": name}).one()
     )
@@ -163,7 +163,7 @@ def get_accepted_methods(
     """PostgreSQL names this column `coalesce`, and sqlc nothing. It is cast, as
     sqlc types a coalesce as its first argument whatever the others are.
     """
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     value = connection.execute(_GET_ACCEPTED_METHODS, {"id": id}).scalar_one()
     return [
         None if _v1 is None else models.BillingPaymentMethod(_v1)
@@ -199,7 +199,7 @@ def compare_accepted_methods(
     connection: sqlalchemy.Connection, *, first: UUID, second: UUID
 ) -> CompareAcceptedMethodsRow:
     """Two columns of one name, as when merging two customers."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return CompareAcceptedMethodsRow.from_row(
         connection.execute(
             _COMPARE_ACCEPTED_METHODS, {"first": first, "second": second}
@@ -229,7 +229,7 @@ def search_customers(
     connection: sqlalchemy.Connection, *, query: str
 ) -> list[models.Customer]:
     """Case-insensitive search on name or email."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return [
         models.Customer.from_row(row)
         for row in connection.execute(_SEARCH_CUSTOMERS, {"query": query})
@@ -241,7 +241,7 @@ def stream_search_customers(
     connection: sqlalchemy.Connection, *, query: str
 ) -> Generator[Iterator[models.Customer], None, None]:
     """Case-insensitive search on name or email."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with connection.execute(
         _SEARCH_CUSTOMERS, {"query": query}, execution_options={"stream_results": True}
     ) as cur:
@@ -393,7 +393,7 @@ def merge_customer_metadata(
     id: UUID,
 ) -> models.Customer:
     """A partial update: what is NULL leaves its column as it is, and a document merges into the stored one"""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return models.Customer.from_row(
         connection.execute(
             _MERGE_CUSTOMER_METADATA, {"metadata": metadata, "email": email, "id": id}
@@ -468,7 +468,7 @@ class ListLastEmailsByNameRow:
 def list_last_emails_by_name(
     connection: sqlalchemy.Connection,
 ) -> list[ListLastEmailsByNameRow]:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     return [
         ListLastEmailsByNameRow.from_row(row)
         for row in connection.execute(_LIST_LAST_EMAILS_BY_NAME)
@@ -479,7 +479,7 @@ def list_last_emails_by_name(
 def stream_list_last_emails_by_name(
     connection: sqlalchemy.Connection,
 ) -> Generator[Iterator[ListLastEmailsByNameRow], None, None]:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with connection.execute(
         _LIST_LAST_EMAILS_BY_NAME, execution_options={"stream_results": True}
     ) as cur:

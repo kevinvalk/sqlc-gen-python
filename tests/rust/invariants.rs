@@ -87,6 +87,61 @@ fn an_override_is_the_users_own_type_whatever_it_holds() {
 }
 
 #[test]
+fn a_nullable_override_widens_exactly_the_column_it_names() {
+    // `small` is NOT NULL in `scalars` and in our copy of it in `analytics`, so each class's `small` is `int | None`
+    // exactly where the override names its own table.
+    for (column, widened) in [
+        ("scalars.small", "Scalar"),
+        ("public.scalars.small", "Scalar"),
+        ("analytics.scalars.small", "AnalyticsScalar"),
+    ] {
+        let mut request = support::case("pgtypes_sqlalchemy").request();
+        let catalog = request.catalog.as_mut().unwrap();
+        let mut scalars = (catalog.schemas.iter().flat_map(|schema| &schema.tables))
+            .find(|table| table.rel.as_ref().unwrap().name == "scalars")
+            .unwrap()
+            .clone();
+        scalars.rel.as_mut().unwrap().schema = "analytics".into();
+        for scalar in &mut scalars.columns {
+            scalar.table.as_mut().unwrap().schema = "analytics".into();
+        }
+        let analytics = catalog
+            .schemas
+            .iter_mut()
+            .find(|schema| schema.name == "analytics")
+            .unwrap();
+        analytics.tables.push(scalars);
+        let mut options: serde_json::Value = serde_json::from_slice(&request.plugin_options).unwrap();
+        options["overrides"] = serde_json::json!([{"column": column, "nullable": true}]);
+        request.plugin_options = serde_json::to_vec(&options).unwrap();
+        let files = sqlc_gen_python::generate(&request).unwrap();
+        assert_eq!(
+            support::check_output(&request, &files),
+            Vec::<String>::new(),
+            "{column}"
+        );
+
+        for class in ["Scalar", "AnalyticsScalar"] {
+            let (old, new) = match class == widened {
+                true => ("    small: int | None\n", "    small: int\n"),
+                false => ("    small: int\n", "    small: int | None\n"),
+            };
+            let mut planted = files.clone();
+            let models = planted.iter_mut().find(|file| file.name == "models.py").unwrap();
+            let source = String::from_utf8(models.contents.clone()).unwrap();
+            let start = source.find(&format!("\nclass {class}:\n")).unwrap();
+            let at = start + source[start..].find(old).expect("the planted bug no longer applies");
+            models.contents = [&source[..at], new, &source[at + old.len()..]].concat().into_bytes();
+            let problems = support::check_output(&request, &planted).join("\n");
+            assert!(
+                problems.contains("has no table with its fields'"),
+                "{column}: {class} {new:?} not caught: {problems}"
+            );
+        }
+    }
+}
+
+#[test]
 fn signatures_follow_sqlcs_nullability_and_array_depth() {
     for (file, old, new, problem) in [
         // A nullable parameter that would no longer accept `None`.
@@ -179,7 +234,7 @@ fn only_dunders_and_module_constants_may_start_with_an_underscore() {
 
 #[test]
 fn a_module_holds_the_prelude_it_reads_to_the_letter_and_nothing_else() {
-    let reads = "its prelude is not what it reads of the generator's";
+    let reads = "its prelude is not what it reads of its backend's";
     for (case, old, new, problem) in [
         // asyncmy's bridge one letter off is just another private class of `Any`s, and half of it is no prelude at all.
         (
@@ -215,7 +270,7 @@ fn a_module_holds_the_prelude_it_reads_to_the_letter_and_nothing_else() {
     let unread = planted(
         "invoicing_sqlalchemy",
         "payments.py",
-        "    _register_types(connection, \"billing.payment_method\")\n",
+        "    _register_types(connection, '\"billing\".\"payment_method\"')\n",
         "",
     );
     assert!(unread.join("\n").contains(reads), "{unread:?}");

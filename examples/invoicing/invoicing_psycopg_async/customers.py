@@ -65,7 +65,7 @@ class CreateCustomerParams:
 async def create_customer(
     connection: psycopg.AsyncConnection[Any], params: CreateCustomerParams
 ) -> models.Customer | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(
             _CREATE_CUSTOMER,
@@ -93,7 +93,7 @@ _GET_CUSTOMER: Final = "SELECT id, name, email, tags, preferred_method, accepted
 async def get_customer(
     connection: psycopg.AsyncConnection[Any], *, id: UUID
 ) -> models.Customer | None:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_CUSTOMER, (id,))
         match await cur.fetchmany(2):
@@ -147,7 +147,7 @@ async def get_customer_by_name(
     connection: psycopg.AsyncConnection[Any], *, name: str
 ) -> models.Customer | None:
     """Names are not unique: more than one match is an error, never a guess."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_CUSTOMER_BY_NAME, (name,))
         match await cur.fetchmany(2):
@@ -186,7 +186,7 @@ async def get_accepted_methods(
     """PostgreSQL names this column `coalesce`, and sqlc nothing. It is cast, as
     sqlc types a coalesce as its first argument whatever the others are.
     """
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_GET_ACCEPTED_METHODS, (id,))
         match await cur.fetchmany(2):
@@ -229,7 +229,7 @@ async def compare_accepted_methods(
     connection: psycopg.AsyncConnection[Any], *, first: UUID, second: UUID
 ) -> CompareAcceptedMethodsRow | None:
     """Two columns of one name, as when merging two customers."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_COMPARE_ACCEPTED_METHODS, (first, second))
         match await cur.fetchmany(2):
@@ -262,7 +262,7 @@ async def search_customers(
     connection: psycopg.AsyncConnection[Any], *, query: str
 ) -> list[models.Customer]:
     """Case-insensitive search on name or email."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_SEARCH_CUSTOMERS, (query,))
         return [models.Customer.from_row(row) for row in await cur.fetchall()]
@@ -273,7 +273,7 @@ async def stream_search_customers(
     connection: psycopg.AsyncConnection[Any], *, query: str
 ) -> AsyncGenerator[AsyncIterator[models.Customer], None]:
     """Case-insensitive search on name or email."""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawServerCursor(
         connection, "stream_search_customers", row_factory=tuple_row
     ) as cur:
@@ -435,7 +435,7 @@ async def merge_customer_metadata(
     id: UUID,
 ) -> models.Customer | None:
     """A partial update: what is NULL leaves its column as it is, and a document merges into the stored one"""
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(
             _MERGE_CUSTOMER_METADATA,
@@ -517,7 +517,7 @@ class ListLastEmailsByNameRow:
 async def list_last_emails_by_name(
     connection: psycopg.AsyncConnection[Any],
 ) -> list[ListLastEmailsByNameRow]:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_LIST_LAST_EMAILS_BY_NAME)
         return [ListLastEmailsByNameRow.from_row(row) for row in await cur.fetchall()]
@@ -527,7 +527,7 @@ async def list_last_emails_by_name(
 async def stream_list_last_emails_by_name(
     connection: psycopg.AsyncConnection[Any],
 ) -> AsyncGenerator[AsyncIterator[ListLastEmailsByNameRow], None]:
-    await _register_types(connection, "billing.payment_method")
+    await _register_types(connection, '"billing"."payment_method"')
     async with psycopg.AsyncRawServerCursor(
         connection, "stream_list_last_emails_by_name", row_factory=tuple_row
     ) as cur:

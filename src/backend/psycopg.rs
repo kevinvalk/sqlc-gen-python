@@ -126,7 +126,10 @@ impl Registration {
 ///
 /// psycopg keys a registered type by its bare name, which a type of the same name in another schema may hold, and by
 /// its `regtype`, the name PostgreSQL shows it by, which leaves out a schema on the search path. So we set `regtype` to
-/// the `name` PostgreSQL just resolved, and take a registered type as ours only where its `regtype` is that name.
+/// the quoted `name` PostgreSQL just resolved, and take a registered type as ours only where its `regtype` is that name.
+///
+/// NOTE: A connection keeps a type as it was registered, so after `ALTER TABLE` changes a table read as a row type,
+/// a connection that read one before reads it with the old columns until it reconnects (`docs/reference.md`).
 pub fn register_types(driver: ast::Expr, registration: Registration, asynchronous: bool) -> ast::Stmt {
     let registered = driver
         .clone()

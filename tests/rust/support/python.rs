@@ -90,15 +90,11 @@ pub(super) struct Shape {
     /// An override's type that admits `None` itself, as one of a JSON document may, which the user chose for a column
     /// of either nullability.
     pub(super) override_admits_none: bool,
-    /// Optional where an override made the column `nullable`, which only widens what sqlc reports.
-    pub(super) widened: bool,
 }
 
 impl PartialEq for Shape {
     fn eq(&self, other: &Self) -> bool {
-        let widened = (self.widened && !other.optional) || (other.widened && !self.optional);
-        let nullable =
-            self.override_admits_none || other.override_admits_none || widened || self.optional == other.optional;
+        let nullable = self.override_admits_none || other.override_admits_none || self.optional == other.optional;
         nullable && (self.unknown || other.unknown || self.depth == other.depth)
     }
 }
@@ -110,7 +106,6 @@ impl From<&plugin::Column> for Shape {
             depth: column.array_dims as usize,
             unknown: false,
             override_admits_none: false,
-            widened: false,
         }
     }
 }
@@ -148,27 +143,54 @@ impl Shape {
             depth,
             unknown: matches!(others[..], [Expr::Name(name)] if ["Any", "object"].contains(&name.id.as_str())),
             override_admits_none: others.iter().any(|member| is_override(member) && admits_none(member)),
-            widened: !nones.is_empty() && overrides.iter().any(|rule| rule.nullable),
+        }
+    }
+
+    /// What sqlc says of a result `column`, and optional too where the first override that names it makes it
+    /// `nullable`, as that is how a user corrects a column sqlc wrongly reports NOT NULL. A parameter is never widened,
+    /// as one that may be None would compare with NULL and match nothing.
+    pub(super) fn result((request, config): (&plugin::GenerateRequest, &Config), column: &plugin::Column) -> Self {
+        let rule = (config.overrides.iter()).find(|rule| names_column(request, rule, column));
+        let shape = Self::from(column);
+        Self {
+            optional: shape.optional || rule.is_some_and(|rule| rule.nullable),
+            ..shape
         }
     }
 }
 
 /// The overrides that may name `column`: by its type, whichever alias sqlc reports it by (`bigserial` for `int8`), or
-/// by its table and name. The generator decides which one does (`src/api/resolver.rs`); we only keep an override's type
-/// from reading as the user's own on a column it cannot name, where `list[int]` is still an `integer[]` and
-/// `int | None` still a widened `integer NOT NULL`.
-pub(super) fn overrides_of<'a>(config: &'a Config, engine: Engine, column: &plugin::Column) -> Vec<&'a Override> {
+/// by the column itself ([`names_column`]). The generator decides which one does (`src/api/resolver.rs`); we only keep
+/// an override's type from reading as the user's own on a column it cannot name, where `list[int]` is still an
+/// `integer[]`.
+pub(super) fn overrides_of<'a>(
+    (request, config): (&plugin::GenerateRequest, &'a Config),
+    column: &plugin::Column,
+) -> Vec<&'a Override> {
+    let engine = Engine::of(request).expect("an engine generate accepted");
     let kind = |name: &str| engine.type_name(&name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase());
+    (config.overrides.iter())
+        .filter(|rule| match &rule.db_type {
+            Some(ty) => column.r#type.as_ref().is_some_and(|own| kind(ty) == kind(&own.name)),
+            None => names_column(request, rule, column),
+        })
+        .collect()
+}
+
+/// Whether `rule` names `column` as `schema.table.column`, or as a bare `table.column` of the default schema, so that
+/// one of `legacy.invoices` leaves `public.invoices` alone.
+fn names_column(request: &plugin::GenerateRequest, rule: &Override, column: &plugin::Column) -> bool {
+    let (Some(named), Some(table), Some(catalog)) = (&rule.column, &column.table, &request.catalog) else {
+        return false;
+    };
     let name = match column.original_name.as_str() {
         "" => column.name.as_str(),
         original => original,
     };
-    let table = column.table.as_ref().map_or("", |table| table.name.as_str());
-    (config.overrides.iter())
-        .filter(|rule| match (&rule.db_type, &rule.column) {
-            (Some(ty), _) => column.r#type.as_ref().is_some_and(|own| kind(ty) == kind(&own.name)),
-            (None, Some(named)) => named.rsplit('.').take(2).eq([name, table]),
-            (None, None) => false,
-        })
-        .collect()
+    let schema = match table.schema.as_str() {
+        "" => catalog.default_schema.as_str(),
+        schema => schema,
+    };
+    *named == format!("{schema}.{}.{name}", table.name)
+        || (schema == catalog.default_schema && *named == format!("{}.{name}", table.name))
 }

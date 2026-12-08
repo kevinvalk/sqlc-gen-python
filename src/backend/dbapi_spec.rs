@@ -386,7 +386,8 @@ fn a_function_registers_each_extension_type_it_reads_an_array_of_before_its_curs
         (Backend::SqlAlchemy, true),
     ] {
         let awaited = if asynchronous { "await " } else { "" };
-        let register = format!("{awaited}_register_types(connection, \"public.citext\")");
+        // Quoted, as PostgreSQL folds an unquoted name to lower case
+        let register = format!("{awaited}_register_types(connection, '\"public\".\"citext\"')");
         let body = python::unparse_stmts(&backend.body(&many, asynchronous));
         let stream = python::unparse_stmts(&backend.stream(&many, ("stream_get", &shape), asynchronous));
         assert!(

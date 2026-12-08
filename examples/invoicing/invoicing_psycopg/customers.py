@@ -61,7 +61,7 @@ def create_customer(
     | float
     | None = None,
 ) -> models.Customer:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(
             _CREATE_CUSTOMER,
@@ -87,7 +87,7 @@ _GET_CUSTOMER: Final = "SELECT id, name, email, tags, preferred_method, accepted
 
 
 def get_customer(connection: psycopg.Connection[Any], *, id: UUID) -> models.Customer:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_CUSTOMER, (id,))
         match cur.fetchmany(2):
@@ -141,7 +141,7 @@ def get_customer_by_name(
     connection: psycopg.Connection[Any], *, name: str
 ) -> models.Customer:
     """Names are not unique: more than one match is an error, never a guess."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_CUSTOMER_BY_NAME, (name,))
         match cur.fetchmany(2):
@@ -180,7 +180,7 @@ def get_accepted_methods(
     """PostgreSQL names this column `coalesce`, and sqlc nothing. It is cast, as
     sqlc types a coalesce as its first argument whatever the others are.
     """
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_GET_ACCEPTED_METHODS, (id,))
         match cur.fetchmany(2):
@@ -223,7 +223,7 @@ def compare_accepted_methods(
     connection: psycopg.Connection[Any], *, first: UUID, second: UUID
 ) -> CompareAcceptedMethodsRow:
     """Two columns of one name, as when merging two customers."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_COMPARE_ACCEPTED_METHODS, (first, second))
         match cur.fetchmany(2):
@@ -256,7 +256,7 @@ def search_customers(
     connection: psycopg.Connection[Any], *, query: str
 ) -> list[models.Customer]:
     """Case-insensitive search on name or email."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_SEARCH_CUSTOMERS, (query,))
         return [models.Customer.from_row(row) for row in cur.fetchall()]
@@ -267,7 +267,7 @@ def stream_search_customers(
     connection: psycopg.Connection[Any], *, query: str
 ) -> Generator[Iterator[models.Customer], None, None]:
     """Case-insensitive search on name or email."""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawServerCursor(
         connection, "stream_search_customers", row_factory=tuple_row
     ) as cur:
@@ -429,7 +429,7 @@ def merge_customer_metadata(
     id: UUID,
 ) -> models.Customer:
     """A partial update: what is NULL leaves its column as it is, and a document merges into the stored one"""
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(
             _MERGE_CUSTOMER_METADATA,
@@ -511,7 +511,7 @@ class ListLastEmailsByNameRow:
 def list_last_emails_by_name(
     connection: psycopg.Connection[Any],
 ) -> list[ListLastEmailsByNameRow]:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
         cur.execute(_LIST_LAST_EMAILS_BY_NAME)
         return [ListLastEmailsByNameRow.from_row(row) for row in cur.fetchall()]
@@ -521,7 +521,7 @@ def list_last_emails_by_name(
 def stream_list_last_emails_by_name(
     connection: psycopg.Connection[Any],
 ) -> Generator[Iterator[ListLastEmailsByNameRow], None, None]:
-    _register_types(connection, "billing.payment_method")
+    _register_types(connection, '"billing"."payment_method"')
     with psycopg.RawServerCursor(
         connection, "stream_list_last_emails_by_name", row_factory=tuple_row
     ) as cur:

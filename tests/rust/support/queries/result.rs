@@ -3,7 +3,6 @@ use ruff_python_ast::{Expr, Stmt, StmtFunctionDef};
 use sqlc_gen_python::api::names::{Binding, Repeats};
 use sqlc_gen_python::backend::Backend;
 use sqlc_gen_python::config::Config;
-use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::{plugin, sqlc_typing};
 
 use crate::support::python::{Shape, is_name, overrides_of, record, strip_optional, unparse};
@@ -38,9 +37,8 @@ pub(super) fn result_follows_sqlc(
             ..original.clone()
         })
         .collect();
-    let shape = |i: usize| Shape::from(&columns[i]);
-    let engine = Engine::of(request).expect("an engine generate accepted");
-    let read = |annotation, column| Shape::of(annotation, &overrides_of(config, engine, column));
+    let shape = |i: usize| Shape::result((request, config), &columns[i]);
+    let read = |annotation, column| Shape::of(annotation, &overrides_of((request, config), column));
 
     // A batch returns a list, its command's result per row.
     let (cmd, returns) = match (query.cmd.strip_prefix(":batch"), returns) {

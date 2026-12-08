@@ -410,6 +410,26 @@ fn a_set_operation_is_read_branch_by_branch() {
 }
 
 #[test]
+fn an_operator_within_a_case_is_its_own_and_not_the_items() {
+    // PostgreSQL returns numeric in both branches, which no `bool` read off the `>` may hide
+    check(
+        Engine::PostgreSql,
+        &[
+            (
+                "SELECT CASE WHEN a > 0 THEN 1 ELSE 0 END::int FROM t \
+                 UNION ALL SELECT CASE WHEN a > 0 THEN 1 ELSE 0 END::numeric FROM t",
+                "value+problem",
+            ),
+            (
+                "SELECT CASE WHEN a IS NULL OR b = 1 THEN 1 ELSE 0 END::int FROM t \
+                 UNION ALL SELECT CASE WHEN a > 0 THEN 1 ELSE 0 END::int FROM t",
+                "value",
+            ),
+        ],
+    );
+}
+
+#[test]
 fn a_set_operations_word_that_is_a_name_splits_nothing() {
     check(
         Engine::PostgreSql,
@@ -1146,6 +1166,55 @@ fn a_qualified_column_is_its_qualifiers_source() {
 }
 
 #[test]
+fn a_column_of_rows_we_do_not_read_may_be_null() {
+    // The sum of no rows is NULL, though sqlc reports the subquery's cast NOT NULL
+    check(
+        Engine::PostgreSql,
+        &[
+            (
+                "SELECT s.m FROM ((SELECT sum(a)::int AS m FROM t) s JOIN u ON true)",
+                "null",
+            ),
+            ("SELECT m FROM (SELECT sum(a)::int AS m FROM t)", "null"),
+            ("SELECT g FROM generate_series(1, 3) AS g", "null"),
+        ],
+    );
+}
+
+#[test]
+fn a_star_over_a_join_that_merges_columns_is_not_read() {
+    // PostgreSQL lists the column a `USING` or `NATURAL` join merges once, before the rest of each side, so that the
+    // names a CTE gives the columns by position fall on others: here `c3` is the nullable `a.at`, not `a.b`
+    check(
+        Engine::PostgreSql,
+        &[
+            (
+                "WITH q (c1, c2, c3) AS (SELECT * FROM a LEFT JOIN b USING (id)) SELECT c3 FROM q",
+                "null+problem",
+            ),
+            (
+                "WITH q (c1, c2, c3) AS (SELECT * FROM t JOIN (a NATURAL JOIN b) ON true) SELECT c3 FROM q",
+                "null+problem",
+            ),
+            (
+                "WITH q AS (SELECT a.* FROM a JOIN b USING (id)) SELECT q.x FROM q",
+                "value",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_list_that_ends_unclosed_is_not_read() {
+    for sql in ["SELECT exists(", "SELECT ARRAY(", "SELECT ARRAY["] {
+        assert!(
+            facts(Engine::PostgreSql, sql, 1).split(' ').next() == Some("null"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
 fn a_subquerys_column_is_its_aliass() {
     check(
         Engine::PostgreSql,
@@ -1463,4 +1532,37 @@ fn the_name_of_a_table_that_is_no_column_is_its_whole_row_null_only_beside_an_ou
             ("SELECT ARRAY(SELECT u FROM u AS r)::u[] AS rows FROM t", "value"),
         ],
     );
+}
+
+#[test]
+fn an_embedded_table_is_renamed_where_the_statement_gives_its_name_to_another_relation() {
+    // What sqlc sends for `sqlc.embed(users)`: the columns of what `users` is in the statement
+    let renames = |engine: Engine, sql: &str| super::renames(&engine.tokens(sql), engine, "users");
+    for sql in [
+        "SELECT users.total, users.label FROM overview AS users",
+        "SELECT users.total, users.label FROM overview AS Users",
+        "SELECT users.total, users.label FROM (SELECT total, label FROM overview) AS users",
+        "WITH users AS (SELECT total AS id, label AS name FROM overview) SELECT users.id, users.name FROM users",
+        "SELECT users.id, users.name FROM a JOIN (b JOIN overview users ON true) ON true",
+        // Sources we do not read may give its name to another
+        "SELECT users.id, users.name FROM users UNION ALL SELECT users.id, users.name FROM users",
+    ] {
+        assert!(renames(Engine::PostgreSql, sql), "{sql}");
+    }
+    for sql in [
+        "SELECT users.id, users.name FROM users AS users",
+        "SELECT users.id, users.name FROM users",
+        // For `sqlc.embed(u)` sqlc embeds the table `users` that the alias stands for
+        "SELECT u.id, u.name FROM users AS u",
+        "SELECT users.id, users.name, o.total FROM users LEFT JOIN overview o ON true",
+    ] {
+        assert!(!renames(Engine::PostgreSql, sql), "{sql}");
+    }
+    // A column named as a clause cuts the list short, but not the FROM after it
+    let cut = "SELECT pets.id, pets.owner, offset, users.id FROM pets JOIN users ON users.id = pets.owner";
+    assert!(!renames(Engine::MySql, cut));
+    assert!(renames(
+        Engine::MySql,
+        &cut.replace("JOIN users", "JOIN overview AS users")
+    ));
 }
