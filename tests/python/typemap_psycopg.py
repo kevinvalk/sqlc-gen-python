@@ -1,5 +1,5 @@
 """The psycopg backend's part of the type-truth probe: every PostgreSQL type it alone maps (``TEXT`` and the ranges of
-``src/backend/psycopg.rs``) is a column of ``examples/pgtext``, read through psycopg and psycopg async.
+``src/backend/psycopg.rs``) is a column of ``examples/pgtext``, read through psycopg.
 
 Every other type the backend maps is the engine's, which SQLAlchemy hands through from the same driver, so
 ``typemap_postgres.py`` probes those.
@@ -49,10 +49,7 @@ EDGES: dict[str, tuple[str, ...]] = {
 
 ENGINE = Engine(
     example="pgtext",
-    drivers=(
-        Driver("psycopg", "pgtext_psycopg", "psycopg"),
-        Driver("psycopg async", "pgtext_psycopg_async", "psycopg"),
-    ),
+    drivers=(Driver("psycopg", "pgtext_psycopg", "psycopg"),),
     edges=EDGES,
     setup=(f"SET TimeZone = '{TIMEZONE}'",),
     columns=(

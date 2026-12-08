@@ -40,6 +40,7 @@ Ideas we weighed and do not want, so nobody proposes them again:
 
 - `Row` and `Params` named as the query spells itself (`GetUserByIDRow`), as they are the function's name in PascalCase (`GetUserByIdRow`), like every class we name.
 - A runtime sweep on MySQL and SQLite, as their examples' scenarios run every function there.
+- An example or codegen entry per combination of options, as one only covers what it changes in the generated code or the driver's behaviour: aiosqlite and psycopg's async connection convert through their synchronous driver's code, so the type probes read through that alone, and `ledger` and `invoicing` show async.
 - A BREAKING section in the release notes, as they list every commit since the last release.
 - GitHub Actions pinned by digest, as Renovate holds each to a release a week old at least.
 - README notes on prepared statements or PgBouncer, as the generated code prepares nothing: the driver does, by its own settings.

@@ -1180,6 +1180,5 @@ invoicing_sqlalchemy_async	invoices.stream_list_invoices_by_ids	no call returned
 invoicing_sqlalchemy_async	invoices.stream_list_invoices_issued_between	no call returned a row
 invoicing_sqlalchemy_async	invoices.stream_list_overdue_invoices	no call returned a row
 pgtext_psycopg		functions swept: 3
-pgtext_psycopg_async		functions swept: 3
 pgtypes_pydantic		functions swept: 11
 pgtypes_sqlalchemy		functions swept: 11

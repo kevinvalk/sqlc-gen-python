@@ -3,9 +3,9 @@
 Every type in the generator's map (``TYPES`` in ``src/engine/postgresql/types.rs``) has a column in
 ``examples/pgtypes``, and an array column unless arrays of it are an error (a Rust spec holds this), and that schema
 cannot have a column of a type outside the map or it would not generate. So its columns are the map. We select each of
-``EDGES`` through psycopg, psycopg async and asyncpg, alone and inside arrays as deep as a column has, and the value must
-inhabit the annotation exactly (``deep.check``) or the driver must raise. JSON is annotated ``object``, which every value inhabits, so it must
-also be the decoded document. We then bind the value back through the same driver, and when PostgreSQL does not read it
+``EDGES`` through psycopg and asyncpg, alone and inside arrays as deep as a column has, and the value must inhabit the
+annotation exactly (``deep.check``) or the driver must raise. JSON is annotated ``object``, which every value inhabits,
+so it must also be the decoded document. We then bind the value back through the same driver, and when PostgreSQL does not read it
 as the value it sent, the edge is **lossy** (``'1 mon'`` comes back as 30 days): a property of the driver worth knowing,
 not a wrong annotation.
 """
@@ -32,7 +32,7 @@ from typemap_probe import Probe, Section, describe, raised, short, versions
 SCHEMA = EXAMPLES / "pgtypes/schema.sql"
 PGTYPES = "pgtypes_sqlalchemy"  # The generated models of that schema, whose annotations we hold every type to
 # Each driver as the document names it, and as SQLAlchemy does.
-DRIVERS = {"psycopg": "psycopg", "psycopg async": "psycopg_async", "asyncpg": "asyncpg"}
+DRIVERS = {"psycopg": "psycopg", "asyncpg": "asyncpg"}
 TIMEZONE = "Europe/Amsterdam"  # Not UTC, as that would hide what a driver does with the session's TimeZone
 
 # NULL, the extremes, NaN and infinities, empty and unicode values of each type, as SQL expressions.

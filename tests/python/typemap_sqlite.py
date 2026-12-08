@@ -1,6 +1,6 @@
 """SQLite's part of the type-truth probe: ``examples/sqlitetypes`` has a column of each affinity the generator maps, by
-each of SQLite's rules for a declared type (``src/engine/sqlite/types.rs``), read through ``sqlite3`` and ``aiosqlite``
-as the ``sqlite3`` backend reads them and through SQLAlchemy on each.
+each of SQLite's rules for a declared type (``src/engine/sqlite/types.rs``), read through ``sqlite3`` as the ``sqlite3``
+backend reads it and through SQLAlchemy on it.
 
 NOTE: SQLite stores a value of another class as it is when it cannot convert it, whatever the column's type. So we only
 probe edges of the column's own class (and those its affinity converts), as that is what the generated code binds.
@@ -14,7 +14,7 @@ import sqlalchemy
 
 import typemap_columns
 from typemap_columns import Driver, Engine
-from typemap_probe import Section, versions
+from typemap_probe import Section
 
 # SQL expressions at the edges of each class, plus those of another class that the column's affinity converts: `'12'` in
 # an INTEGER column is the integer.
@@ -45,9 +45,7 @@ ENGINE = Engine(
     example="sqlitetypes",
     drivers=(
         Driver("sqlite3", "sqlitetypes_sqlite3", "sqlite3"),
-        Driver("aiosqlite", "sqlitetypes_sqlite3_async", "aiosqlite"),
         Driver("SQLAlchemy, sqlite3", "sqlitetypes_sqlalchemy", "pysqlite"),
-        Driver("SQLAlchemy, aiosqlite", "sqlitetypes_sqlalchemy_async", "aiosqlite"),
     ),
     edges=EDGES,
     setup=(),
@@ -63,7 +61,7 @@ def probe() -> Section:
     return Section(
         "SQLite",
         # Only the major version, as the build of each Python decides the rest.
-        f"SQLite {sqlite3.sqlite_version_info[0]}, with {versions('aiosqlite')}",
+        f"SQLite {sqlite3.sqlite_version_info[0]}",
         tuple(driver.name for driver in ENGINE.drivers),
         probes,
     )

@@ -15,8 +15,3 @@ sql:
         options:
           backend: psycopg
           async: false
-      - out: pgtext_psycopg_async
-        plugin: python
-        options:
-          backend: psycopg
-          async: true
