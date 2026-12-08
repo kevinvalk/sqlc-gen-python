@@ -240,7 +240,7 @@ impl<'a> Resolver<'a> {
         // (`bigint` for the `sum` of a numeric column), and is no column of that type.
         let rule = match self.column_override(column) {
             Some(rule) => Some(rule),
-            None => match sqlc_typing::allows_type_override(self.engine, column, parameter, what) {
+            None => match sqlc_typing::allows_type_override(self.engine, column, facts, parameter, what) {
                 Ok(_) if parameter.is_none() && self.engine.casts_to_number(column) => {
                     let problem = format!(
                         "{what} is cast to \"{data_type}\", which on SQLite makes a number of text that starts as one"

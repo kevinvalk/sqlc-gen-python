@@ -7,35 +7,123 @@ use std::collections::HashMap;
 use anyhow::{Result, bail};
 
 use super::types;
-use crate::engine::Engine;
+use crate::engine::{Engine, Kind, Token, placeholders};
 use crate::plugin;
 use crate::problem::Problem;
-use crate::sqlc_typing::tokens::{Leveled, column, is, is_word, leveled, parenthesised};
+use crate::sqlc_typing::tokens::{Leveled, column, is, is_name, is_name_at, leveled, parenthesised};
 
-/// sqlc's PostgreSQL analyser takes a parameter's type from the first column it finds in a comparison,
-/// even in a row of several columns (`internal/compiler/resolve.go`, `ast.A_Expr`).
 fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
-    if engine == Engine::PostgreSql && !query.params.is_empty() {
-        let words = engine.words(&query.text);
-        check_operands(&words, &query.params)?;
-        for (number, field) in row_parameters(&words) {
-            if let Some(column) = query
-                .params
-                .iter()
-                .find(|p| p.number == number)
-                .and_then(|p| p.column.as_ref())
-                && column.table.is_some()
-                && !column.original_name.is_empty()
-                && column.original_name != field
-            {
-                bail!(Problem::new(
-                    format!(
-                        "parameter ${number} is compared with \"{field}\" in a row, but sqlc typed it by \"{}\"",
-                        column.original_name
-                    ),
-                    format!("cast the parameter to the type of \"{field}\"")
-                ));
+    if query.params.is_empty() {
+        return Ok(());
+    }
+    let tokens = engine.code(&query.text);
+    check_case_parameters(engine, &tokens, &query.params)?;
+    if engine != Engine::PostgreSql {
+        return Ok(());
+    }
+
+    check_operands(&tokens, &query.params)?;
+    // sqlc's PostgreSQL analyser takes a parameter's type from the first column it finds in a comparison, even in a
+    // row of several columns (`internal/compiler/resolve.go`, `ast.A_Expr`)
+    for (number, field) in row_parameters(&tokens) {
+        if let Some(column) = query
+            .params
+            .iter()
+            .find(|p| p.number == number)
+            .and_then(|p| p.column.as_ref())
+            && column.table.is_some()
+            && !column.original_name.is_empty()
+            && column.original_name != field
+        {
+            bail!(Problem::new(
+                format!(
+                    "parameter ${number} is compared with \"{field}\" in a row, but sqlc typed it by \"{}\"",
+                    column.original_name
+                ),
+                format!("cast the parameter to the type of \"{field}\"")
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// sqlc types each parameter of a `CASE` by the column the `CASE` is given to or compared with, or else by its cast,
+/// as `text` in `SET value = CASE $1 WHEN true ...` and in `CASE WHEN NOT $1 ... END::text`. That is right for what a
+/// branch gives, and a comparison in a condition types its parameter by the other operand, but not for what the `CASE`
+/// compares or tests: its operand, a value a `WHEN` compares with it, and a condition or what `NOT`, `AND`, `OR` or
+/// `IS TRUE` make one of, a `bool`. PostgreSQL types that operand `text` whatever the `WHEN` values are
+/// (`transformCaseExpr`), so this one does not prepare, MySQL finds `'true'` equal to `false`, and SQLite finds no text
+/// equal to `true`. Where the `CASE` has neither, sqlc's guess is left to the error that asks for a cast.
+fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin::Parameter]) -> Result<()> {
+    let placeholders = placeholders(tokens);
+    // sqlc's MySQL reads no parameter in `NOT ?` or `? IS TRUE`, so that we would take the next one's column for it.
+    // `cut` reports the placeholder sqlc reported no parameter for.
+    if engine == Engine::MySql && placeholders.len() != parameters.len() {
+        return Ok(());
+    }
+    let leveled = leveled(tokens);
+    let text = |at: usize| leveled.get(at).map_or("", |&(_, _, text)| text);
+    for (at, number) in placeholders {
+        // What the parameter is an operand as: itself in parentheses, or a coalesce it is an argument of, which sqlc
+        // types by the column just the same where no other argument is one
+        let (mut start, mut end) = (at, at + 1);
+        while let Some(open) = (0..start).rev().find(|&i| leveled[i].0 < leveled[start].0)
+            && let Some(close) = (end..leveled.len()).find(|&i| leveled[i].0 < leveled[start].0)
+        {
+            let argument = matches!(text(start - 1), "(" | ",") && matches!(text(end), ")" | ",");
+            (start, end) = match open.checked_sub(1) {
+                Some(call) if argument && is(text(call), &["coalesce"]) => (call, close + 1),
+                _ if open + 1 == start && close == end => (open, close + 1),
+                _ => break,
+            };
+        }
+
+        // The `CASE` keyword before the operand, at its depth or outside it and past a `CASE ... END` within, opens
+        // what the `CASE` compares or tests, or a branch
+        let (mut level, mut ends) = (leveled[start].0, 0usize);
+        let is_in_test = (0..start).rev().find_map(|i| {
+            let (depth, _, word) = leveled[i];
+            level = level.min(depth);
+            if depth > level || is_name_at(&leveled, i) {
+                None
+            } else if is(word, &["end"]) {
+                ends += 1;
+                None
+            } else if is(word, &["case"]) && ends > 0 {
+                ends -= 1;
+                None
+            } else {
+                (ends == 0 && is(word, &["case", "when", "then", "else"])).then(|| is(word, &["case", "when"]))
             }
+        }) == Some(true);
+
+        // `BETWEEN`'s own `AND` compares, and `IS NULL` takes a value of any type
+        let between = |and: usize| {
+            let operand = operand_before(&tokens[..and]);
+            and > operand.len() && is(text(and - operand.len() - 1), &["between"])
+        };
+        let truth = end + 1 + usize::from(is(text(end + 1), &["not"]));
+        let before = start.checked_sub(1).map_or("", text);
+        let is_tested = (is(before, &["case", "when", "not", "or"]) || (is(before, &["and"]) && !between(start - 1)))
+            && (is(text(end), &["when", "then", "and", "or"])
+                || (is(text(end), &["is"]) && is(text(truth), &["true", "false", "unknown"])));
+
+        let column = (parameters.iter().enumerate())
+            .find(|&(position, parameter)| bind_number(engine, position, parameter) == number)
+            .and_then(|(_, parameter)| parameter.column.as_ref());
+        if is_in_test
+            && is_tested
+            && let Some(column) = column
+            && !types::is_guess(engine, column, true)
+        {
+            bail!(Problem::new(
+                format!(
+                    "parameter {} was given the type of its CASE, {}, but the CASE compares or tests it",
+                    engine.placeholder(number),
+                    engine.type_name(&column.data_type())
+                ),
+                format!("cast the parameter at its use, as {}", engine.cast(&tokens[at].text))
+            ));
         }
     }
     Ok(())
@@ -46,25 +134,26 @@ fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
 ///
 /// TODO: We do not read a row compared with `IN`, `IS DISTINCT FROM` or `BETWEEN`, nor one in parentheses of its
 /// own, where sqlc types each parameter by the first column just the same.
-fn row_parameters(words: &[String]) -> Vec<(i32, String)> {
-    let tokens = leveled(words);
+fn row_parameters(tokens: &[Token]) -> Vec<(i32, String)> {
+    let numbers: HashMap<usize, i32> = placeholders(tokens).into_iter().collect();
+    let tokens = leveled(tokens);
     let mut parameters = Vec::new();
-    for (at, &(depth, op)) in tokens.iter().enumerate() {
-        if !matches!(op, "=" | "<" | "<=" | ">" | ">=" | "<>" | "!=") || at == 0 || tokens[at - 1].1 != ")" {
+    for (at, &(depth, _, op)) in tokens.iter().enumerate() {
+        if !matches!(op, "=" | "<" | "<=" | ">" | ">=" | "<>" | "!=") || at == 0 || tokens[at - 1].2 != ")" {
             continue;
         }
         let right = match &tokens[at + 1..] {
-            [(_, row), rest @ ..] if is(row, &["row"]) => rest,
+            [(_, _, row), rest @ ..] if is(row, &["row"]) => rest,
             rest => rest,
         };
         let Some((right, _)) = parenthesised(right) else {
             continue;
         };
-        let Some(open) = tokens[..at].iter().rposition(|t| *t == (depth, "(")) else {
+        let Some(open) = tokens[..at].iter().rposition(|&(d, _, t)| (d, t) == (depth, "(")) else {
             continue;
         };
-        let before = open.checked_sub(1).map_or("", |i| tokens[i].1);
-        if is_word(before)
+        if let Some(&(_, kind, before)) = open.checked_sub(1).map(|i| &tokens[i])
+            && is_name(kind)
             && !is(
                 before,
                 &["row", "where", "and", "or", "on", "when", "select", "not", "having"],
@@ -72,15 +161,15 @@ fn row_parameters(words: &[String]) -> Vec<(i32, String)> {
         {
             continue;
         }
-        let comma = |t: &Leveled| *t == (depth + 1, ",");
+        let comma = |&(d, _, t): &Leveled| (d, t) == (depth + 1, ",");
         let left = &tokens[open + 1..at - 1];
         if !left.iter().any(comma) || !right.iter().any(comma) {
             continue;
         }
         for (left, right) in left.split(comma).zip(right.split(comma)) {
             for (slot, field) in [(left, right), (right, left)] {
-                if let [(_, placeholder)] = slot
-                    && let Some(number) = placeholder.strip_prefix('$').and_then(|n| n.parse().ok())
+                if let [placeholder @ (_, Kind::Placeholder, _)] = slot
+                    && let Some(&number) = tokens.element_offset(placeholder).and_then(|at| numbers.get(&at))
                     && let Some(parts) = column(field)
                     && let Some(name) = parts.last()
                 {
@@ -136,10 +225,10 @@ fn bounds(word: &str) -> bool {
     COMPARISONS.contains(&word) || is(word, BOUNDS)
 }
 
-/// The operand that `words` end with.
-fn operand_before(words: &[String]) -> &[String] {
+/// The operand that `tokens` end with.
+fn operand_before(tokens: &[Token]) -> &[Token] {
     let mut depth = 0usize;
-    let start = (0..words.len()).rev().find(|&at| match words[at].as_str() {
+    let start = (0..tokens.len()).rev().find(|&at| match tokens[at].text.as_str() {
         ")" | "]" => {
             depth += 1;
             false
@@ -151,13 +240,13 @@ fn operand_before(words: &[String]) -> &[String] {
         "(" | "[" | "," | ";" => true,
         word => depth == 0 && bounds(word),
     });
-    &words[start.map_or(0, |at| at + 1)..]
+    &tokens[start.map_or(0, |at| at + 1)..]
 }
 
-/// The operand that `words` start with.
-fn operand_after(words: &[String]) -> &[String] {
+/// The operand that `tokens` start with.
+fn operand_after(tokens: &[Token]) -> &[Token] {
     let mut depth = 0usize;
-    let end = (0..words.len()).find(|&at| match words[at].as_str() {
+    let end = (0..tokens.len()).find(|&at| match tokens[at].text.as_str() {
         "(" | "[" => {
             depth += 1;
             false
@@ -169,13 +258,13 @@ fn operand_after(words: &[String]) -> &[String] {
         ")" | "]" | "," | ";" => true,
         word => depth == 0 && bounds(word),
     });
-    &words[..end.unwrap_or(words.len())]
+    &tokens[..end.unwrap_or(tokens.len())]
 }
 
-/// The bracket that `words[at]` stands directly inside, if it does.
-fn bracket(words: &[String], at: usize) -> Option<usize> {
+/// The bracket that `tokens[at]` stands directly inside, if it does.
+fn bracket(tokens: &[Token], at: usize) -> Option<usize> {
     let mut depth = 0usize;
-    (0..at).rev().find_map(|open| match words[open].as_str() {
+    (0..at).rev().find_map(|open| match tokens[open].text.as_str() {
         ")" | "]" => {
             depth += 1;
             None
@@ -191,16 +280,17 @@ fn bracket(words: &[String], at: usize) -> Option<usize> {
 }
 
 /// Whether `operand` ends with a subscript: the element of an array, where `ARRAY[...]` makes one.
-fn subscripts(operand: &[String]) -> bool {
-    operand.last().is_some_and(|close| close == "]")
-        && bracket(operand, operand.len() - 1).is_some_and(|open| !(open > 0 && is(&operand[open - 1], &["array"])))
+fn subscripts(operand: &[Token]) -> bool {
+    operand.last().is_some_and(|close| close.text == "]")
+        && bracket(operand, operand.len() - 1)
+            .is_some_and(|open| !(open > 0 && is(&operand[open - 1].text, &["array"])))
 }
 
-/// Whether each parenthesis and bracket that `words` close is one they opened, and none is left open.
-fn balanced(words: &[String]) -> bool {
+/// Whether each parenthesis and bracket that `tokens` close is one they opened, and none is left open.
+fn balanced(tokens: &[Token]) -> bool {
     let mut depth = 0i32;
-    words.iter().all(|word| {
-        depth += match word.as_str() {
+    tokens.iter().all(|token| {
+        depth += match token.text.as_str() {
             "(" | "[" => 1,
             ")" | "]" => -1,
             _ => 0,
@@ -210,10 +300,10 @@ fn balanced(words: &[String]) -> bool {
 }
 
 /// `operand` without the parentheses around the whole of it.
-fn bare(mut operand: &[String]) -> &[String] {
+fn bare(mut operand: &[Token]) -> &[Token] {
     while let [open, inner @ .., close] = operand
-        && open == "("
-        && close == ")"
+        && open.text == "("
+        && close.text == ")"
         && balanced(inner)
     {
         operand = inner;
@@ -222,46 +312,48 @@ fn bare(mut operand: &[String]) -> &[String] {
 }
 
 /// The type the whole of `operand` is cast to, if it is: `x::type` or `CAST(x AS type)`, without the type's modifiers.
-fn cast_type(operand: &[String]) -> Option<String> {
+fn cast_type(operand: &[Token]) -> Option<String> {
     let ty = match bare(operand) {
-        [cast, open, inner @ .., close] if is(cast, &["cast"]) && open == "(" && close == ")" => {
-            &inner[inner.iter().rposition(|word| is(word, &["as"]))? + 1..]
+        [cast, open, inner @ .., close] if is(&cast.text, &["cast"]) && open.text == "(" && close.text == ")" => {
+            &inner[inner.iter().rposition(|token| is(&token.text, &["as"]))? + 1..]
         }
-        operand => &operand[operand.windows(2).rposition(|pair| pair[0] == ":" && pair[1] == ":")? + 2..],
+        operand => {
+            &operand[operand
+                .windows(2)
+                .rposition(|pair| pair[0].text == ":" && pair[1].text == ":")?
+                + 2..]
+        }
     };
-    let name: Vec<&str> = (ty.iter().map(String::as_str))
-        .take_while(|word| !matches!(*word, "(" | "["))
-        .collect();
-    let names = |word: &&str| *word == "." || Engine::PostgreSql.is_identifier(word);
-    (!name.is_empty() && name.iter().all(names)).then(|| name.join(" ").replace(" . ", ".").to_ascii_lowercase())
+    let name: Vec<&str> = (ty.iter())
+        .take_while(|token| !matches!(token.text.as_str(), "(" | "["))
+        .map(|token| (token.text == "." || token.kind == Kind::Word).then_some(token.text.as_str()))
+        .collect::<Option<_>>()?;
+    (!name.is_empty()).then(|| name.join(" ").replace(" . ", ".").to_ascii_lowercase())
 }
 
 /// Where the whole of `operand` is the call of a function, whether its result has the type of what it is given, as
 /// only then sqlc's type by a column in there is the result's: `max(temp_lo)`, or `lower(name)` of text (of a range it
 /// is the range's bound).
-fn call_keeps_type(operand: &[String], ty: &str) -> Option<bool> {
+fn call_keeps_type(operand: &[Token], ty: &str) -> Option<bool> {
     const KEEPS_TYPE: &[&str] = &["abs", "coalesce", "greatest", "least", "max", "min", "nullif"];
     const KEEPS_TEXT: &[&str] = &["btrim", "initcap", "lower", "ltrim", "rtrim", "trim", "upper"];
     let [name, open, arguments @ .., close] = bare(operand) else {
         return None;
     };
-    if open != "(" || close != ")" || !balanced(arguments) || is(name, &["cast"]) {
+    if open.text != "(" || close.text != ")" || !balanced(arguments) || is(&name.text, &["cast"]) {
         return None;
     }
     let is_text = matches!(ty, "text" | "varchar" | "bpchar" | "char" | "citext" | "name");
-    let keeps = is(name, KEEPS_TYPE) || (is_text && is(name, KEEPS_TEXT));
+    let keeps = is(&name.text, KEEPS_TYPE) || (is_text && is(&name.text, KEEPS_TEXT));
     // What a call among its arguments returns is of another type again
-    let plain = !arguments.iter().any(|word| word == "(");
-    Engine::PostgreSql.is_identifier(name).then_some(keeps && plain)
+    let plain = !arguments.iter().any(|token| token.text == "(");
+    (name.kind == Kind::Word).then_some(keeps && plain)
 }
 
 /// sqlc can give a placeholder the type of a column on the other side of an operator. We keep its binding
 /// number and ask for a cast where that column's type cannot establish the operand's type.
-fn check_operands(words: &[String], parameters: &[plugin::Parameter]) -> Result<()> {
-    for (at, token) in words.iter().enumerate() {
-        let Some(number) = token.strip_prefix('$').and_then(|number| number.parse::<i32>().ok()) else {
-            continue;
-        };
+fn check_operands(tokens: &[Token], parameters: &[plugin::Parameter]) -> Result<()> {
+    for (at, number) in placeholders(tokens) {
         let Some(column) = parameters
             .iter()
             .find(|p| p.number == number)
@@ -269,36 +361,41 @@ fn check_operands(words: &[String], parameters: &[plugin::Parameter]) -> Result<
         else {
             continue;
         };
-        let (mut before, mut after) = (&words[..at], &words[at + 1..]);
+        let placeholder = &tokens[at];
+        let (mut before, mut after) = (&tokens[..at], &tokens[at + 1..]);
         while let ([left @ .., open], [close, right @ ..]) = (before, after)
-            && open == "("
-            && close == ")"
-            && left.last().is_none_or(|s| !Engine::PostgreSql.is_identifier(s))
+            && open.text == "("
+            && close.text == ")"
+            && left.last().is_none_or(|name| name.kind != Kind::Word)
         {
             (before, after) = (left, right);
         }
-        if matches!(after, [a, b, ..] if a == ":" && b == ":") {
+        if matches!(after, [a, b, ..] if a.text == ":" && b.text == ":") {
             continue;
         }
-        let previous = before.last().map_or("", String::as_str);
-        let next = after.first().map_or("", String::as_str);
+        let previous = before.last().map_or("", |token| token.text.as_str());
+        let next = after.first().map_or("", |token| token.text.as_str());
         let ty = Engine::PostgreSql.type_name(&column.data_type());
-        let comparison = |op: &str| COMPARISONS.contains(&op);
+        let comparison = |op: &Token| COMPARISONS.contains(&op.text.as_str());
         let is_json = matches!(ty.as_str(), "json" | "jsonb");
         // What the parameter is held against: sqlc types it by the first column in there
         let other = match (before, after) {
-            ([compared @ .., op], _) if comparison(op) || is(op, &["like", "ilike"]) => operand_before(compared),
-            ([compared @ .., r#in, open], _) if open == "(" && is(r#in, &["in"]) => operand_before(compared),
+            ([compared @ .., op], _) if comparison(op) || is(&op.text, &["like", "ilike"]) => operand_before(compared),
+            ([compared @ .., r#in, open], _) if open.text == "(" && is(&r#in.text, &["in"]) => operand_before(compared),
             (_, [op, compared @ ..]) if comparison(op) => operand_after(compared),
             _ => &[],
         };
-        let quantifies = |words: &[String]| matches!(words, [quantifier, open, ..] if open == "(" && is(quantifier, &["any", "all", "some"]));
-        let inside = bracket(words, at);
+        let quantifies = |tokens: &[Token]| {
+            matches!(tokens, [quantifier, open, ..]
+                if open.text == "(" && is(&quantifier.text, &["any", "all", "some"]))
+        };
+        let inside = bracket(tokens, at);
         let is_time = matches!(ty.as_str(), "date" | "timestamp" | "timestamptz" | "time" | "timetz");
-        let adds = |operand: &[String]| operand.iter().any(|word| matches!(word.as_str(), "+" | "-"));
+        let adds = |operand: &[Token]| operand.iter().any(|token| matches!(token.text.as_str(), "+" | "-"));
         // PostgreSQL can subtract two dates or timestamps. A later comparison can also coerce a parameter
         // whose type PostgreSQL already inferred at its first use.
-        let reason = if column.is_array && inside.is_some_and(|open| open > 0 && is(&words[open - 1], &["array"])) {
+        let reason = if column.is_array && inside.is_some_and(|open| open > 0 && is(&tokens[open - 1].text, &["array"]))
+        {
             "an ARRAY[...] takes the elements of the array"
         } else if column.is_array && inside.is_some() {
             "an array subscript takes an integer"
@@ -306,7 +403,7 @@ fn check_operands(words: &[String], parameters: &[plugin::Parameter]) -> Result<
             "a JSON lookup takes a key, index or path"
         } else if is_json && matches!(previous, "-" | "#-" | "@?" | "@@") {
             "this JSON operator takes a key, a path or a jsonpath"
-        } else if words[..at].contains(token) {
+        } else if tokens[..at].contains(placeholder) {
             continue;
         } else if !column.is_array && before.len() >= 2 && quantifies(&before[before.len() - 2..]) {
             "ANY, ALL and SOME take an array"
@@ -315,7 +412,7 @@ fn check_operands(words: &[String], parameters: &[plugin::Parameter]) -> Result<
             "ANY, ALL and SOME compare it with each element of the array"
         } else if column.is_array && subscripts(other) {
             "the other operand is one element of the array"
-        } else if is_json && other.iter().any(|word| matches!(word.as_str(), "->>" | "#>>")) {
+        } else if is_json && other.iter().any(|token| matches!(token.text.as_str(), "->>" | "#>>")) {
             "the ->> and #>> operators give text"
         } else if previous == "-" && ty == "timetz" {
             "subtracting from a time with time zone takes an interval"
@@ -335,7 +432,10 @@ fn check_operands(words: &[String], parameters: &[plugin::Parameter]) -> Result<
             false => ty,
         };
         bail!(Problem::new(
-            format!("parameter {token} was typed by its column as {typed}, but {reason}"),
+            format!(
+                "parameter {} was typed by its column as {typed}, but {reason}",
+                placeholder.text
+            ),
             "explicitly cast the parameter at its use"
         ));
     }

@@ -406,12 +406,12 @@ async def stream_list_entry_ids(
 
 
 _LIST_MEMOS: Final = sqlalchemy.text("""SELECT memo FROM entries
-WHERE memo LIKE :pattern AND (account_id = :account_id OR :account_id = 0)
+WHERE memo LIKE CAST(:pattern AS TEXT) AND (account_id = :account_id OR :account_id = 0)
 ORDER BY id""")
 
 
 async def list_memos(
-    connection: AsyncConnection, *, pattern: str | None = None, account_id: int
+    connection: AsyncConnection, *, pattern: str, account_id: int
 ) -> list[str | None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     return list(
@@ -425,7 +425,7 @@ async def list_memos(
 
 @contextlib.asynccontextmanager
 async def stream_list_memos(
-    connection: AsyncConnection, *, pattern: str | None = None, account_id: int
+    connection: AsyncConnection, *, pattern: str, account_id: int
 ) -> AsyncGenerator[AsyncIterator[str | None], None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     async with connection.stream(
@@ -583,3 +583,16 @@ async def compare_memo(
 ) -> CompareMemoRow | None:
     row = (await connection.execute(_COMPARE_MEMO, {"id": id})).one_or_none()
     return None if row is None else CompareMemoRow.from_row(row)
+
+
+_GET_ENTRY_BY_MEMO: Final = sqlalchemy.text(
+    "SELECT id, account_id, amount_cents, rate, memo, receipt, booked_at FROM entries WHERE memo = CAST(:memo AS TEXT)"
+)
+
+
+async def get_entry_by_memo(
+    connection: AsyncConnection, *, memo: str
+) -> models.Entry | None:
+    """Memos are not unique: more than one match is an error, never a guess."""
+    row = (await connection.execute(_GET_ENTRY_BY_MEMO, {"memo": memo})).one_or_none()
+    return None if row is None else models.Entry.from_row(row)

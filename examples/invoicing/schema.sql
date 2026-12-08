@@ -85,3 +85,15 @@ SELECT
     coalesce(sum(payments.amount), 0)::numeric(12, 2) AS paid
 FROM invoices LEFT JOIN billing.payments ON payments.invoice_id = invoices.id
 GROUP BY invoices.id;
+
+-- Invoices of the system we replaced, as it left them. It named its statuses
+-- as we name ours: two types of one name, each in a schema of its own.
+CREATE SCHEMA legacy;
+
+CREATE TYPE legacy.invoice_status AS ENUM ('open', 'settled', 'written_off');
+
+CREATE TABLE legacy.invoices (
+    number text PRIMARY KEY,
+    -- Each status the invoice went through, in order.
+    statuses legacy.invoice_status[] NOT NULL
+);

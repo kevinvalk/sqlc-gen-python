@@ -43,7 +43,7 @@ fn an_expression_grows_as_python_reads() {
     assert_eq!(written(INT.or_none().union(STR).or_none()), "int | None | str");
     assert_eq!(written(LIST.index(INT.or_none()).or_none()), "list[int | None] | None");
     assert_eq!(written(DICT.index_each(vec![STR.into(), INT.into()])), "dict[str, int]");
-    assert_eq!(written(name("text").slice(int(1), minus(int(1)))), "text[1:-1]");
+    assert_eq!(written(ROW.slice(int(1), int(3))), "row[1:3]");
     assert_eq!(
         written(
             string(", ")
@@ -57,10 +57,8 @@ fn an_expression_grows_as_python_reads() {
         written(unless_none(name("v"), name("f").call([name("v")]))),
         "None if v is None else f(v)"
     );
-    assert_eq!(
-        written(list_of(name("x"), each("x", name("xs")).when(name("x")))),
-        "[x for x in xs if x]"
-    );
+    assert_eq!(written(list_of(name("x"), each("x", name("xs")))), "[x for x in xs]");
+    assert_eq!(written(name("a").or(name("b")).or(name("c"))), "a or b or c");
     assert_eq!(written(forward(LIST.index(name("Mood")))), r#""list[Mood]""#);
 }
 

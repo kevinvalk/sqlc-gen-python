@@ -1,110 +1,27 @@
-"""Every generated function of the billing example, run against MySQL on each of its drivers.
-
-Each run gets a fresh database, and as in `test_runtime.py`, every call is checked against its annotations and every
-function must be called.
-"""
-
-import asyncio
 import contextlib
 import datetime as dt
-import functools
 import json
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from typing import Any
 
-import asyncmy.cursors
-import mysql
-import pymysql
 import pytest
-import sqlalchemy
-from examples import GoldenCase
-from suite.api import calls_every_function, cases, no_row, queries, sqlalchemy_connection, streams_lazily
+from suite.api import no_row, streams_lazily, two_rows
 
-SCHEMA = cases("billing")[0].schema_sql.read_text()
 # Characters PyMySQL's `%` formatting, SQLAlchemy's `:name` binds or a careless generator could misread.
 AWKWARD = 'it\'s "quoted" \\ :name %s %(x)s %% ? /*SLICE:ids*/?'
 FIRST_ID = 2**63 + 5  # Beyond a signed BIGINT, so we see an unsigned id is read as itself
 
-# How many statements asyncmy keeps prepared on the server when a connection asks it to, as their values then cross as
-# binary instead of text. A caller's connection may be either, so the `pymysql` backend's coroutines run on both.
-PREPARED = (0, 8)
-
-Run = Callable[[GoldenCase, sqlalchemy.URL, set[str]], Coroutine[Any, Any, None]]
-
-RUNS = [
-    pytest.param(
-        case,
-        driver,
-        prepared,
-        id=f"{case.name}-{driver}" + "-prepared" * bool(prepared),
-    )
-    for case in cases("billing")
-    # NOTE: Not `mysql+aiomysql`, as aiomysql 0.3.2 cannot bind `bytes` on PyMySQL 1.2, which removed the
-    # `escape_bytes_prefixed` it imports.
-    for driver in (("asyncmy",) if case.is_async else ("pymysql",))
-    for prepared in (PREPARED if (case.backend, driver) == ("pymysql", "asyncmy") else PREPARED[:1])
-]
-
-
-@pytest.mark.parametrize(("case", "driver", "prepared"), RUNS)
-def test_every_function_against_mysql(
-    case: GoldenCase, driver: str, prepared: int, mysql_server: sqlalchemy.URL
-) -> None:
-    with mysql.database(mysql_server, SCHEMA) as database, calls_every_function(case) as called:
-        _setup(database)
-        url = database.set(drivername=f"mysql+{driver}")
-        runs: dict[tuple[str, bool], Run] = {
-            ("pymysql", False): _pymysql,
-            ("pymysql", True): functools.partial(_asyncmy, prepared=prepared),
-            ("sqlalchemy", False): _sqlalchemy,
-            ("sqlalchemy", True): _sqlalchemy,
-        }
-        asyncio.run(runs[case.backend, case.is_async](case, url, called))
-
-
-def _setup(url: sqlalchemy.URL) -> None:
-    """Start the ids where only an unsigned BIGINT holds them."""
-    connection = mysql.connect(url)
-    try:
-        with connection.cursor() as cursor:
-            for table in ("customers", "invoices"):
-                cursor.execute(f"ALTER TABLE {table} AUTO_INCREMENT = {FIRST_ID}")
-    finally:
-        connection.close()
-
-
-async def _pymysql(case: GoldenCase, url: sqlalchemy.URL, called: set[str]) -> None:
-    connection = mysql.connect(url)
-    # A cursor class of the caller's, which generated code must not read rows through.
-    connection.cursorclass = pymysql.cursors.DictCursor
-    try:
-        await scenario(queries(case, connection, called))
-        connection.rollback()
-    finally:
-        connection.close()
-
-
-async def _asyncmy(case: GoldenCase, url: sqlalchemy.URL, called: set[str], *, prepared: int) -> None:
-    connection = await mysql.connect_async(
-        url,
-        cursor_cls=asyncmy.cursors.DictCursor,  # A cursor class of the caller's, as in `_pymysql`
-        stmt_cache_size=prepared,
-    )
-    try:
-        await scenario(queries(case, connection, called))
-        await connection.rollback()
-    finally:
-        await connection.ensure_closed()
-
-
-async def _sqlalchemy(case: GoldenCase, url: sqlalchemy.URL, called: set[str]) -> None:
-    async with sqlalchemy_connection(url, asynchronous=case.is_async) as connection:
-        await scenario(queries(case, connection, called))
-
 
 async def scenario(api: Any) -> None:  # noqa: PLR0915
     models, query = api.models, api.query
+
+    # The ids start where only an unsigned BIGINT holds them. But not the invoices' on asyncmy with prepared statements
+    # on MariaDB, whose bulk insert binds such an id as a signed one (AGENTS.md, Workarounds).
+    is_bulk_insert_signed = (api.target.driver, api.target.server) == ("asyncmy_prepared", "mariadb")
+    for table in ("customers",) if is_bulk_insert_signed else ("customers", "invoices"):
+        await api.run(f"ALTER TABLE {table} AUTO_INCREMENT = {FIRST_ID}")
+
     metadata = '{"vip": true, "note": "50%: \'ok\'"}'
     acme = await query.create_customer(
         name=AWKWARD,
@@ -147,8 +64,7 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
         preferred_method=None,
         metadata=None,
     )
-    with pytest.raises(api.MultipleRows):
-        await query.find_customer_by_name(name=AWKWARD)
+    await two_rows(api, query.find_customer_by_name(name=AWKWARD))
     await no_row(api, query.find_customer_by_name(name="nobody"))
 
     # One parameter, used twice; the literal `%:test%` excludes `x:test`.
@@ -193,7 +109,7 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
         attachment=attachment,
         pay_within=pay_within,
     )
-    assert invoice_id >= FIRST_ID
+    assert invoice_id >= FIRST_ID or is_bulk_insert_signed
     invoice = await query.get_invoice(id=invoice_id)
     assert invoice.status is models.InvoicesStatus.DRAFT
     assert (invoice.notes, invoice.attachment, invoice.pay_within) == (
@@ -265,7 +181,8 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     total = (await query.get_invoice(id=invoice_id)).total
     assert str(total) == "18.95"
 
-    # We pin the MySQL stream warning documented in docs/reference.md so we notice if a driver starts to raise or buffer.
+    # We pin the MySQL stream warning documented in docs/reference.md, so we notice if a driver starts to raise or
+    # buffer.
     with pytest.warns(UserWarning, match="Previous unbuffered result was left incomplete"):
         read = await _read_with_lookup(
             query.stream_list_line_items(invoice_id=invoice_id),
@@ -277,7 +194,12 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     assert result.rowcount == 1
     assert await query.count_invoices(customer_id=acme) == 1
 
-    await streams_lazily(api, query)
+    # MariaDB reads malformed JSON as NULL with a warning, where MySQL raises, so only MySQL fails the countdown part of
+    # the way and so proves a stream reads each row as it is iterated.
+    if api.target.server == "mariadb":
+        assert (await query.countdown())[799] is None
+    else:
+        await streams_lazily(api, query)
 
 
 async def _read_with_lookup(stream: Any, lookup: Callable[[], Awaitable[object]]) -> list[Any]:

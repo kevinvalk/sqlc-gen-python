@@ -92,14 +92,6 @@ pub fn starred(value: impl Into<ast::Expr>) -> ast::Expr {
     .into()
 }
 
-pub fn minus(value: impl Into<ast::Expr>) -> ast::Expr {
-    node!(ast::ExprUnaryOp {
-        op: ast::UnaryOp::USub,
-        operand: Box::new(value.into()),
-    })
-    .into()
-}
-
 pub fn keyword(name: impl AsRef<str>, value: impl Into<ast::Expr>) -> ast::Keyword {
     node!(ast::Keyword {
         arg: Some(identifier(name)),
@@ -128,7 +120,7 @@ pub fn list_of(item: impl Into<ast::Expr>, each: Each) -> ast::Expr {
         generators: vec![node!(ast::Comprehension {
             target: target(&each.target),
             iter: each.iter,
-            ifs: each.test.into_iter().collect(),
+            ifs: vec![],
             is_async: each.is_async,
         })],
     })
@@ -142,7 +134,7 @@ pub fn generator_of(item: impl Into<ast::Expr>, each: Each) -> ast::Expr {
         generators: vec![node!(ast::Comprehension {
             target: target(&each.target),
             iter: each.iter,
-            ifs: each.test.into_iter().collect(),
+            ifs: vec![],
             is_async: each.is_async,
         })],
         parenthesized: true,
@@ -154,7 +146,6 @@ pub fn generator_of(item: impl Into<ast::Expr>, each: Each) -> ast::Expr {
 pub struct Each {
     pub(super) target: String,
     pub(super) iter: ast::Expr,
-    test: Option<ast::Expr>,
     pub(super) is_async: bool,
 }
 
@@ -162,20 +153,11 @@ pub fn each(target: impl AsRef<str>, iter: impl Into<ast::Expr>) -> Each {
     Each {
         target: target.as_ref().into(),
         iter: iter.into(),
-        test: None,
         is_async: false,
     }
 }
 
 impl Each {
-    /// `... if test`, in a comprehension.
-    pub fn when(self, test: impl Into<ast::Expr>) -> Self {
-        Self {
-            test: Some(test.into()),
-            ..self
-        }
-    }
-
     /// `async for`, for a coroutine whose `iter` is asynchronous.
     pub fn asynchronous(self, is_async: bool) -> Self {
         Self { is_async, ..self }
@@ -270,10 +252,15 @@ pub trait Expression: Into<ast::Expr> {
         binary(self, ast::Operator::Sub, other)
     }
 
+    /// A chain of them is one `or`, as Python parses `a or b or c`, so it prints without parentheses.
     fn or(self, other: impl Into<ast::Expr>) -> ast::Expr {
+        let values = match self.into() {
+            ast::Expr::BoolOp(chain) if chain.op == ast::BoolOp::Or => chain.values,
+            first => vec![first],
+        };
         node!(ast::ExprBoolOp {
             op: ast::BoolOp::Or,
-            values: vec![self.into(), other.into()],
+            values: values.into_iter().chain([other.into()]).collect(),
         })
         .into()
     }

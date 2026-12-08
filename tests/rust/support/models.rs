@@ -4,7 +4,7 @@ use sqlc_gen_python::config::Config;
 use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::plugin;
 
-use super::python::{Shape, fields, is_enum, is_error};
+use super::python::{Shape, fields, is_enum, is_error, overrides_of};
 use super::records::{documented, reads_in_order};
 
 /// The models module holds one enum per catalog enum, its members its labels in order and named as the generator
@@ -30,15 +30,12 @@ pub(super) fn models_follow_catalog(
     let rename = &config.rename;
     let records = config.records;
     let omits_unused = config.models.omit_unused;
-    let mut tables: Vec<(&plugin::Table, Vec<(String, Shape)>)> = (schemas())
+    let mut tables: Vec<(&plugin::Table, Vec<String>)> = (schemas())
         .flat_map(|schema| &schema.tables)
         .map(|table| {
             let spellings: Vec<&str> = table.columns.iter().map(|c| c.name.as_str()).collect();
             let names = names::names(&spellings, Repeats::Forbidden, Binding::Field, records).unwrap_or_default();
-            (
-                table,
-                names.into_iter().zip(table.columns.iter().map(Shape::from)).collect(),
-            )
+            (table, names)
         })
         .collect();
 
@@ -67,10 +64,14 @@ pub(super) fn models_follow_catalog(
 
         let fields = fields(class);
         reads_in_order(class, &vec![None; fields.len()], problems);
-        let found: Vec<(String, Shape)> = (fields.iter())
-            .map(|(name, annotation)| (name.to_string(), Shape::of(annotation)))
-            .collect();
-        match tables.iter().position(|(_, columns)| *columns == found) {
+        // We read each field beside its column, as an override may name one column and not another of its spelling
+        let follows = |(table, names): &&(&plugin::Table, Vec<String>)| {
+            names.len() == fields.len()
+                && (names.iter().zip(&table.columns).zip(&fields)).all(|((name, column), (field, annotation))| {
+                    name == field && Shape::of(annotation, &overrides_of(config, engine, column)) == Shape::from(column)
+                })
+        };
+        match tables.iter().position(|table| follows(&table)) {
             Some(position) => {
                 let (table, _) = tables.swap_remove(position);
                 let comments = table.columns.iter().map(|c| c.comment.as_str());

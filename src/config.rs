@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 
 use crate::backend::Backend;
@@ -101,7 +101,6 @@ impl TryFrom<String> for Callable {
     type Error = anyhow::Error;
 
     fn try_from(path: String) -> Result<Self> {
-        use python::vocabulary::{CLS, CONNECTION, COPY, COUNT, CUR, PARAMS, R, RESULT, ROW, ROWS, VALUE, VALUES};
         if !path.rsplit_once('.').is_some_and(|(module, function)| {
             module.split('.').all(python::is_module_name) && python::is_public_name(function)
         }) {
@@ -110,12 +109,7 @@ impl TryFrom<String> for Callable {
         // We call the function inside a query or from_row, where a parameter or cursor of our own
         // must still leave the module in scope.
         let root = path.split('.').next().unwrap_or_default();
-        if [
-            CLS, CONNECTION, COPY, COUNT, CUR, PARAMS, R, RESULT, ROW, ROWS, VALUE, VALUES,
-        ]
-        .iter()
-        .any(|local| local.as_ref() == root)
-        {
+        if python::is_local(root) {
             bail!(
                 "converter \"{path}\": `{root}` is a local of generated code; import the function through another \
                  module"
@@ -147,9 +141,15 @@ impl Config {
             [] => b"{}", // sqlc sends empty bytes for a codegen entry without `options:`
             options => options,
         };
-        // sqlc sends the options as JSON of its own making, so a position in it would point at nothing the user wrote
+        // sqlc sends the options as JSON of its own making, so a position in it would point at nothing the user wrote,
+        // where the option's path does (`overrides[1].pyhton_type`)
         let options: serde_json::Value = serde_json::from_slice(options).context("reading plugin options")?;
-        let config: Self = serde_json::from_value(options).context("reading plugin options")?;
+        let config: Self = serde_path_to_error::deserialize(options)
+            .map_err(|error| match error.path().to_string().as_str() {
+                "." => anyhow!("{}", error.inner()),
+                path => anyhow!("{path}: {}", error.inner()),
+            })
+            .context("reading plugin options")?;
 
         // Query modules import the package's own models relatively, so it is imported by the name of its directory,
         // which then has to be a package name

@@ -88,11 +88,12 @@
       extractVersionTemplate: "^v?(?<version>.*)$",
     },
     {
-      // The databases the proof runs on: `NEWEST = "postgres:18"`, `IMAGE = "mysql:8.4"`. Not capture.py's
-      // POSTGRES, which is the version sqlc's own tests run and moves with sqlc.
+      // The databases the proof runs on, `"postgres:18"` and `"mysql:8.4"` in servers.py. Not MariaDB's, as no range
+      // holds only its long-term releases (11.4, 11.8, 12.3), so it moves by hand; nor capture.py's POSTGRES, which is
+      // the version sqlc's own tests run and moves with sqlc.
       customType: "regex",
-      managerFilePatterns: ["/^tests/python/(postgres|mysql)\\.py$/"],
-      matchStrings: ["= \"(?<depName>postgres|mysql):(?<currentValue>[0-9.]+)\""],
+      managerFilePatterns: ["/^tests/python/servers\\.py$/"],
+      matchStrings: ["\"(?<depName>postgres|mysql):(?<currentValue>[0-9.]+)\""],
       datasourceTemplate: "docker",
     },
   ],

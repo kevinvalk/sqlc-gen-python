@@ -2,51 +2,41 @@ mod execution;
 mod result;
 mod signature;
 
+use std::collections::BTreeSet;
+use std::ops::Range;
 use std::path::Path;
 
+use ruff_python_ast::comparable::ComparableStmt;
+use ruff_python_ast::visitor::{Visitor, walk_expr};
 use ruff_python_ast::{Expr, Stmt, StmtClassDef, StmtFunctionDef};
 use sqlc_gen_python::backend::Backend;
 use sqlc_gen_python::config::Config;
 use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::plugin;
-
-use super::module::{ASYNCMY, CHECKED_ARRAY, PYMYSQL};
-use ruff_python_ast::visitor::{Visitor, walk_expr};
+use sqlc_gen_python::python::defines;
+use sqlc_gen_python::render;
 
 use super::python::{fields, is_name, unparse};
 use execution::{runs_its_statement, sql_round_trips};
 use result::result_follows_sqlc;
 use signature::function_follows_sqlc;
 
-/// The module of query file `stem` implements sqlc's queries in it. After the prelude its library's stubs need, if any,
-/// it holds one statement constant and one function per query in sqlc's order, each `:many` that only reads followed
-/// by its stream, so we pair them up without repeating any naming rule. Each pair must run exactly the SQL sqlc wrote
-/// and say what sqlc says of NULL and arrays, as no type checker or runtime probe can see a non-null value annotated
-/// `X | None`.
+/// The module of query file `stem` implements sqlc's queries in it. After the prelude it reads, it holds one statement
+/// constant and one function per query in sqlc's order, each `:many` that only reads followed by its stream, so we pair
+/// them up without repeating any naming rule. Each pair must run exactly the SQL sqlc wrote and say what sqlc says of
+/// NULL and arrays, as no type checker or runtime probe can see a non-null value annotated `X | None`.
 pub(super) fn queries_follow_sqlc(
     (request, config): (&plugin::GenerateRequest, &Config),
     stem: &str,
-    (body, prelude): (&[Stmt], Option<(usize, Vec<&str>)>),
+    (body, prelude): (&[Stmt], Range<usize>),
     models: &[Stmt],
     problems: &mut Vec<String>,
 ) {
     let (backend, asynchronous) = (config.backend, config.asynchronous);
-    let held = prelude.as_ref().map(|(_, held)| held.as_slice());
-    let expected_prelude: Option<&[&str]> = match (backend, asynchronous) {
-        (Backend::Pymysql, false) => Some(PYMYSQL),
-        (Backend::Pymysql, true) => Some(ASYNCMY),
-        (Backend::SqlAlchemy | Backend::Psycopg, _) if Engine::of(request).ok() == Some(Engine::PostgreSql) => {
-            // The generator's own, after the imports `render` writes it with
-            let rendered = sqlc_gen_python::python::render(&[backend.register_types(asynchronous)], &[], None);
-            let registering = rendered.trim_end().rsplit("\n\n\n").next().unwrap_or_default();
-            held.filter(|held| [&[CHECKED_ARRAY][..], &[registering], &[CHECKED_ARRAY, registering]].contains(held))
-        }
-        (Backend::SqlAlchemy | Backend::Psycopg | Backend::Sqlite3, _) => None,
-    };
-    if held != expected_prelude {
-        problems.push("its prelude is not the one its library's stubs need".into());
+    let (held, body) = (&body[prelude.clone()], &body[prelude.end..]);
+    if !holds_what_it_reads(held, &render::prelude(backend, asynchronous), body) {
+        problems.push("its prelude is not what it reads of the generator's".into());
     }
-    let body = &body[prelude.as_ref().map_or(0, |(start, held)| start + held.len())..];
 
     let engine = Engine::of(request).expect("an engine generate accepted");
     let queries: Vec<&plugin::Query> = (request.queries.iter())
@@ -80,7 +70,7 @@ pub(super) fn queries_follow_sqlc(
             Ok(result) => result,
             Err(error) => return problems.push(format!("{}: {error}", query.name)),
         };
-        let signature = (connection_annotation.as_str(), asynchronous, takes, config.records);
+        let signature = (connection_annotation.as_str(), takes, (config, engine));
         if function_follows_sqlc(query, function, &parameters, signature, problems) {
             runs_its_statement(
                 query,
@@ -109,6 +99,34 @@ pub(super) fn queries_follow_sqlc(
             )),
         }
     }
+}
+
+/// Whether a module holds exactly the definitions of the prelude that it reads, directly or through another, each as
+/// the generator writes it and in its order.
+fn holds_what_it_reads<'a>(held: &[Stmt], definitions: &'a [Stmt], body: &'a [Stmt]) -> bool {
+    #[derive(Default)]
+    struct Reads<'a>(BTreeSet<&'a str>);
+    impl<'a> Visitor<'a> for Reads<'a> {
+        fn visit_expr(&mut self, expr: &'a Expr) {
+            if let Expr::Name(name) = expr
+                && name.ctx.is_load()
+            {
+                self.0.insert(name.id.as_str());
+            }
+            walk_expr(self, expr);
+        }
+    }
+
+    let mut reads = Reads::default();
+    reads.visit_body(body);
+    let mut read: Vec<&Stmt> = Vec::new();
+    for definition in definitions.iter().rev() {
+        if defines(definition).is_some_and(|name| reads.0.contains(name)) {
+            reads.visit_stmt(definition);
+            read.insert(0, definition);
+        }
+    }
+    (held.iter().map(ComparableStmt::from)).eq(read.into_iter().map(ComparableStmt::from))
 }
 
 /// Each query's function, with the stream that follows it if it has one: a context manager of `contextlib`'s.

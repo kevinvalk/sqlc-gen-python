@@ -59,6 +59,34 @@ fn models_follow_the_columns_nullability_and_array_depth() {
 }
 
 #[test]
+fn an_override_is_the_users_own_type_whatever_it_holds() {
+    // Its `None` is the user's choice for a column of either nullability, and its `list` is no array of the column's.
+    // Only of a column it may name, though: `int4s` is still an array of `list[int | None]`, and a NOT NULL `small` is
+    // still widened as `int | None`.
+    for case in ["pgtypes_sqlalchemy", "pgtypes_pydantic"] {
+        let mut request = support::case(case).request();
+        let mut options: serde_json::Value = serde_json::from_slice(&request.plugin_options).unwrap();
+        options["overrides"] = serde_json::json!([
+            {"db_type": "jsonb", "python_type": "dict[str, int] | None"},
+            {"db_type": "json", "python_type": "list[int | None]"},
+            {"db_type": "money", "python_type": "int | None"},
+        ]);
+        request.plugin_options = serde_json::to_vec(&options).unwrap();
+        let mut files = sqlc_gen_python::generate(&request).unwrap();
+        assert_eq!(support::check_output(&request, &files), Vec::<String>::new(), "{case}");
+
+        let models = files.iter_mut().find(|file| file.name == "models.py").unwrap();
+        let source = String::from_utf8(models.contents.clone()).unwrap();
+        assert!(source.contains("    small: int\n"), "the planted bug no longer applies");
+        models.contents = source
+            .replacen("    small: int\n", "    small: int | None\n", 1)
+            .into_bytes();
+        let problems = support::check_output(&request, &files).join("\n");
+        assert!(problems.contains("has no table with its fields'"), "{case}: {problems}");
+    }
+}
+
+#[test]
 fn signatures_follow_sqlcs_nullability_and_array_depth() {
     for (file, old, new, problem) in [
         // A nullable parameter that would no longer accept `None`.
@@ -150,8 +178,8 @@ fn only_dunders_and_module_constants_may_start_with_an_underscore() {
 }
 
 #[test]
-fn a_prelude_is_its_librarys_to_the_letter_and_no_other_module_has_one() {
-    let needs = "its prelude is not the one its library's stubs need";
+fn a_module_holds_the_prelude_it_reads_to_the_letter_and_nothing_else() {
+    let reads = "its prelude is not what it reads of the generator's";
     for (case, old, new, problem) in [
         // asyncmy's bridge one letter off is just another private class of `Any`s, and half of it is no prelude at all.
         (
@@ -170,7 +198,7 @@ fn a_prelude_is_its_librarys_to_the_letter_and_no_other_module_has_one() {
             "billing_pymysql_async",
             "def _typed(cursor: asyncmy.cursors.Cursor) -> _Cursor:\n    return cursor\n\n\n",
             "",
-            needs,
+            reads,
         ),
         // PyMySQL's connection, named any other way, is a private name.
         (
@@ -183,16 +211,17 @@ fn a_prelude_is_its_librarys_to_the_letter_and_no_other_module_has_one() {
         let problems = planted(case, "query.py", old, new).join("\n");
         assert!(problems.contains(problem), "{new:?} not caught: {problems}");
     }
-    // Each prelude is its own library's only: PyMySQL's stubs do type what a statement runs through, and no other
-    // connection is generic in its stubs alone.
-    for (case, other) in [
-        ("billing_pymysql_async", "billing_pymysql"),
-        ("billing_pymysql", "billing_sqlalchemy"),
-    ] {
-        let (_, files) = plant(case, "query.py", &[]);
-        let problems = support::check_output(&support::case(other).request(), &files);
-        assert!(problems.join("\n").contains(needs), "{problems:?}");
-    }
+    // A definition nothing reads, and the blocking `_register_types` where coroutines read theirs
+    let unread = planted(
+        "invoicing_sqlalchemy",
+        "payments.py",
+        "    _register_types(connection, \"billing.payment_method\")\n",
+        "",
+    );
+    assert!(unread.join("\n").contains(reads), "{unread:?}");
+    let (_, files) = plant("invoicing_psycopg", "payments.py", &[]);
+    let problems = support::check_output(&support::case("invoicing_psycopg_async").request(), &files);
+    assert!(problems.join("\n").contains(reads), "{problems:?}");
 }
 
 #[test]
@@ -608,6 +637,41 @@ fn a_function_runs_its_own_statement_with_each_parameter_as_itself() {
         let problems = planted(case, file, old, new).join("\n");
         assert!(problems.contains(problem), "{new:?} not caught: {problems}");
     }
+
+    // A `COPY` writes one value per column, so it would leave out the `due_on` that `issued_on` is bound to as well.
+    let problems = planted_all(
+        "invoicing_psycopg",
+        "invoices.py",
+        &[
+            (
+                "\"\"\"INSERT INTO invoices (customer_id, number, issued_on, due_on)\nVALUES ($1, $2, $3, $3)\"\"\"",
+                "'COPY \"invoices\" (\"customer_id\", \"number\", \"issued_on\") FROM STDIN'",
+            ),
+            (
+                "with connection.pipeline():\n            cur.executemany(\n                \
+                 _CREATE_INVOICES_DUE_ON_RECEIPT,\n                \
+                 [(r.customer_id, r.number, r.issued_on) for r in rows],\n            )",
+                "with cur.copy(_CREATE_INVOICES_DUE_ON_RECEIPT) as copy:\n            for r in rows:\n                \
+                 copy.write_row((r.customer_id, r.number, r.issued_on))",
+            ),
+        ],
+    )
+    .join("\n");
+    assert!(problems.contains("CreateInvoicesDueOnReceipt: binds"), "{problems}");
+
+    // sqlc numbers each parameter by its placeholder, so for `VALUES ($1, $2, $3, $5, $4, $6)` it sends `unit_price`
+    // as $4, and psycopg's `COPY` lists that column and writes its value fourth.
+    let mut request = support::case("invoicing_psycopg").request();
+    let query = (request.queries.iter_mut())
+        .find(|query| query.name == "CreateLineItems")
+        .unwrap();
+    query.text = query.text.replacen("$4, $5", "$5, $4", 1);
+    let [.., quantity, unit_price, _] = &mut query.params[..] else {
+        unreachable!()
+    };
+    std::mem::swap(&mut quantity.column, &mut unit_price.column);
+    let files = sqlc_gen_python::generate(&request).unwrap();
+    assert_eq!(support::check_output(&request, &files), Vec::<String>::new());
 }
 
 #[test]

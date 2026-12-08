@@ -52,17 +52,17 @@ pub fn check_output(request: &plugin::GenerateRequest, files: &[plugin::File]) -
         modules.push((name.as_str(), source, parsed));
     }
 
-    let body = |file: &str| -> Option<(&[Stmt], &str)> {
+    let body = |file: &str| -> Option<&[Stmt]> {
         (modules.iter())
             .find(|(name, ..)| *name == file)
-            .map(|(_, source, parsed)| (&parsed.syntax().body[..], *source))
+            .map(|(.., parsed)| &parsed.syntax().body[..])
     };
     // Query modules that read another entry's models are held to those it writes of the same request, and that entry
     // holds them to the catalog.
     let shared = models_module.map(|_| parse_module(&shared_models(request)).expect("generated Python"));
     let models = match &shared {
         Some(shared) => &shared.syntax().body[..],
-        None => body("models.py").map_or(&[][..], |(models, _)| models),
+        None => body("models.py").unwrap_or_default(),
     };
     // The annotation the user asked for every type we cannot verify is no imprecision of ours, and wherever such a type
     // is read or returned it stands in it (`list[Any]`, `Any | None`); the other profiles hold the same requests strictly
@@ -74,10 +74,9 @@ pub fn check_output(request: &plugin::GenerateRequest, files: &[plugin::File]) -
 
     for stem in stems {
         let file = format!("{stem}.py");
-        if let Some((module, source)) = body(&file) {
+        if let Some(module) = body(&file) {
             let mut found = Vec::new();
-            let prelude = prelude(module, source);
-            queries_follow_sqlc((request, config), &stem, (module, prelude), models, &mut found);
+            queries_follow_sqlc((request, config), &stem, (module, prelude(module)), models, &mut found);
             problems.extend(found.into_iter().map(|p| format!("{file}: {p}")));
         }
     }

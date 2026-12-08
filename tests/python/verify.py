@@ -3,8 +3,8 @@
 usage: verify.py [-h] [--mutants] [--check] GENERATED
 
 GENERATED is what ``cargo test`` exported (``cargo xtask verify`` fills it). Each layer is a row of the summary at the
-end. Every layer runs on copies in a temporary directory, against one PostgreSQL (Docker, or ``SQLC_TEST_DATABASE_URL``)
-and one MySQL (Docker, or ``SQLC_TEST_MYSQL_URL``).
+end. Every layer runs on copies in a temporary directory, against one server of each of ``servers.CONTAINERS``
+(Docker, or ``SQLC_TEST_<SERVER>_URL``).
 """
 
 from __future__ import annotations
@@ -24,8 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import autoprop
-import mysql
-import postgres
+import servers
 import typemap
 import typemap_postgres
 from examples import ROOT, golden_cases
@@ -41,13 +40,19 @@ HERE = Path(__file__).resolve().parent
 SUITE = HERE / "suite"
 CASE = "invoicing_sqlalchemy"  # The case we plant a mutant in, unless it names another
 
-# What catches a mutant: the static gate, the runtime suite's test (of PostgreSQL or of MySQL), the type-truth probe,
-# or the runtime sweep.
+# What catches a mutant: the static gate, the type-truth probe, the runtime sweep, or the runtime suite's test of one
+# target (`scenario`).
 GATE = "gate"
-RUNTIME = "test_every_function_against_postgres"
-MYSQL_RUNTIME = "test_every_function_against_mysql"
 TYPEMAP = "typemap"
 SWEEP = "autoprop"
+
+
+def scenario(target: str) -> str:
+    """The runtime suite's test of a target (``invoicing_psycopg-psycopg-postgresql``), as pytest names it."""
+    return f"suite/test_runtime.py::test_scenario[{target}]"
+
+
+RUNTIME = scenario(f"{CASE}-psycopg-postgresql")
 
 # No layer's Python takes anything from the caller: it reads no `PYTHON*` variable (`-E`) or user site (`-s`). So it
 # needs `-B` to keep tests/python clean of bytecode.
@@ -89,8 +94,8 @@ def gate(root: Path) -> list[str]:
     return [sys.executable, *PYTHON_FLAGS, str(HERE / "gate.py"), str(root)]
 
 
-def pytest(*options: str, python: str = sys.executable) -> list[str]:
-    return [python, *PYTHON_FLAGS, "-m", "pytest", "-q", *options, str(SUITE)]
+def pytest(*arguments: str, python: str = sys.executable) -> list[str]:
+    return [python, *PYTHON_FLAGS, "-m", "pytest", "-q", *arguments]
 
 
 def probe(root: Path, python: str = sys.executable) -> list[str]:
@@ -201,7 +206,7 @@ MUTANTS = {
     ),
     # Without `raise_on_none`, `.first()` type-checks as `one_or_none()` does but takes the first of several rows.
     ":one or none takes the first row": Mutant(
-        RUNTIME,
+        scenario("invoicing_sqlalchemy_async-asyncpg-postgresql"),
         "Failed: DID NOT RAISE MultipleResultsFound",
         "customers.py",
         '{"name": name})\n    ).one_or_none()',
@@ -368,7 +373,7 @@ MUTANTS = {
     ),
     # psycopg returns an array of a type it does not know, the schema's enum, as its text.
     "enum array read before its type is registered": Mutant(
-        RUNTIME,
+        scenario("invoicing_psycopg-psycopg-postgresql"),
         "PostgreSQL returned an array with a different number of dimensions than declared",
         "customers.py",
         '    _register_types(connection, "billing.payment_method")\n',
@@ -376,9 +381,18 @@ MUTANTS = {
         case="invoicing_psycopg",
         everywhere=True,
     ),
+    # psycopg also keys a type by its bare name, so the legacy schema's `invoice_status` would pass for ours.
+    "a type of another schema taken for ours by its bare name": Mutant(
+        scenario("invoicing_psycopg-psycopg-postgresql"),
+        "PostgreSQL returned an array with a different number of dimensions than declared",
+        "invoices.py",
+        "if registered is None or registered.regtype != name:",
+        "if registered is None:",
+        case="invoicing_psycopg",
+    ),
     # A statement's backslashes are Python escapes unless doubled: a `\n` would reach PostgreSQL as a line break.
     "backslashes of a statement left undoubled": Mutant(
-        RUNTIME,
+        scenario("invoicing_psycopg-psycopg-postgresql"),
         "' $2\\n'",
         "customers.py",
         r"E'\\\\ $2\\n'",
@@ -387,7 +401,7 @@ MUTANTS = {
     ),
     # An empty slice is a subquery of no rows, as `x NOT IN (NULL)` is NULL and keeps no row.
     "empty slice as NULL": Mutant(
-        MYSQL_RUNTIME,
+        scenario("billing_pymysql-pymysql-mysql"),
         "assert [] == [",
         "query.py",
         """            _LIST_CUSTOMERS_EXCEPT.replace(
@@ -401,7 +415,7 @@ MUTANTS = {
     ),
     # PyMySQL formats the statement with `%`, so a literal `%` must be `%%`.
     "percent left undoubled for PyMySQL": Mutant(
-        MYSQL_RUNTIME,
+        scenario("billing_pymysql-pymysql-mysql"),
         "not enough arguments for format string",
         "query.py",
         "NOT LIKE '%%:test%%'",
@@ -420,7 +434,7 @@ MUTANTS = {
     ),
     # The suite's connection makes cursors of dicts, so only an explicit cursor class reads rows by index.
     "asyncmy rows read through the connection's cursor class": Mutant(
-        MYSQL_RUNTIME,
+        scenario("billing_pymysql_async-asyncmy-mysql"),
         "KeyError: 0",
         "query.py",
         """async with connection.cursor(asyncmy.cursors.Cursor) as cur:
@@ -431,7 +445,7 @@ MUTANTS = {
     ),
     # psycopg's `execute` reads every row, so a stream must read from a cursor PostgreSQL holds.
     "psycopg stream read through a buffered cursor": Mutant(
-        RUNTIME,
+        scenario("invoicing_psycopg-psycopg-postgresql"),
         "the stream read every row before it yielded one",
         "countdown.py",
         """    with psycopg.RawServerCursor(
@@ -442,13 +456,42 @@ MUTANTS = {
     ),
     # A MySQL driver's default cursor reads every row on `execute`, its unbuffered one as it is iterated.
     "PyMySQL stream read through a buffered cursor": Mutant(
-        MYSQL_RUNTIME,
+        scenario("billing_pymysql-pymysql-mysql"),
         "the stream read every row before it yielded one",
         "query.py",
         """    with connection.cursor(pymysql.cursors.SSCursor) as cur:
         cur.execute(_COUNTDOWN)""",
         """    with connection.cursor(pymysql.cursors.Cursor) as cur:
         cur.execute(_COUNTDOWN)""",
+        case="billing_pymysql",
+    ),
+    # The suite's connections hand back rows as dicts wherever a caller can ask for that, so code that leaves its own
+    # row shape out of only one query reads that query's rows by index from a dict.
+    "psycopg rows read through the connection's row factory": Mutant(
+        scenario("invoicing_psycopg-psycopg-postgresql"),
+        "KeyError: 0",
+        "customers.py",
+        "psycopg.RawCursor(connection, row_factory=tuple_row)",
+        "psycopg.RawCursor(connection)",
+        case="invoicing_psycopg",
+    ),
+    # MySQL takes a table of `VALUES ROW(...)`, and MariaDB, which we promise too, does not.
+    "empty slice in MySQL's own syntax": Mutant(
+        scenario("billing_pymysql-pymysql-mariadb"),
+        "You have an error in your SQL syntax",
+        "query.py",
+        "SELECT NULL FROM DUAL WHERE FALSE",
+        "SELECT NULL FROM (VALUES ROW(NULL)) AS v WHERE FALSE",
+        case="billing_pymysql",
+        everywhere=True,
+    ),
+    # The caller owns the transaction, which the suite rolls back once its scenario is done.
+    "a function commits": Mutant(
+        scenario("billing_pymysql-pymysql-mysql"),
+        "a generated function committed",
+        "query.py",
+        "        return cur.lastrowid\n",
+        "        connection.commit()\n        return cur.lastrowid\n",
         case="billing_pymysql",
     ),
     "unused import": Mutant(
@@ -471,23 +514,20 @@ def main() -> int:
     started = time.monotonic()
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # So a termination still removes the servers
 
-    with (
-        postgres.server() as server,
-        mysql.server() as mysql_server,
-        tempfile.TemporaryDirectory() as temporary,
-    ):
+    with servers.started(*servers.CONTAINERS) as started_urls, tempfile.TemporaryDirectory() as temporary:
         # One server of each, for every layer and every Python that runs the suite.
-        os.environ[postgres.ENV] = server.render_as_string(hide_password=False)
-        os.environ[mysql.ENV] = mysql_server.render_as_string(hide_password=False)
+        urls = dict(zip(servers.CONTAINERS, started_urls, strict=True))
+        for name, url in urls.items():
+            os.environ[servers.variable(name)] = url.render_as_string(hide_password=False)
 
         directory = Path(temporary)
         control = workspace(directory / "control", generated)
         layers: list[Callable[[], Row]] = [
             partial(static_and_pytest, control),
-            partial(types, control, server, mysql_server, check=args.check),
-            partial(sweep, control, generated, server, check=args.check),
+            partial(types, control, urls["postgresql"], urls["mysql"], check=args.check),
+            partial(sweep, control, generated, urls["postgresql"], check=args.check),
             partial(newer, control),
-            *([partial(mutants, directory, generated, server)] if args.mutants else []),
+            *([partial(mutants, directory, generated, urls["postgresql"])] if args.mutants else []),
         ]
         setup = time.monotonic() - started
         summary = [timed(layer) for layer in layers]
@@ -513,7 +553,7 @@ def static_and_pytest(control: Path) -> Row:
     print("gate and pytest:", flush=True)
     failed = [
         layer
-        for layer, command in [(GATE, gate(control)), ("pytest", pytest())]
+        for layer, command in [(GATE, gate(control)), ("pytest", pytest(str(SUITE)))]
         if failure(command, control, quiet=False) is not None
     ]
     cases = sum(1 for path in control.iterdir() if path.name != "usage")
@@ -548,9 +588,9 @@ def sweep(control: Path, generated: Path, server: sqlalchemy.URL, *, check: bool
     reports = autoprop.sweep(server, autoprop.targets(control, generated), [control, generated])
     failed, totals, record = autoprop.summarize(reports)
 
-    # A failed sweep leaves the record as it is, as each function it lists is one the sweep must go on exercising.
-    written, stale = ("not written", False) if failed else document(autoprop.EXERCISED, record, check=check)
-    totals[1] += f", in {autoprop.EXERCISED.name} ({written})"
+    # A failed sweep leaves the record as it is, as that says how much the sweep must go on checking.
+    written, stale = ("not written", False) if failed else document(autoprop.UNEXERCISED, record, check=check)
+    totals[1] += f", the rest in {autoprop.UNEXERCISED.name} ({written})"
     return SWEEP, failed or stale, "\n".join(totals)
 
 
@@ -570,7 +610,7 @@ def newer(control: Path) -> Row:
         print(f"\nPython {version}:", flush=True)
         python = str(sync(Environment(version)).bin("python"))
         for layer, command in [
-            ("pytest", pytest(python=python)),
+            ("pytest", pytest(str(SUITE), python=python)),
             ("typemap", probe(control, python)),
         ]:
             if failure(command, control, quiet=False) is not None:
@@ -617,12 +657,7 @@ def caught(mutant: Mutant, root: Path, generated: Path, server: sqlalchemy.URL) 
         failures = [report.failure for report in reports if report.failure != ""]
         return "\n".join(failures) if len(failures) > 0 else None
 
-    command = {
-        GATE: gate(root),
-        RUNTIME: pytest("-x", "-k", RUNTIME),
-        MYSQL_RUNTIME: pytest("-x", "-k", MYSQL_RUNTIME),
-        TYPEMAP: probe(root),
-    }[mutant.caught_by]
+    command = {GATE: gate(root), TYPEMAP: probe(root)}.get(mutant.caught_by, pytest(mutant.caught_by))
     return failure(command, root, quiet=True)
 
 

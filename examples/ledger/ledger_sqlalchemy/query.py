@@ -411,12 +411,12 @@ def stream_list_entry_ids(
 
 
 _LIST_MEMOS: Final = sqlalchemy.text("""SELECT memo FROM entries
-WHERE memo LIKE :pattern AND (account_id = :account_id OR :account_id = 0)
+WHERE memo LIKE CAST(:pattern AS TEXT) AND (account_id = :account_id OR :account_id = 0)
 ORDER BY id""")
 
 
 def list_memos(
-    connection: sqlalchemy.Connection, *, pattern: str | None = None, account_id: int
+    connection: sqlalchemy.Connection, *, pattern: str, account_id: int
 ) -> list[str | None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     return list(
@@ -428,7 +428,7 @@ def list_memos(
 
 @contextlib.contextmanager
 def stream_list_memos(
-    connection: sqlalchemy.Connection, *, pattern: str | None = None, account_id: int
+    connection: sqlalchemy.Connection, *, pattern: str, account_id: int
 ) -> Generator[Iterator[str | None], None, None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     with connection.execute(
@@ -594,3 +594,16 @@ def compare_memo(
 ) -> CompareMemoRow | None:
     row = connection.execute(_COMPARE_MEMO, {"id": id}).one_or_none()
     return None if row is None else CompareMemoRow.from_row(row)
+
+
+_GET_ENTRY_BY_MEMO: Final = sqlalchemy.text(
+    "SELECT id, account_id, amount_cents, rate, memo, receipt, booked_at FROM entries WHERE memo = CAST(:memo AS TEXT)"
+)
+
+
+def get_entry_by_memo(
+    connection: sqlalchemy.Connection, *, memo: str
+) -> models.Entry | None:
+    """Memos are not unique: more than one match is an error, never a guess."""
+    row = connection.execute(_GET_ENTRY_BY_MEMO, {"memo": memo}).one_or_none()
+    return None if row is None else models.Entry.from_row(row)

@@ -23,9 +23,7 @@ pub fn module(module: &Module, config: &Config) -> Vec<ast::Stmt> {
         let functions = functions(query, config);
         std::iter::once(statement).chain(parameters).chain(row).chain(functions)
     });
-    (config.backend.prelude(config.asynchronous).into_iter())
-        .chain(queries)
-        .collect()
+    queries.collect()
 }
 
 /// `<Query>Row`, where an embed takes its model's columns.

@@ -1150,6 +1150,86 @@
           }
         ],
         "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "legacy",
+        "tables": [
+          {
+            "rel": {
+              "catalog": "",
+              "schema": "legacy",
+              "name": "invoices"
+            },
+            "columns": [
+              {
+                "name": "number",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "legacy",
+                  "name": "invoices"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "text"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0
+              },
+              {
+                "name": "statuses",
+                "not_null": true,
+                "is_array": true,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "legacy",
+                  "name": "invoices"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "legacy",
+                  "name": "invoice_status"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 1
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "enums": [
+          {
+            "name": "invoice_status",
+            "vals": [
+              "open",
+              "settled",
+              "written_off"
+            ],
+            "comment": ""
+          }
+        ],
+        "composite_types": []
       }
     ]
   },
@@ -4175,6 +4255,111 @@
         }
       ],
       "comments": [],
+      "filename": "invoices.sql",
+      "insert_into_table": {
+        "catalog": "",
+        "schema": "",
+        "name": "invoices"
+      }
+    },
+    {
+      "text": "INSERT INTO invoices (customer_id, number, issued_on, due_on)\nVALUES ($1, $2, $3, $3)",
+      "name": "CreateInvoicesDueOnReceipt",
+      "cmd": ":copyfrom",
+      "columns": [],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "customer_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "uuid"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "customer_id",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        },
+        {
+          "number": 2,
+          "column": {
+            "name": "number",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "text"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "number",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        },
+        {
+          "number": 3,
+          "column": {
+            "name": "issued_on",
+            "not_null": false,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "date"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "issued_on",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        }
+      ],
+      "comments": [
+        " Invoices due on receipt: each is due the day it is issued. COPY cannot",
+        " write a value twice, so this INSERT runs as written."
+      ],
       "filename": "invoices.sql",
       "insert_into_table": {
         "catalog": "",
@@ -7440,6 +7625,139 @@
       ],
       "params": [],
       "comments": [],
+      "filename": "invoices.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT ARRAY(\n    SELECT DISTINCT status FROM invoices WHERE customer_id = $1 ORDER BY status\n)::invoice_status[]",
+      "name": "ListCustomerInvoiceStatuses",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "",
+          "not_null": true,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "invoice_status"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 1
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "customer_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "uuid"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "customer_id",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        }
+      ],
+      "comments": [],
+      "filename": "invoices.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT statuses FROM legacy.invoices WHERE number = $1",
+      "name": "GetLegacyInvoiceStatuses",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "statuses",
+          "not_null": true,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "legacy",
+            "name": "invoices"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "legacy",
+            "name": "invoice_status"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "statuses",
+          "unsigned": false,
+          "array_dims": 1
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "number",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "legacy",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "text"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "number",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        }
+      ],
+      "comments": [
+        " The statuses of an invoice of the system we replaced: a type of its own,",
+        " though named as ours."
+      ],
       "filename": "invoices.sql",
       "insert_into_table": null
     },

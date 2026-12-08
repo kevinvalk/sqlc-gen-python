@@ -3,6 +3,12 @@ INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
+-- name: CreateInvoicesDueOnReceipt :copyfrom
+-- Invoices due on receipt: each is due the day it is issued. COPY cannot
+-- write a value twice, so this INSERT runs as written.
+INSERT INTO invoices (customer_id, number, issued_on, due_on)
+VALUES (@customer_id, @number, @issued_on, @issued_on);
+
 -- name: GetInvoice :one
 SELECT * FROM invoices WHERE id = $1;
 
@@ -128,6 +134,16 @@ SELECT id, filename, uploaded_at FROM media WHERE invoice_id = $1 ORDER BY uploa
 
 -- name: ListInvoiceStatuses :many
 SELECT DISTINCT status FROM invoices ORDER BY status;
+
+-- name: ListCustomerInvoiceStatuses :one
+SELECT ARRAY(
+    SELECT DISTINCT status FROM invoices WHERE customer_id = $1 ORDER BY status
+)::invoice_status[];
+
+-- name: GetLegacyInvoiceStatuses :one
+-- The statuses of an invoice of the system we replaced: a type of its own,
+-- though named as ours.
+SELECT statuses FROM legacy.invoices WHERE number = $1;
 
 -- name: GetInvoicesBatch :batchone
 -- Several invoices at once, each in the place of its id.

@@ -3,9 +3,10 @@ use ruff_python_ast::{Expr, Stmt, StmtFunctionDef};
 use sqlc_gen_python::api::names::{Binding, Repeats};
 use sqlc_gen_python::backend::Backend;
 use sqlc_gen_python::config::Config;
+use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::{plugin, sqlc_typing};
 
-use crate::support::python::{Shape, is_name, record, strip_optional, unparse};
+use crate::support::python::{Shape, is_name, overrides_of, record, strip_optional, unparse};
 use crate::support::records::{documented, named_after, reads_in_order};
 
 /// What a `:one` or `:many` returns follows sqlc's columns: a record's fields one by one (`models_follow_catalog` holds
@@ -38,6 +39,8 @@ pub(super) fn result_follows_sqlc(
         })
         .collect();
     let shape = |i: usize| Shape::from(&columns[i]);
+    let engine = Engine::of(request).expect("an engine generate accepted");
+    let read = |annotation, column| Shape::of(annotation, &overrides_of(config, engine, column));
 
     // A batch returns a list, its command's result per row.
     let (cmd, returns) = match (query.cmd.strip_prefix(":batch"), returns) {
@@ -122,7 +125,7 @@ pub(super) fn result_follows_sqlc(
                 documented(&what, class, "", comments, problems);
             }
             for (i, ((name, annotation), column)) in fields.into_iter().zip(&query.columns).enumerate() {
-                if !is_embed(column) && Shape::of(annotation) != shape(i) {
+                if !is_embed(column) && read(annotation, column) != shape(i) {
                     problems.push(disagrees(&format!("field `{name}`")));
                 }
             }
@@ -134,11 +137,11 @@ pub(super) fn result_follows_sqlc(
                     not_null: false,
                     ..column.clone()
                 });
-                if Shape::of(item) != optional {
+                if read(item, column) != optional {
                     problems.push(disagrees("the bare result"));
                 }
             }
-            [_] if Shape::of(item) == shape(0) => {}
+            [column] if read(item, column) == shape(0) => {}
             _ => problems.push(disagrees("the bare result")),
         },
     }

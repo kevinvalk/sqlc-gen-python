@@ -9,8 +9,7 @@ use crate::config::Records;
 use crate::problem::Problem;
 use crate::python;
 use crate::python::vocabulary::{
-    BOOL, BYTES, CLASSMETHOD, CONNECTION, CUR, DICT, FLOAT, FROM_ROW, INT, LEN, LIST, OBJECT, ROW, STR, Symbol, TUPLE,
-    VALUE,
+    BOOL, BYTES, CLASSMETHOD, DICT, FLOAT, FROM_ROW, INT, LIST, OBJECT, STR, Symbol, TUPLE,
 };
 
 #[cfg(test)]
@@ -33,10 +32,6 @@ const CLASS_BODY: &[Symbol] = &[
     STR,
     TUPLE,
 ];
-
-/// The locals a function reads besides, which a parameter must not hide either: a parameter `row` would hide the row we
-/// read. A field cannot, as a class body's names are not a method's.
-const FUNCTION_BODY: &[Symbol] = &[CONNECTION, CUR, LEN, ROW, VALUE];
 
 /// What a field of a `pydantic.BaseModel` must not hide, which is every public attribute of one: pydantic warns that a
 /// field shadows the attribute, and a field named `model_config` would replace the configuration. A name that only
@@ -88,11 +83,11 @@ pub enum Repeats {
     Numbered,
 }
 
-/// The Python names of a list of columns or parameters, in order. Each is its snake_case
-/// spelling, or `column_<n>` for one sqlc left unnamed as sqlc's Go codegen does, and a keyword or a name the generated
-/// code reads where it is bound ([`CLASS_BODY`], [`FUNCTION_BODY`], an import, or a pydantic model's own attribute in
-/// one, [`PYDANTIC_MODEL`]) takes PEP 8's trailing underscore (`from_`, `str_`). Anything else
-/// that is not a public Python name is an error and never a guess, and so are two names that end up the same.
+/// The Python names of a list of columns or parameters, in order. Each is its snake_case spelling, or `column_<n>` for
+/// one sqlc left unnamed as sqlc's Go codegen does, and a keyword or a name the generated code reads where it is bound
+/// ([`CLASS_BODY`], a local of the function ([`python::hides_local`]), an import, or a pydantic model's own
+/// attribute in one, [`PYDANTIC_MODEL`]) takes PEP 8's trailing underscore (`from_`, `str_`). Anything else that is not
+/// a public Python name is an error and never a guess, and so are two names that end up the same.
 pub fn names(spellings: &[&str], repeats: Repeats, binding: Binding, records: Records) -> Result<Vec<String>> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     let names = (spellings.iter().enumerate())
@@ -112,7 +107,9 @@ pub fn names(spellings: &[&str], repeats: Repeats, binding: Binding, records: Re
             // still binds the same placeholder when we spell its Python name with a trailing underscore.
             let local = match binding {
                 Binding::Field => false,
-                Binding::Parameter { asynchronous } => reads(FUNCTION_BODY) || (asynchronous && name == "timeout"),
+                Binding::Parameter { asynchronous } => {
+                    python::hides_local(&name) || (asynchronous && name == "timeout")
+                }
             };
             let is_pydantic = records == Records::Pydantic && PYDANTIC_MODEL.contains(&name.as_str());
             let reserved = reads(CLASS_BODY) || local || is_pydantic || python::is_imported(&name);
@@ -160,7 +157,7 @@ fn usable(spelling: &str, name: String) -> Result<String> {
         true => Ok(name),
         false => bail!(Problem::new(
             format!("\"{spelling}\" does not become a usable Python name"),
-            "give it one with the rename option"
+            format!("give it one with the rename option, under the key \"{spelling}\"")
         )),
     }
 }

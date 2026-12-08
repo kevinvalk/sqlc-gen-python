@@ -9,17 +9,26 @@ use ruff_python_ast::visitor::Visitor;
 
 use crate::api::Api;
 use crate::api::models::Field;
+use crate::backend::Backend;
 use crate::config::{Config, Records};
 use crate::plugin;
 use crate::python::vocabulary::{
-    ANY, BOOL, CHECKED_ARRAY, CHILD, CLASSMETHOD, CLS, DATACLASSES, DIMENSIONS, FROM_ROW, INT, ISINSTANCE, ITEMS, LIST,
-    LIST_LEAVES, LOOKUP_ERROR, MESSAGE, MODEL_CONFIG, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, OBJECT, PYDANTIC,
-    REGISTER_TYPES, ROW, SEQUENCE, Symbol, TYPE_ERROR, TYPING, VALUE,
+    ANY, BOOL, CHECKED_ARRAY, CHILD, CLASSMETHOD, CLS, DATACLASSES, DIMENSIONS, FROM_ROW, INT, ISINSTANCE, ITEMS, LEN,
+    LIST, LIST_LEAVES, LOOKUP_ERROR, MESSAGE, MODEL_CONFIG, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, OBJECT, PYDANTIC, ROW,
+    SEQUENCE, TYPE_ERROR, TYPING, VALUE,
 };
 use crate::python::{
     self, Expression, Function, Scope, ann_assign, annotate, assign, class, docstring, each, expression, false_, for_,
     forward, if_, int, keyword, name, parameter, raise, receiver, return_, string, true_, tuple,
 };
+
+/// What a module of `backend` defines for itself, each only where it reads it ([`defined`]): the reader of an array,
+/// and the backend's own.
+pub fn prelude(backend: Backend, asynchronous: bool) -> Vec<ast::Stmt> {
+    std::iter::once(checked_array())
+        .chain(backend.prelude(asynchronous))
+        .collect()
+}
 
 /// The module's reader of an array, as PostgreSQL holds no array to the dimensions its column declares
 /// (https://www.postgresql.org/docs/current/arrays.html#ARRAYS-DECLARATION). With `list_leaves` an element may itself
@@ -32,6 +41,7 @@ fn checked_array() -> ast::Stmt {
         [CHILD.into(), DIMENSIONS.subtract(int(1))],
         [keyword(LIST_LEAVES, LIST_LEAVES)],
     );
+    let is_empty = LEN.call([ITEMS.into()]).compare(ast::CmpOp::LtE, int(0));
     let message = "PostgreSQL returned an array with a different number of dimensions than declared";
     Function {
         parameters: vec![parameter(VALUE, OBJECT), parameter(DIMENSIONS, INT)],
@@ -49,7 +59,7 @@ fn checked_array() -> ast::Stmt {
                         vec![for_(each(CHILD, ITEMS), vec![expression(child)]), return_(ITEMS)],
                     ),
                     if_(
-                        (LIST_LEAVES.or(ITEMS.not_())).or(is_list(ITEMS.index(int(0))).not_()),
+                        (LIST_LEAVES.or(is_empty)).or(is_list(ITEMS.index(int(0))).not_()),
                         vec![return_(ITEMS)],
                     ),
                 ],
@@ -62,20 +72,32 @@ fn checked_array() -> ast::Stmt {
     .into()
 }
 
-/// Whether `body` reads the name `symbol`.
-fn reads(body: &[ast::Stmt], symbol: Symbol) -> bool {
-    struct Reads(Symbol, bool);
-    impl Visitor<'_> for Reads {
+/// What a module defines of `definitions`: each one its body reads, directly or through another, in their order, as it
+/// imports only what it reads too.
+fn defined(definitions: &[ast::Stmt], body: &[ast::Stmt]) -> Vec<ast::Stmt> {
+    let mut defined: Vec<ast::Stmt> = Vec::new();
+    // Backwards, as a definition reads only those before it
+    for definition in definitions.iter().rev() {
+        let name = python::defines(definition).expect("a definition");
+        if reads(body, name) || reads(&defined, name) {
+            defined.insert(0, definition.clone());
+        }
+    }
+    defined
+}
+
+/// Whether `body` reads `name`.
+fn reads(body: &[ast::Stmt], name: &str) -> bool {
+    struct Reads<'a>(&'a str, bool);
+    impl Visitor<'_> for Reads<'_> {
         fn visit_expr(&mut self, expr: &ast::Expr) {
-            self.1 |= expr
-                .as_name_expr()
-                .is_some_and(|name| name.id.as_str() == self.0.as_ref());
+            self.1 |= expr.as_name_expr().is_some_and(|name| name.id.as_str() == self.0);
             if !self.1 {
                 ast::visitor::walk_expr(self, expr);
             }
         }
     }
-    let mut reads = Reads(symbol, false);
+    let mut reads = Reads(name, false);
     reads.visit_body(body);
     reads.1
 }
@@ -83,12 +105,9 @@ fn reads(body: &[ast::Stmt], symbol: Symbol) -> bool {
 pub fn files(api: &Api, config: &Config, sqlc_version: &str) -> Vec<plugin::File> {
     let header = header(sqlc_version, config);
     let modules = config.modules();
+    let definitions = prelude(config.backend, config.asynchronous);
     let file = |name: String, body: &[ast::Stmt]| {
-        // Only a module that reads an array defines the reader, as an import defines only what is read, and so with
-        // registering a type
-        let reader = reads(body, CHECKED_ARRAY).then(checked_array);
-        let register = (reads(body, REGISTER_TYPES)).then(|| config.backend.register_types(config.asynchronous));
-        let body = &[reader.as_slice(), register.as_slice(), body].concat();
+        let body = &[defined(&definitions, body).as_slice(), body].concat();
         let exempt = match python::trips_s105(body) {
             true => "# ruff: noqa: S105\n",
             false => "",

@@ -23,8 +23,8 @@ from autoprop_calls import calls, driver
 from autoprop_pool import Pool
 from autoprop_refusals import refused
 from autoprop_seeds import draw_row, insert, read
-from pgvalues import tables
-from postgres import EXTENSIONS, SchemaRejectedError, aw, conninfo, database
+from pgvalues import EXTENSIONS, tables
+from servers import SchemaRejectedError, aw, conninfo, database
 
 if TYPE_CHECKING:
     from types import ModuleType

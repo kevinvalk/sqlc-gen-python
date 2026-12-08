@@ -1,89 +1,9 @@
-"""Every generated function of the ledger, run against SQLite on each of its four drivers.
-
-As in `test_runtime.py`, every call is checked against its annotations and every function must be called.
-"""
-
-import asyncio
-import contextlib
 import dataclasses
-import importlib
-import sqlite3
 from typing import Any
 
-import aiosqlite
-import pytest
-from examples import GoldenCase, statements
-from postgres import aw
-from suite.api import calls_every_function, cases, no_row, queries, sqlalchemy_connection, streams_lazily
+from suite.api import no_row, streams_lazily, two_rows
 
-SCHEMA = cases("ledger")[0].schema_sql.read_text()
-STATEMENTS = statements(SCHEMA)
 AWKWARD = "it's :x $1 ?2 %s"  # Characters a driver or a careless generator could misread
-
-RUNS = [pytest.param(case, id=case.name) for case in cases("ledger")]
-
-
-@pytest.mark.parametrize("case", RUNS)
-def test_every_function_against_sqlite(case: GoldenCase) -> None:
-    run = {
-        ("sqlite3", False): _sqlite3,
-        ("sqlite3", True): _aiosqlite,
-        ("sqlalchemy", False): _sqlalchemy,
-        ("sqlalchemy", True): _sqlalchemy,
-    }[case.backend, case.is_async]
-    with calls_every_function(case) as called:
-        asyncio.run(run(case, called))
-
-
-class _Dict(dict[str, Any]):
-    """A row factory of the caller's, which generated code must not read rows through. It is a class, as that is all
-    aiosqlite's stubs take for one.
-    """
-
-    def __init__(self, cursor: sqlite3.Cursor, row: tuple[Any, ...]) -> None:
-        names = (column[0] for column in cursor.description)
-        super().__init__(zip(names, row, strict=True))
-
-
-def test_failed_execresult_closes_its_cursor() -> None:
-    class ObservedConnection(sqlite3.Connection):
-        opened: sqlite3.Cursor
-
-        def cursor(self, *args: Any, **kwargs: Any) -> Any:
-            self.opened = super().cursor(*args, **kwargs)
-            return self.opened
-
-    query = importlib.import_module("ledger_sqlite3.query")
-    with contextlib.closing(sqlite3.connect(":memory:", factory=ObservedConnection)) as connection:
-        with pytest.raises(sqlite3.OperationalError, match="no such table"):
-            query.delete_entries(connection, account_id=1)
-        with pytest.raises(sqlite3.ProgrammingError, match="closed cursor"):
-            connection.opened.execute("SELECT 1")
-
-
-async def _sqlite3(case: GoldenCase, called: set[str]) -> None:
-    connection = sqlite3.connect(":memory:")
-    connection.row_factory = _Dict
-    try:
-        connection.executescript(SCHEMA)
-        await scenario(queries(case, connection, called))
-    finally:
-        connection.close()
-
-
-async def _aiosqlite(case: GoldenCase, called: set[str]) -> None:
-    async with aiosqlite.connect(":memory:") as connection:
-        connection.row_factory = _Dict
-        await connection.executescript(SCHEMA)
-        await scenario(queries(case, connection, called))
-
-
-async def _sqlalchemy(case: GoldenCase, called: set[str]) -> None:
-    url = "sqlite+aiosqlite://" if case.is_async else "sqlite://"
-    async with sqlalchemy_connection(url, asynchronous=case.is_async) as connection:
-        for statement in STATEMENTS:
-            await aw(connection.exec_driver_sql(statement))
-        await scenario(queries(case, connection, called))
 
 
 async def scenario(api: Any) -> None:  # noqa: PLR0915
@@ -151,6 +71,7 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     assert await query.list_memos(pattern="it%", account_id=0) == [AWKWARD]
     assert await query.list_memos(pattern="%", account_id=cash.id) == [AWKWARD]
     assert await query.list_memos(pattern="%", account_id=cash.id + 1) == []
+    assert await query.get_entry_by_memo(memo=AWKWARD) == entries[0]
 
     joined = await query.list_entries_with_account()
     assert [(row.entry, row.account) for row in joined] == [(entry, archived) for entry in entries]
@@ -173,13 +94,14 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     last = await query.get_last_amount(id=cash.id)
     assert (last.name, last.last_amount_cents) == ("Cash", None)
 
-    # A `:copyfrom`: the INSERT once per row, and never for none.
+    # A `:copyfrom`: the INSERT once per row, and never for none. One row twice, so two entries share a memo.
     rows = [
         query.BookManyParams(account_id=cash.id, amount_cents=300, memo=AWKWARD),
         query.BookManyParams(account_id=cash.id, amount_cents=200, memo=None),
     ]
-    assert await query.book_many(rows=rows) == 2
+    assert await query.book_many(rows=[*rows, rows[0]]) == 3
     assert await query.book_many(rows=[]) == 0
-    assert await query.balance(account_id=cash.id) == 500
+    assert await query.balance(account_id=cash.id) == 800
+    await two_rows(api, query.get_entry_by_memo(memo=AWKWARD))
 
     await streams_lazily(api, query)

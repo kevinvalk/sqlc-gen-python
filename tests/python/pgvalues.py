@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 
     from hypothesis.strategies import SearchStrategy
 
+# The extensions' types the examples use, which a test registers on a psycopg connection as generated code does before
+# it reads an array of one.
+EXTENSIONS = ("citext", "lquery", "ltree")
 # The catalog row of a type, with an enum's labels in their order
 TYPE_ROW = sqlalchemy.text("""
     SELECT t.typname, t.typtype, t.typcategory, t.typelem, t.typbasetype,

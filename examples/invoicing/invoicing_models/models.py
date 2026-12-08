@@ -20,7 +20,7 @@ def _checked_array(
             for child in items:
                 _checked_array(child, dimensions - 1, list_leaves=list_leaves)
             return items
-        if (list_leaves or not items) or not isinstance(items[0], list):
+        if list_leaves or len(items) <= 0 or not isinstance(items[0], list):
             return items
     message = "PostgreSQL returned an array with a different number of dimensions than declared"
     raise TypeError(message)
@@ -47,6 +47,12 @@ class InvoiceStatus(enum.StrEnum):
     ISSUED = "issued"
     PAID = "paid"
     VOID = "void"
+
+
+class LegacyInvoiceStatus(enum.StrEnum):
+    OPEN = "open"
+    SETTLED = "settled"
+    WRITTEN_OFF = "written_off"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -145,6 +151,22 @@ class InvoiceBalance:
     @classmethod
     def from_row(cls, row: Sequence[Any]) -> "InvoiceBalance":
         return cls(invoice_id=row[0], customer_id=row[1], number=row[2], paid=row[3])
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class LegacyInvoice:
+    number: str
+    statuses: list[LegacyInvoiceStatus | None]
+
+    @classmethod
+    def from_row(cls, row: Sequence[Any]) -> "LegacyInvoice":
+        return cls(
+            number=row[0],
+            statuses=[
+                None if _v1 is None else LegacyInvoiceStatus(_v1)
+                for _v1 in _checked_array(row[1], 1)
+            ],
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

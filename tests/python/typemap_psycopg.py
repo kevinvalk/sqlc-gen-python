@@ -7,24 +7,16 @@ Every other type the backend maps is the engine's, which SQLAlchemy hands throug
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import psycopg
-
-import postgres
+import servers
 import typemap_columns
-from examples import EXAMPLES
 from typemap_columns import Driver, Engine
 from typemap_postgres import TIMEZONE
 from typemap_probe import Section, versions
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-
     import sqlalchemy
-
-SCHEMA = EXAMPLES / "pgtext/schema.sql"
 
 # SQL expressions at the edges of each type, by the type as PostgreSQL spells it (`format_type`).
 EDGES: dict[str, tuple[str, ...]] = {
@@ -55,35 +47,11 @@ EDGES: dict[str, tuple[str, ...]] = {
 }  # fmt: skip
 
 
-# Each session commits every statement, so that one we expect to fail does not fail those after it.
-@asynccontextmanager
-async def sync(url: sqlalchemy.URL) -> AsyncIterator[tuple[object, Any]]:
-    with psycopg.connect(postgres.conninfo(url), autocommit=True) as connection:
-
-        async def run(sql: str) -> list[tuple[Any, ...]]:
-            cursor = connection.execute(sql.encode())
-            return cursor.fetchall() if cursor.description is not None else []
-
-        yield connection, run
-
-
-@asynccontextmanager
-async def asynchronous(url: sqlalchemy.URL) -> AsyncIterator[tuple[object, Any]]:
-    connecting = psycopg.AsyncConnection.connect(postgres.conninfo(url), autocommit=True)
-    async with await connecting as connection:
-
-        async def run(sql: str) -> list[tuple[Any, ...]]:
-            cursor = await connection.execute(sql.encode())
-            return await cursor.fetchall() if cursor.description is not None else []
-
-        yield connection, run
-
-
 ENGINE = Engine(
     example="pgtext",
     drivers=(
-        Driver("psycopg", "pgtext_psycopg", sync),
-        Driver("psycopg async", "pgtext_psycopg_async", asynchronous),
+        Driver("psycopg", "pgtext_psycopg", "psycopg"),
+        Driver("psycopg async", "pgtext_psycopg_async", "psycopg"),
     ),
     edges=EDGES,
     setup=(f"SET TimeZone = '{TIMEZONE}'",),
@@ -96,11 +64,10 @@ ENGINE = Engine(
 
 
 def probe(server: sqlalchemy.URL) -> Section:
-    with postgres.database(server, SCHEMA.read_text()) as url:
-        probes = typemap_columns.probe(ENGINE, url)
+    probes = typemap_columns.probe(ENGINE, "postgresql", server)
 
     # We name the server as `typemap_postgres` does.
-    major = postgres.version(server).split(".", maxsplit=1)[0]
+    major = servers.version(server).split(".", maxsplit=1)[0]
     return Section(
         "psycopg-only PostgreSQL",
         f"PostgreSQL {major}, session TimeZone {TIMEZONE}, with {versions('psycopg')}",

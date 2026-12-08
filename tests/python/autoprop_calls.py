@@ -22,7 +22,7 @@ from sqlalchemy.dialects import postgresql
 import pgvalues
 from autoprop_pool import PICK
 from autoprop_refusals import is_error, refused, rejected
-from postgres import aw
+from servers import aw
 from suite.deep import checked, failure, is_stream, record_fields, streamed, strip_none
 
 if TYPE_CHECKING:

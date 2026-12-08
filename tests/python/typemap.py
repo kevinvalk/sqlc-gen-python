@@ -15,8 +15,7 @@ import sys
 import typing
 from typing import TYPE_CHECKING, Any
 
-import mysql
-import postgres
+import servers
 import typemap_mysql
 import typemap_postgres
 import typemap_psycopg
@@ -96,7 +95,7 @@ def _annotation(hint: Any) -> str:
 
 def main() -> int:
     sys.path.insert(0, sys.argv[1])
-    with postgres.server() as postgresql, mysql.server() as mysql_server:
+    with servers.started("postgresql", "mysql") as (postgresql, mysql_server):
         sections = probe(postgresql, mysql_server)
     mismatches = [mismatch for section in sections for mismatch in section.mismatches]
     print(*mismatches, sep="\n")

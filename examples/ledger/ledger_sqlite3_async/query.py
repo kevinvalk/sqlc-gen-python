@@ -493,12 +493,12 @@ async def stream_list_entry_ids(
 
 
 _LIST_MEMOS: Final = """SELECT memo FROM entries
-WHERE memo LIKE ? AND (account_id = ? OR ? = 0)
+WHERE memo LIKE CAST(? AS TEXT) AND (account_id = ? OR ? = 0)
 ORDER BY id"""
 
 
 async def list_memos(
-    connection: aiosqlite.Connection, *, pattern: str | None = None, account_id: int
+    connection: aiosqlite.Connection, *, pattern: str, account_id: int
 ) -> list[str | None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     async with connection.cursor() as cur:
@@ -509,7 +509,7 @@ async def list_memos(
 
 @contextlib.asynccontextmanager
 async def stream_list_memos(
-    connection: aiosqlite.Connection, *, pattern: str | None = None, account_id: int
+    connection: aiosqlite.Connection, *, pattern: str, account_id: int
 ) -> AsyncGenerator[AsyncIterator[str | None], None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     async with connection.cursor() as cur:
@@ -693,6 +693,25 @@ async def compare_memo(
         match await cur.fetchmany(2):
             case [row]:
                 return CompareMemoRow.from_row(row)
+            case []:
+                return None
+            case _:
+                raise models.MultipleRowsError
+
+
+_GET_ENTRY_BY_MEMO: Final = "SELECT id, account_id, amount_cents, rate, memo, receipt, booked_at FROM entries WHERE memo = CAST(? AS TEXT)"
+
+
+async def get_entry_by_memo(
+    connection: aiosqlite.Connection, *, memo: str
+) -> models.Entry | None:
+    """Memos are not unique: more than one match is an error, never a guess."""
+    async with connection.cursor() as cur:
+        cur.row_factory = None
+        await cur.execute(_GET_ENTRY_BY_MEMO, (memo,))
+        match await cur.fetchmany(2):
+            case [row]:
+                return models.Entry.from_row(row)
             case []:
                 return None
             case _:

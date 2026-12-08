@@ -7,14 +7,12 @@ use crate::api::models::Field;
 use crate::api::queries::{Command, CopyInto, Query, Shape};
 use crate::engine::Piece;
 use crate::python::vocabulary::{
-    ANY, ASYNC_ITERATOR, BASE_EXCEPTION, CONNECTION, CONNECTION_TYPE, COPY, CUR, CURSOR, INT, LEN, MODELS,
-    MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, PROTOCOL, R, RESULT, ROW, ROWS, SELF, SEQUENCE, STR, Symbol, TYPE_CHECKING,
-    TYPED, TYPED_CURSOR, VALUE, VALUES,
+    BASE_EXCEPTION, CONNECTION, COPY, CUR, LEN, MODELS, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, R, RESULT, ROW, ROWS,
+    Symbol, TYPED, VALUE, VALUES,
 };
 use crate::python::{
-    Each, Expression, Function, Scope, ann_assign, assign, class, each, ellipsis, expression, for_, generator_of,
-    if_else, int, keyword, list, list_of, match_, name, none, on_error, parameter, pattern, raise, receiver, return_,
-    starred, stmts, string, true_, tuple, with, yield_,
+    Each, Expression, Scope, ann_assign, assign, each, expression, for_, generator_of, int, keyword, list, list_of,
+    match_, name, none, on_error, pattern, raise, return_, starred, stmts, string, true_, tuple, with, yield_,
 };
 
 #[cfg(test)]
@@ -53,10 +51,6 @@ pub struct Placeholders {
 /// A driver's blocking functions, or its coroutines.
 pub struct Flavor {
     pub connection: fn() -> ast::Expr,
-    /// Whether the connection's class is only generic in the library's stubs, over the class of its cursors (PyMySQL).
-    /// Bare, a type checker takes it for a connection of the default cursor only, and subscripted it raises at runtime
-    /// once imported or once its annotation is read. So generated code names it for both ([`prelude`]).
-    pub generic: bool,
     /// The cursor a statement runs on, as `with` enters it to close it after, as an `:execresult` returns it (open),
     /// and its type.
     pub closing: fn() -> ast::Expr,
@@ -66,18 +60,9 @@ pub struct Flavor {
     /// connection as it is iterated rather than all of them on `execute`.
     pub streaming: fn(&str) -> ast::Expr,
     /// Whether the library's stubs leave `execute`, `executemany` and `fetchmany` untyped, so strict pyright rejects a
-    /// call of them and generated code calls them through a protocol of its own ([`prelude`]). asyncmy's do, see
+    /// call of them and generated code calls them through `_typed` ([`super::pymysql::prelude`]). asyncmy's do, see
     /// "Workarounds" in AGENTS.md.
     pub untyped: bool,
-}
-
-impl Flavor {
-    pub fn connection_type(&self) -> ast::Expr {
-        match self.generic {
-            true => CONNECTION_TYPE.into(),
-            false => (self.connection)(),
-        }
-    }
 }
 
 impl Driver {
@@ -144,78 +129,6 @@ fn copy(into: &CopyInto) -> String {
     format!("COPY {table} ({}) FROM STDIN", columns.join(", "))
 }
 
-/// What a query module defines before its queries, for a library whose stubs need it. Where the connection's class is
-/// [`Flavor::generic`]:
-///
-/// ```python
-/// if typing.TYPE_CHECKING:
-///     _Connection = pymysql.Connection[Any]
-/// else:
-///     _Connection = pymysql.Connection
-/// ```
-///
-/// Where the cursor's methods are [`Flavor::untyped`]:
-///
-/// ```python
-/// class _Cursor(typing.Protocol):
-///     async def execute(self, query: str, args: Sequence[Any] | None = None) -> int: ...
-///     async def executemany(self, query: str, args: Sequence[Sequence[Any]]) -> int | None: ...
-///     async def fetchmany(self, size: int) -> Sequence[Sequence[Any]]: ...
-///     def __aiter__(self) -> AsyncIterator[Sequence[Any]]: ...
-///
-/// def _typed(cursor: asyncmy.cursors.Cursor) -> _Cursor:
-///     return cursor
-/// ```
-pub fn prelude(driver: &Driver, asynchronous: bool) -> Vec<ast::Stmt> {
-    let flavor = driver.flavor(asynchronous);
-    let connection = flavor.generic.then(|| {
-        let class = (flavor.connection)();
-        if_else(
-            TYPE_CHECKING,
-            vec![assign(CONNECTION_TYPE, class.clone().index(ANY))],
-            vec![assign(CONNECTION_TYPE, class)],
-        )
-    });
-    stmts![connection, (flavor.untyped).then(|| bridge(flavor, asynchronous)),]
-}
-
-fn bridge(flavor: &Flavor, asynchronous: bool) -> Vec<ast::Stmt> {
-    let method = |name: &str, parameters: Vec<ast::ParameterWithDefault>, returns: ast::Expr| {
-        Function {
-            parameters: std::iter::once(receiver(SELF)).chain(parameters).collect(),
-            body: vec![expression(ellipsis())],
-            is_async: asynchronous,
-            ..Function::new(name, returns)
-        }
-        .into()
-    };
-    let values = || SEQUENCE.index(ANY);
-    // Without parameters a statement runs as written, so `args` is optional
-    let mut args = parameter("args", values().or_none());
-    args.default = Some(Box::new(none()));
-    let iterate = Function {
-        parameters: vec![receiver(SELF)],
-        body: vec![expression(ellipsis())],
-        ..Function::new("__aiter__", ASYNC_ITERATOR.index(values()))
-    };
-    let methods: [ast::Stmt; 4] = [
-        method("execute", vec![parameter("query", STR), args], INT.into()),
-        method(
-            "executemany",
-            vec![parameter("query", STR), parameter("args", SEQUENCE.index(values()))],
-            INT.or_none(),
-        ),
-        method("fetchmany", vec![parameter("size", INT)], SEQUENCE.index(values())),
-        iterate.into(),
-    ];
-    let typed = Function {
-        parameters: vec![parameter(CURSOR, (flavor.cursor_type)())],
-        body: vec![return_(CURSOR)],
-        ..Function::new(TYPED, TYPED_CURSOR)
-    };
-    vec![class(TYPED_CURSOR, [], [PROTOCOL.into()], methods), typed.into()]
-}
-
 /// One execution of the statement on a cursor of its own, which is closed after, with the result shaped by the command.
 pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt> {
     let body = Body::new(driver, query, asynchronous);
@@ -276,6 +189,7 @@ pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt
 ///
 /// ```python
 /// with contextlib.closing(connection.cursor()) as cur:
+///     cur.row_factory = None
 ///     cur.execute(_LIST_AUTHORS, (name,))
 ///     yield (models.Author.from_row(row) for row in cur)
 /// ```

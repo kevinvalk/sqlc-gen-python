@@ -207,3 +207,50 @@ fn a_merge_is_found_as_code() {
         assert!(!Engine::PostgreSql.merges(sql), "{sql}");
     }
 }
+
+#[test]
+fn a_placeholder_binds_its_number_or_one_past_the_largest_before_it() {
+    let numbers = |engine: Engine, sql: &str| {
+        (placeholders(&engine.code(sql)).into_iter())
+            .map(|(_, number)| number)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(numbers(Engine::PostgreSql, "SELECT $2, $1, $2"), [2, 1, 2]);
+    assert_eq!(numbers(Engine::Sqlite, "SELECT ?, ?3, ?, ?1"), [1, 3, 4, 1]);
+    assert_eq!(numbers(Engine::MySql, "SELECT ?, ?, ?"), [1, 2, 3]);
+    // A number too large binds no parameter of sqlc's, and neither does a bare `?` after it
+    assert_eq!(numbers(Engine::Sqlite, "SELECT ?99999999999, ?"), [i32::MAX, i32::MAX]);
+}
+
+#[test]
+fn a_name_is_spelled_as_sqlcs_catalog_spells_it() {
+    let texts = |engine: Engine, sql: &str| {
+        (engine.tokens(sql).into_iter())
+            .map(|token| token.text)
+            .collect::<Vec<_>>()
+    };
+    for engine in [Engine::PostgreSql, Engine::Sqlite] {
+        assert_eq!(
+            texts(engine, r#"SELECT Users.Name, "Posts"."Title" FROM Users"#),
+            [
+                "select",
+                "users",
+                ".",
+                "name",
+                ",",
+                r#""Posts""#,
+                ".",
+                r#""Title""#,
+                "from",
+                "users"
+            ],
+            "{engine:?}"
+        );
+    }
+    assert_eq!(
+        texts(Engine::MySql, "SELECT Users.Name, `Posts`.`Title`, 'Text' FROM Users"),
+        [
+            "select", "users", ".", "name", ",", "`posts`", ".", "`title`", ",", "'Text'", "from", "users"
+        ]
+    );
+}

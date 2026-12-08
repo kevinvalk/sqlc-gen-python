@@ -33,6 +33,8 @@ with invoices.stream_list_invoices_by_status(connection, statuses=[InvoiceStatus
 
 On MySQL, finish a stream before you run anything else on its connection, or use a second connection. The driver ends the stream early with nothing but a `UserWarning`.
 
+On the `psycopg` backend a stream reads a server-side cursor named after the stream, which PostgreSQL only declares in a transaction. So stream on a connection that is not in autocommit, and open one stream of a query at a time on it, as a second raises `DuplicateCursor`.
+
 ## Type overrides and converters
 
 An override with only a `python_type` changes the annotation and converts nothing: the value is still what the driver returns. To convert, name two functions as well. `to_db` takes your value and returns what the driver binds, and `from_db` takes what the driver returns, as [the type map](typemap.md) lists it, and returns your value. Neither is called for NULL, and for an array each is called per element. [The ledger example](../examples/ledger/sqlc.yaml) keeps a JSON document in a SQLite `TEXT` column this way.
@@ -41,7 +43,7 @@ If you lint the generated files and Ruff sorts your override's module as first-p
 
 ## Bulk inserts
 
-`:copyfrom` takes an iterable of `<Query>Params` and returns how many rows the database wrote. On the `psycopg` backend it is PostgreSQL's `COPY` and not the `INSERT` you wrote: rules do not fire, and a `GENERATED ALWAYS` identity column stores the value it is given. Every other backend runs the `INSERT`, in bulk where the driver counts the rows. SQLAlchemy on asyncpg does not count them, so there it is one `INSERT` per row.
+`:copyfrom` takes an iterable of `<Query>Params` and returns how many rows the database wrote. On the `psycopg` backend it is PostgreSQL's `COPY` and not the `INSERT` you wrote: rules do not fire, and a `GENERATED ALWAYS` identity column stores the value it is given. An `INSERT` that binds a parameter twice or says `OVERRIDING USER VALUE`, which `COPY` cannot do, runs as you wrote it instead, in bulk. Every other backend runs the `INSERT`, in bulk where the driver counts the rows. SQLAlchemy on asyncpg does not count them, so there it is one `INSERT` per row.
 
 For 10,000 rows into a local PostgreSQL, `COPY` took 60 ms and SQLAlchemy on psycopg 140 ms, where one `INSERT` per row took 3.4 s.
 
@@ -61,6 +63,7 @@ On MySQL and MariaDB:
 - sqlc types a view's expression column by a guess, and nothing tells us which table is a view. So `price * quantity` reads as `int` where MySQL returns a `Decimal`, and can be NULL in a required field. Cast such a column inside the view.
 - sqlc does not report a table's `DEFAULT CHARSET=binary`, whose text columns the drivers return as `bytes`.
 - `:execrows` counts changed rows on `pymysql` and matched rows on `sqlalchemy`, which connects with `CLIENT.FOUND_ROWS`. A `:copyfrom` with `ON DUPLICATE KEY UPDATE` counts 2 for each row it updates, as MySQL does.
+- On MariaDB, asyncmy with prepared statements (`stmt_cache_size` above 0) sends an integer above 2⁶³ − 1 in a `:copyfrom` as a signed one, so MariaDB refuses the row, and `INSERT IGNORE` stores 0 instead. Connect with `stmt_cache_size=0` to insert such a `BIGINT UNSIGNED`.
 
 On SQLite:
 

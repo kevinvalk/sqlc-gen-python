@@ -1,11 +1,12 @@
 use ruff_python_ast::{Expr, StmtFunctionDef};
 use sqlc_gen_python::api::names::{Binding, Repeats};
-use sqlc_gen_python::config::Records;
+use sqlc_gen_python::config::Config;
+use sqlc_gen_python::engine::Engine;
 use sqlc_gen_python::plugin;
 
 use super::{Takes, uses};
 use crate::support::module::{JSON_DOCUMENT, is_none_for_nullable};
-use crate::support::python::{Shape, docstring, strip_optional, unparse, unwrapped, words};
+use crate::support::python::{Shape, docstring, overrides_of, strip_optional, unparse, unwrapped, words};
 use crate::support::records::named_after;
 
 /// Holds one query's function signature and docstring to sqlc's query. Returns whether its parameters pair up with
@@ -14,9 +15,10 @@ pub(super) fn function_follows_sqlc(
     query: &plugin::Query,
     function: &StmtFunctionDef,
     parameters: &[(&str, &Expr)],
-    (connection, asynchronous, takes, records): (&str, bool, Takes, Records),
+    (connection, takes, (config, engine)): (&str, Takes, (&Config, Engine)),
     problems: &mut Vec<String>,
 ) -> bool {
+    let asynchronous = config.asynchronous;
     signature_is_safe(query, function, (connection, asynchronous, takes), problems);
 
     let uses = uses(query);
@@ -43,7 +45,7 @@ pub(super) fn function_follows_sqlc(
         parameters,
         &spellings,
         Repeats::Numbered,
-        (Binding::Parameter { asynchronous }, records),
+        (Binding::Parameter { asynchronous }, config.records),
         problems,
     );
     if words(&docstring(function.body.first())) != words(&query.comments.join("\n")) {
@@ -75,8 +77,9 @@ pub(super) fn function_follows_sqlc(
             optional: optional || document,
             depth: column.array_dims as usize + usize::from(column.is_sqlc_slice),
             unknown: false,
+            override_admits_none: false,
         };
-        if Shape::of(annotation) != expected {
+        if Shape::of(annotation, &overrides_of(config, engine, &column)) != expected {
             problems.push(format!(
                 "{}: parameter `{name}` disagrees with sqlc's {} on NULL or array depth",
                 query.name, parameter.number

@@ -2676,7 +2676,7 @@
       "insert_into_table": null
     },
     {
-      "text": "SELECT memo FROM entries\nWHERE memo LIKE ?1 AND (account_id = ?2 OR ?2 = 0)\nORDER BY id",
+      "text": "SELECT memo FROM entries\nWHERE memo LIKE CAST(?1 AS TEXT) AND (account_id = ?2 OR ?2 = 0)\nORDER BY id",
       "name": "ListMemos",
       "cmd": ":many",
       "columns": [
@@ -2712,27 +2712,23 @@
           "number": 1,
           "column": {
             "name": "pattern",
-            "not_null": false,
+            "not_null": true,
             "is_array": false,
             "comment": "",
             "length": -1,
             "is_named_param": true,
             "is_func_call": false,
             "scope": "",
-            "table": {
-              "catalog": "",
-              "schema": "",
-              "name": "entries"
-            },
+            "table": null,
             "table_alias": "",
             "type": {
               "catalog": "",
               "schema": "",
-              "name": "TEXT"
+              "name": "text"
             },
             "is_sqlc_slice": false,
             "embed_table": null,
-            "original_name": "memo",
+            "original_name": "",
             "unsigned": false,
             "array_dims": 0
           }
@@ -3158,6 +3154,227 @@
         }
       ],
       "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT id, account_id, amount_cents, rate, memo, receipt, booked_at FROM entries WHERE memo = CAST(?1 AS TEXT)",
+      "name": "GetEntryByMemo",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "INTEGER"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "id",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "account_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "INTEGER"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "account_id",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "amount_cents",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "INTEGER"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "amount_cents",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "rate",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "REAL"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "rate",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "memo",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "TEXT"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "memo",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "receipt",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "BLOB"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "receipt",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "booked_at",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "TEXT"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "booked_at",
+          "unsigned": false,
+          "array_dims": 0
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "memo",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "text"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        }
+      ],
+      "comments": [
+        " Memos are not unique: more than one match is an error, never a guess."
+      ],
       "filename": "query.sql",
       "insert_into_table": null
     }

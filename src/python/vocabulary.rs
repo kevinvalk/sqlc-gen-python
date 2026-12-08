@@ -1,5 +1,6 @@
 //! Every name generated code reads or binds that is not the schema's, each spelt exactly once: the builtins it reads,
-//! what it imports ([`VOCABULARY`]), and the parameters, locals and methods of its own.
+//! what it imports ([`VOCABULARY`]), and the parameters, locals ([`KEYWORD_LOCALS`], [`RECORD_LOCALS`]) and methods of
+//! its own.
 
 use ruff_python_ast as ast;
 
@@ -198,6 +199,24 @@ pub const SELF: Symbol = Symbol("self");
 pub const FROM_ROW: Symbol = Symbol("from_row");
 pub const V: Symbol = Symbol("v");
 
+/// The names a generated function binds or reads for itself beside every parameter of the query, so that a keyword
+/// parameter of one's name would hide it (a parameter `row` the row we read).
+const KEYWORD_LOCALS: [Symbol; 5] = [CONNECTION, CUR, LEN, ROW, VALUE];
+
+/// The names a generated function binds or reads for itself only beside a record of parameters (`r.count`) or none,
+/// as in `from_row`.
+const RECORD_LOCALS: [Symbol; 8] = [CLS, COPY, COUNT, PARAMS, R, RESULT, ROWS, VALUES];
+
+/// Whether a function of generated code binds or reads `name` for itself, where it would hide a module of that name.
+pub fn is_local(name: &str) -> bool {
+    KEYWORD_LOCALS.iter().chain(&RECORD_LOCALS).any(|local| local.0 == name)
+}
+
+/// Whether a keyword parameter `name` would hide a local of its function.
+pub fn hides_local(name: &str) -> bool {
+    KEYWORD_LOCALS.iter().any(|local| local.0 == name)
+}
+
 /// What reads an array a driver returned as lists and fails for one of another depth than its column declares, with
 /// its parameters and locals.
 pub const CHECKED_ARRAY: Symbol = Symbol("_checked_array");
@@ -212,6 +231,7 @@ pub const MESSAGE: Symbol = Symbol("message");
 pub const REGISTER_TYPES: Symbol = Symbol("_register_types");
 pub const NAMES: Symbol = Symbol("names");
 pub const NAME: Symbol = Symbol("name");
+pub const REGISTERED: Symbol = Symbol("registered");
 pub const INFO: Symbol = Symbol("info");
 pub const DRIVER: Symbol = Symbol("driver");
 

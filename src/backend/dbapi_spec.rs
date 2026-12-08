@@ -177,20 +177,6 @@ fn pymysql_takes_percent_s_and_every_other_percent_doubled() {
 }
 
 #[test]
-fn only_a_library_whose_stubs_need_it_has_a_prelude() {
-    for (backend, asynchronous) in [
-        (Backend::SqlAlchemy, false),
-        (Backend::SqlAlchemy, true),
-        (Backend::Psycopg, false),
-        (Backend::Psycopg, true),
-        (Backend::Sqlite3, false),
-        (Backend::Sqlite3, true),
-    ] {
-        assert!(backend.prelude(asynchronous).is_empty(), "{backend:?}");
-    }
-}
-
-#[test]
 fn pymysqls_connection_is_named_once_for_a_type_checker_and_for_python() {
     // Bare, a type checker takes the class for a connection of plain cursors only, and subscripted it raises, as it is
     // only generic in its stubs.

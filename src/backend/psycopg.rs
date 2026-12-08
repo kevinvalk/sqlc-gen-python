@@ -3,10 +3,11 @@ use ruff_python_ast as ast;
 use super::dbapi::{Driver, Flavor};
 use crate::api::models::Field;
 use crate::python::vocabulary::{
-    ANY, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, TUPLE, TUPLE_ROW, TYPE_INFO,
+    ANY, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, REGISTERED, TUPLE, TUPLE_ROW,
+    TYPE_INFO,
 };
 use crate::python::{
-    Expression, Json, Type, assign, each, ellipsis, expression, for_, if_, int, keyword, raise, string,
+    Expression, Json, Type, assign, assign_to, each, ellipsis, expression, for_, if_, keyword, raise, string,
 };
 
 /// We run each statement on a raw cursor, as it takes PostgreSQL's own `$N` placeholders as sqlc writes them, and ask
@@ -18,7 +19,6 @@ pub const DRIVER: Driver = Driver {
         cursor: || cursor("RawCursor"),
         streaming: |name| server_cursor("RawServerCursor", name),
         cursor_type: || cursor_type("RawCursor"),
-        generic: false,
         untyped: false,
     },
     asynchronous: Flavor {
@@ -27,7 +27,6 @@ pub const DRIVER: Driver = Driver {
         cursor: || cursor("AsyncRawCursor"),
         streaming: |name| server_cursor("AsyncRawServerCursor", name),
         cursor_type: || cursor_type("AsyncRawCursor"),
-        generic: false,
         untyped: false,
     },
     placeholders: None,
@@ -104,24 +103,36 @@ fn bind(parameter: &Field, value: ast::Expr) -> ast::Expr {
 
 /// `for name in names: ...`, registering each type of `names` that the psycopg connection `driver` has no loader for
 /// yet. We fetch it from the catalog, after which psycopg loads an array of it as a list
-/// (https://www.psycopg.org/psycopg3/docs/api/types.html#psycopg.types.TypeInfo.register). psycopg keys a registered
-/// type by its bare name.
+/// (https://www.psycopg.org/psycopg3/docs/api/types.html#psycopg.types.TypeInfo.register).
+///
+/// psycopg keys a registered type by its bare name, which a type of the same name in another schema may hold, and by
+/// its `regtype`, the name PostgreSQL shows it by, which leaves out a schema on the search path. So we set `regtype` to
+/// the `name` PostgreSQL just resolved, and take a registered type as ours only where its `regtype` is that name.
 pub fn register_types(driver: ast::Expr, asynchronous: bool) -> ast::Stmt {
-    let bare = NAME.attr("rpartition").call([string(".")]).index(int(2));
-    let registered = driver.clone().attr("adapters").attr("types").attr("get").call([bare]);
+    let registered = driver
+        .clone()
+        .attr("adapters")
+        .attr("types")
+        .attr("get")
+        .call([NAME.into()]);
     let fetched = TYPE_INFO
         .attr("fetch")
         .call([driver.clone(), NAME.into()])
         .awaited(asynchronous);
+    let unregistered = (REGISTERED.absent()).or(REGISTERED.attr("regtype").compare(ast::CmpOp::NotEq, NAME));
     for_(
         each(NAME, NAMES),
-        vec![if_(
-            registered.absent(),
-            vec![
-                assign(INFO, fetched),
-                if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
-                expression(INFO.attr("register").call([driver])),
-            ],
-        )],
+        vec![
+            assign(REGISTERED, registered),
+            if_(
+                unregistered,
+                vec![
+                    assign(INFO, fetched),
+                    if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
+                    assign_to(INFO.attr("regtype"), NAME),
+                    expression(INFO.attr("register").call([driver])),
+                ],
+            ),
+        ],
     )
 }

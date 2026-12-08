@@ -15,10 +15,12 @@ from . import models
 
 def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        if connection.adapters.types.get(name.rpartition(".")[2]) is None:
+        registered = connection.adapters.types.get(name)
+        if registered is None or registered.regtype != name:
             info = TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+            info.regtype = name
             info.register(connection)
 
 

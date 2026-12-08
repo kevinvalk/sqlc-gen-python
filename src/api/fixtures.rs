@@ -8,12 +8,17 @@ use crate::backend::Backend;
 use crate::config::{Config, ModelConfig};
 use crate::plugin;
 
+/// A column as sqlc reports one: a qualified type (`pg_catalog.int8`) by its schema and name apart, and a length of -1
+/// where the type has none.
 pub fn column(name: &str, data_type: &str, not_null: bool) -> plugin::Column {
+    let (schema, type_name) = data_type.rsplit_once('.').unwrap_or(("", data_type));
     plugin::Column {
         name: name.into(),
         not_null,
+        length: -1,
         r#type: Some(plugin::Identifier {
-            name: data_type.into(),
+            schema: schema.into(),
+            name: type_name.into(),
             ..Default::default()
         }),
         ..Default::default()

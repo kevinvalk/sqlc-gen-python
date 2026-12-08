@@ -1,14 +1,11 @@
 use super::*;
-use crate::engine::{Piece, binds};
+use crate::engine::{Piece, binds, placeholders};
 
 /// The numbers of the placeholders `sql` holds as code, in order.
 fn found(sql: &str) -> Vec<i32> {
     let chars: Vec<char> = sql.chars().collect();
-    (tokens(&chars).iter())
-        .filter_map(|token| match token.kind {
-            Kind::Placeholder(number) => Some(number),
-            _ => None,
-        })
+    (placeholders(&tokens(&chars)).into_iter())
+        .map(|(_, number)| number)
         .collect()
 }
 

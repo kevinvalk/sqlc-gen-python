@@ -1,31 +1,30 @@
+import contextlib
+import functools
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager
+from pathlib import Path
 
-import mysql
-import postgres
 import pytest
+import servers
 import sqlalchemy
-from examples import golden_cases
 
-
-def _running(
-    server: Callable[[], AbstractContextManager[sqlalchemy.URL]],
-) -> Iterator[sqlalchemy.URL]:
-    try:
-        with server() as url:
-            yield url
-    except SystemExit as error:  # We end the session once instead of failing every test
-        pytest.exit(str(error), returncode=1)
+# A scenario is no test module, so pytest would not otherwise say what a failed assertion of one compared.
+pytest.register_assert_rewrite(*(f"suite.{path.stem}" for path in Path(__file__).parent.glob("scenario_*.py")))
 
 
 @pytest.fixture(scope="session")
-def server() -> Iterator[sqlalchemy.URL]:
-    yield from _running(postgres.server)
+def server() -> Iterator[Callable[[str], sqlalchemy.URL]]:
+    """The URL of a server by its name, started the first time a test asks for it."""
+    with contextlib.ExitStack() as stack:
 
+        @functools.cache
+        def started(name: str) -> sqlalchemy.URL:
+            try:
+                (url,) = stack.enter_context(servers.started(name))
+            except SystemExit as error:  # We end the session once instead of failing every test
+                pytest.exit(str(error), returncode=1)
+            return url
 
-@pytest.fixture(scope="session")
-def mysql_server() -> Iterator[sqlalchemy.URL]:
-    yield from _running(mysql.server)
+        yield started
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
@@ -37,16 +36,3 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         reporter.write("\n")  # Ends the progress line
         reporter.write_line(f"FAILED: a test was {unproven[0]}", red=True)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
-
-
-@pytest.fixture(scope="session")
-def database(server: sqlalchemy.URL) -> Iterator[sqlalchemy.URL]:
-    schema = next(case for case in golden_cases() if case.example == "invoicing").schema_sql
-    # We skip position zero so a bulk insert has to count what PostgreSQL wrote.
-    trigger = """
-        CREATE FUNCTION skip_line() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
-        CREATE TRIGGER skip_line BEFORE INSERT ON line_items
-        FOR EACH ROW WHEN (NEW.position = 0) EXECUTE FUNCTION skip_line();
-    """
-    with postgres.database(server, schema.read_text() + trigger) as url:
-        yield url

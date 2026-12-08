@@ -1,17 +1,19 @@
 use anyhow::{Error, Result};
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Kind, Token};
 use crate::problem::Problem;
 
-pub(crate) fn check_macros(engine: Engine, words: &[String]) -> Result<()> {
-    let is_call = |call: &&[String]| {
-        call[0].eq_ignore_ascii_case("sqlc")
-            && call[1] == "."
-            && (["arg", "narg", "slice", "embed"].iter()).any(|name| call[2].eq_ignore_ascii_case(name))
-            && call[3] == "("
+pub(crate) fn check_macros(engine: Engine, tokens: &[Token]) -> Result<()> {
+    let is_call = |call: &&[Token]| {
+        call[0].kind == Kind::Word
+            && call[0].text.eq_ignore_ascii_case("sqlc")
+            && call[1].text == "."
+            && (["arg", "narg", "slice", "embed"].iter()).any(|name| call[2].text.eq_ignore_ascii_case(name))
+            && call[3].text == "("
     };
-    if let Some(call) = words.windows(4).find(is_call) {
-        return Err(unrewritten(engine, &call[..3].concat()));
+    if let Some(call) = tokens.windows(4).find(is_call) {
+        let name: String = call[..3].iter().map(|token| token.text.as_str()).collect();
+        return Err(unrewritten(engine, &name));
     }
     Ok(())
 }
@@ -26,10 +28,11 @@ pub(crate) fn misnumbered(engine: Engine) -> &'static str {
              and use a sqlc.slice once; in some clauses, such as HAVING, ORDER BY and \
              ON CONFLICT ... DO UPDATE, sqlc reads no parameter at all"
         }
-        // sqlc reports no parameter for the first two, and an executable comment is no code to our lexer
+        // sqlc reports no parameter for the first three, and an executable comment is no code to our lexer
         Engine::MySql => {
-            "on MySQL, sqlc reads no parameter in some subqueries, such as > ANY (SELECT ...), nor \
-             a sqlc.slice without a plain column on its left, and we read no placeholder inside /*! ... */"
+            "on MySQL, sqlc reads no parameter in some subqueries, such as > ANY (SELECT ...), nor in \
+             NOT ? or ? IS TRUE, nor a sqlc.slice without a plain column on its left, and we read no placeholder \
+             inside /*! ... */"
         }
     }
 }

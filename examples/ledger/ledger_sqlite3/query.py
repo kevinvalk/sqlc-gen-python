@@ -474,12 +474,12 @@ def stream_list_entry_ids(
 
 
 _LIST_MEMOS: Final = """SELECT memo FROM entries
-WHERE memo LIKE ? AND (account_id = ? OR ? = 0)
+WHERE memo LIKE CAST(? AS TEXT) AND (account_id = ? OR ? = 0)
 ORDER BY id"""
 
 
 def list_memos(
-    connection: sqlite3.Connection, *, pattern: str | None = None, account_id: int
+    connection: sqlite3.Connection, *, pattern: str, account_id: int
 ) -> list[str | None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     with contextlib.closing(connection.cursor()) as cur:
@@ -490,7 +490,7 @@ def list_memos(
 
 @contextlib.contextmanager
 def stream_list_memos(
-    connection: sqlite3.Connection, *, pattern: str | None = None, account_id: int
+    connection: sqlite3.Connection, *, pattern: str, account_id: int
 ) -> Generator[Iterator[str | None], None, None]:
     """Entries with a memo matching the pattern, in the account or every account."""
     with contextlib.closing(connection.cursor()) as cur:
@@ -668,6 +668,23 @@ def compare_memo(connection: sqlite3.Connection, *, id: int) -> CompareMemoRow:
         match cur.fetchmany(2):
             case [row]:
                 return CompareMemoRow.from_row(row)
+            case []:
+                raise models.NoRowError
+            case _:
+                raise models.MultipleRowsError
+
+
+_GET_ENTRY_BY_MEMO: Final = "SELECT id, account_id, amount_cents, rate, memo, receipt, booked_at FROM entries WHERE memo = CAST(? AS TEXT)"
+
+
+def get_entry_by_memo(connection: sqlite3.Connection, *, memo: str) -> models.Entry:
+    """Memos are not unique: more than one match is an error, never a guess."""
+    with contextlib.closing(connection.cursor()) as cur:
+        cur.row_factory = None
+        cur.execute(_GET_ENTRY_BY_MEMO, (memo,))
+        match cur.fetchmany(2):
+            case [row]:
+                return models.Entry.from_row(row)
             case []:
                 raise models.NoRowError
             case _:

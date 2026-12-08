@@ -5,23 +5,15 @@ also with server-side prepared statements) and through SQLAlchemy on either.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import mysql
+import servers
 import typemap_columns
-from examples import EXAMPLES
-from typemap_columns import Driver, Engine, sqlalchemy_session
+from typemap_columns import Driver, Engine
 from typemap_probe import Section, release, versions
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
-
     import sqlalchemy
-
-    from typemap_columns import Session
-
-SCHEMA = EXAMPLES / "mysqltypes/schema.sql"
 TIME_ZONE = "+05:30"  # Not UTC, as that would hide what a driver does with the session's time zone
 
 BYTES = f"x'{bytes(range(256)).hex()}'"
@@ -73,63 +65,14 @@ EDGES: dict[str, tuple[str, ...]] = {
 }  # fmt: skip
 
 
-@asynccontextmanager
-async def pymysql(url: sqlalchemy.URL) -> AsyncIterator[tuple[object, Any]]:
-    connection = mysql.connect(url)
-    try:
-
-        async def run(sql: str) -> list[tuple[Any, ...]]:
-            with connection.cursor() as cursor:
-                cursor.execute(sql)
-                return list(cursor.fetchall())
-
-        yield connection, run
-    finally:
-        connection.close()
-
-
-def asyncmy(prepared: int) -> Callable[[sqlalchemy.URL], Session]:
-    """Make a session on an asyncmy connection that keeps up to ``prepared`` statements prepared on the server, as the
-    values of a prepared statement cross as binary instead of as text.
-    """
-
-    @asynccontextmanager
-    async def connect(url: sqlalchemy.URL) -> AsyncIterator[tuple[object, Any]]:
-        connection = await mysql.connect_async(url, stmt_cache_size=prepared)
-        try:
-
-            async def run(sql: str) -> list[tuple[Any, ...]]:
-                async with connection.cursor() as cursor:
-                    await cursor.execute(sql)
-                    return list(await cursor.fetchall())
-
-            yield connection, run
-        finally:
-            await connection.ensure_closed()
-
-    return connect
-
-
 ENGINE = Engine(
     example="mysqltypes",
     drivers=(
-        Driver("PyMySQL", "mysqltypes_pymysql", pymysql),
-        Driver("asyncmy", "mysqltypes_pymysql_async", asyncmy(prepared=0)),
-        Driver(
-            "asyncmy, prepared",
-            "mysqltypes_pymysql_async",
-            asyncmy(prepared=8),
-        ),
-        Driver(
-            "SQLAlchemy, PyMySQL",
-            "mysqltypes_sqlalchemy",
-            sqlalchemy_session("mysql+pymysql", asynchronous=False),
-        ),
-        Driver(
-            "SQLAlchemy, asyncmy",
-            "mysqltypes_sqlalchemy_async",
-            sqlalchemy_session("mysql+asyncmy", asynchronous=True),
-        ),
+        Driver("PyMySQL", "mysqltypes_pymysql", "pymysql"),
+        Driver("asyncmy", "mysqltypes_pymysql_async", "asyncmy"),
+        Driver("asyncmy, prepared", "mysqltypes_pymysql_async", "asyncmy_prepared"),
+        Driver("SQLAlchemy, PyMySQL", "mysqltypes_sqlalchemy", "pymysql"),
+        Driver("SQLAlchemy, asyncmy", "mysqltypes_sqlalchemy_async", "asyncmy"),
     ),
     edges=EDGES,
     setup=(f"SET time_zone = '{TIME_ZONE}'",),
@@ -144,11 +87,11 @@ ENGINE = Engine(
 
 
 def probe(server: sqlalchemy.URL) -> Section:
-    with mysql.database(server, SCHEMA.read_text()) as url:
-        probes = typemap_columns.probe(ENGINE, url)
+    probes = typemap_columns.probe(ENGINE, "mysql", server)
     return Section(
         "MySQL",
-        f"MySQL {release(mysql.version(server))}, session time zone {TIME_ZONE}, with {versions('pymysql', 'asyncmy')}",
+        f"MySQL {release(servers.version(server))}, session time zone {TIME_ZONE}, "
+        f"with {versions('pymysql', 'asyncmy')}",
         tuple(driver.name for driver in ENGINE.drivers),
         probes,
     )

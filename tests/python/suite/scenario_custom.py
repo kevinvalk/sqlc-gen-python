@@ -1,31 +1,11 @@
-"""Overrides and renames, run against PostgreSQL.
-
-`custom_psycopg` names a domain and two columns through overrides, and renames a table and a column. Every call is
-checked against its annotations, and every function must be called.
-"""
-
-import asyncio
 import ipaddress
 from decimal import Decimal
 from typing import Any
 
-import psycopg
-import sqlalchemy
-from postgres import conninfo, database
-from suite.api import calls_every_function, cases, queries
+from suite.api import no_row, two_rows
 
 
-def test_overrides_and_renames(server: sqlalchemy.URL) -> None:
-    (case,) = (case for case in cases("custom") if case.name == "custom_psycopg")
-    with (
-        database(server, case.schema_sql.read_text()) as url,
-        psycopg.connect(conninfo(url)) as connection,
-        calls_every_function(case) as called,
-    ):
-        asyncio.run(_custom(queries(case, connection, called)))
-
-
-async def _custom(api: Any) -> None:
+async def scenario(api: Any) -> None:
     machine = await api.query.add_device(
         address=ipaddress.IPv4Address("10.0.0.7"),
         location="lab.rack1",
@@ -40,6 +20,8 @@ async def _custom(api: Any) -> None:
     # NOTE: Ruff takes these names of an enum member and a query for secrets.
     assert machine.sign_in is api.models.SignIn.TOKEN
     assert await api.query.list_devices_by_token() == [machine, other]
+    await two_rows(api, api.query.get_device_by_sign_in(sign_in=api.models.SignIn.TOKEN))
+    await no_row(api, api.query.get_device_by_sign_in(sign_in=api.models.SignIn.PASSWORD))
     # A NOT NULL JSON column of an override's type takes the document as it is
     quiet = await api.query.add_preset(settings={"volume": 0, "muted": True})
     assert quiet.settings == {"volume": 0, "muted": True}

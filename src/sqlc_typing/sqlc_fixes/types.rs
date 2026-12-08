@@ -75,14 +75,19 @@ pub(crate) fn expression_problem(
 pub(crate) fn allows_type_override(
     engine: Engine,
     column: &plugin::Column,
+    facts: &Column,
     parameter: Option<&str>,
     what: &str,
 ) -> Result<bool, Problem> {
     if column.is_func_call {
+        let result = match &facts.function {
+            Some(function) => format!("the result of {function}()"),
+            None => "a function's result".into(),
+        };
         Err(Problem::new(
             format!(
-                "{what} is a function's result, which sqlc types by the function's first overload whatever its \
-                 arguments (sum() of a numeric column as bigint)"
+                "{what} is {result}, which sqlc types by the function's first overload whatever its arguments \
+                 (sum() of a numeric column as bigint)"
             ),
             format!("add a cast, as {}", cast_hint(engine, parameter)),
         ))

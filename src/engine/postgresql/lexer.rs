@@ -1,6 +1,8 @@
 use anyhow::{Result, bail};
 
-use crate::engine::{Bind, Engine, Sql, cut};
+use std::ops::Range;
+
+use crate::engine::{Bind, Engine, Kind, Sql, Token, cut};
 use crate::problem::Problem;
 use crate::sqlc_typing::bindings;
 
@@ -11,21 +13,17 @@ mod spec;
 /// A named parameter sqlc left as written, as it does in a statement it does not analyse, is an error.
 pub fn sql(text: &str, params: &[Bind]) -> Result<Sql> {
     let chars: Vec<char> = text.chars().collect();
-    let tokens = tokens(&chars);
-    if let Some(param) = adjacent_at_name(&chars, &tokens) {
+    let scanned = scan(&chars);
+    if let Some(param) = adjacent_at_name(&chars, &scanned) {
         return Err(bindings::named_placeholder(Engine::PostgreSql, &param));
     }
-    if let Some((operator, name)) = operator_at_name(&chars, &tokens) {
+    if let Some((operator, name)) = operator_at_name(&chars, &scanned) {
         bail!(Problem::new(
             format!("PostgreSQL reads {operator}{name} as the operator {operator}, so sqlc saw no parameter there"),
             format!("write a space before @{name}")
         ));
     }
-    let placeholders = (tokens.iter()).filter_map(|token| match token.kind {
-        Kind::Placeholder(number) => Some((token.start..token.end, number)),
-        _ => None,
-    });
-    cut(&chars, placeholders, params, Engine::PostgreSql)
+    cut(&chars, &scanned, params, Engine::PostgreSql)
 }
 
 /// `dolq_cont` in `scan.l`, which continues a dollar-quote tag.
@@ -52,11 +50,11 @@ pub fn is_identifier(name: &str) -> bool {
 /// The first `@name` sqlc left as written: a lone `@` right before what starts an identifier, as `@ amount` with a
 /// space is PostgreSQL's operator. A leftover would run as that operator too: `@amount` is the absolute value of a
 /// column `amount`!
-fn adjacent_at_name(sql: &[char], tokens: &[Token]) -> Option<String> {
-    let text = |token: &Token| token.text(sql);
-    tokens.windows(2).find_map(|pair| {
-        let (at, next) = (&pair[0], &pair[1]);
-        let is_name = at.kind == Kind::Operator
+fn adjacent_at_name(sql: &[char], scanned: &[(Range<usize>, Kind)]) -> Option<String> {
+    let text = |range: &Range<usize>| sql[range.clone()].iter().collect::<String>();
+    scanned.windows(2).find_map(|pair| {
+        let ((at, kind), (next, _)) = (&pair[0], &pair[1]);
+        let is_name = *kind == Kind::Symbol
             && text(at) == "@"
             && (sql.get(at.end)).is_some_and(|&c| c == '"' || starts_identifier(c));
         is_name.then(|| format!("@{}", text(next)))
@@ -65,56 +63,34 @@ fn adjacent_at_name(sql: &[char], tokens: &[Token]) -> Option<String> {
 
 /// The first `@name` that PostgreSQL reads into the operator before it, with that operator: `id=@id` is the operator
 /// `=@`, which does not exist. An operator of PostgreSQL's own that ends in `@` is that operator (`tags <@allowed`).
-fn operator_at_name(sql: &[char], tokens: &[Token]) -> Option<(String, String)> {
+fn operator_at_name(sql: &[char], scanned: &[(Range<usize>, Kind)]) -> Option<(String, String)> {
     const OPERATORS: &[&str] = &["<@", "@@", "@@@", "@-@"];
-    tokens.windows(2).find_map(|pair| {
-        let (operator, name) = (pair[0].text(sql), pair[1].text(sql));
-        let is_name = pair[0].kind == Kind::Operator
+    let text = |range: &Range<usize>| sql[range.clone()].iter().collect::<String>();
+    scanned.windows(2).find_map(|pair| {
+        let ((at, kind), (next, _)) = (&pair[0], &pair[1]);
+        let operator = text(at);
+        let is_name = *kind == Kind::Symbol
             && operator.len() > 1
             && operator.ends_with('@')
             && !OPERATORS.contains(&operator.as_str())
-            && (sql.get(pair[0].end)).is_some_and(|&c| c == '"' || starts_identifier(c));
-        is_name.then_some((operator, name))
+            && (sql.get(at.end)).is_some_and(|&c| c == '"' || starts_identifier(c));
+        is_name.then(|| (operator, text(next)))
     })
 }
 
-pub fn words(sql: &[char]) -> Vec<String> {
-    tokens(sql).iter().map(|token| token.text(sql)).collect()
+pub fn tokens(sql: &[char]) -> Vec<Token> {
+    crate::engine::tokens(sql, &scan(sql))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Token {
-    start: usize,
-    end: usize,
-    kind: Kind,
-}
-
-impl Token {
-    fn text(&self, sql: &[char]) -> String {
-        sql[self.start..self.end].iter().collect()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Placeholder(i32),
-    /// An identifier or a keyword, quoted or not.
-    Word,
-    /// A run of operator characters, such as `@` or `<@`.
-    Operator,
-    /// A literal, a number or punctuation.
-    Other,
-}
-
-/// The tokens of `sql` as PostgreSQL's lexer (`scan.l`) scans them, without whitespace and comments. We only need
-/// enough of it to tell code from strings, quoted identifiers and comments, and `tests/python/scanner.py` holds it to
-/// libpg_query, which sqlc parses with.
+/// The tokens of `sql` and their kinds, as PostgreSQL's lexer (`scan.l`) scans them, without whitespace and comments.
+/// We only need enough of it to tell code from strings, quoted identifiers and comments, and `tests/python/scanner.py`
+/// holds it to libpg_query, which sqlc parses with.
 ///
 /// A comment is `--` to the end of the line (`\n` or `\r`), or a nested `/* ... */`. A string is one token: `'...'`
 /// (with `''` and, in an `E` string, `\'`), `$tag$ ... $tag$`, and the quoted identifier `"..."`. An identifier
 /// continues with `$` (`a$1`), a number is read whole (`0x1F` of `0x1F$1`), and an operator ends where a comment
 /// starts.
-fn tokens(sql: &[char]) -> Vec<Token> {
+fn scan(sql: &[char]) -> Vec<(Range<usize>, Kind)> {
     let run =
         |from: usize, continues: fn(char) -> bool| from + sql[from..].iter().take_while(|&&c| continues(c)).count();
     let mut tokens = Vec::new();
@@ -137,34 +113,28 @@ fn tokens(sql: &[char]) -> Vec<Token> {
                 (j, None)
             }
             [c, ..] if is_space(c) => (i + 1, None),
-            ['E' | 'e', '\'', ..] => (string_end(sql, i + 1, true), Some(Kind::Other)),
-            ['\'', ..] => (string_end(sql, i, false), Some(Kind::Other)),
-            ['"', ..] => (find_end(sql, i + 1, &['"']), Some(Kind::Word)),
-            ['$', c, ..] if c.is_ascii_digit() => {
-                let end = run(i + 1, |c| c.is_ascii_digit());
-                let number: String = sql[i + 1..end].iter().collect();
-                // sqlc numbers parameters from 1, so an overflow is no parameter of its and `cut` reports it
-                let number = number.parse().unwrap_or(i32::MAX);
-                (end, Some(Kind::Placeholder(number)))
-            }
+            ['E' | 'e', '\'', ..] => (string_end(sql, i + 1, true), Some(Kind::String)),
+            ['\'', ..] => (string_end(sql, i, false), Some(Kind::String)),
+            ['"', ..] => (find_end(sql, i + 1, &['"']), Some(Kind::Quoted)),
+            ['$', c, ..] if c.is_ascii_digit() => (run(i + 1, |c| c.is_ascii_digit()), Some(Kind::Placeholder)),
             ['$', ..] => match run(i + 1, is_tag) {
-                tag if sql.get(tag) == Some(&'$') => (find_end(sql, tag + 1, &sql[i..=tag]), Some(Kind::Other)),
-                _ => (i + 1, Some(Kind::Other)),
+                tag if sql.get(tag) == Some(&'$') => (find_end(sql, tag + 1, &sql[i..=tag]), Some(Kind::String)),
+                _ => (i + 1, Some(Kind::Symbol)),
             },
             [c, ..] if starts_identifier(c) => (run(i, continues_identifier), Some(Kind::Word)),
-            [c, ..] if is_tag(c) => (run(i, is_tag), Some(Kind::Other)),
+            [c, ..] if is_tag(c) => (run(i, is_tag), Some(Kind::Number)),
             [c, ..] if is_operator(c) => {
                 let mut end = i + 1;
                 while end < sql.len() && is_operator(sql[end]) && !matches!(sql[end..], ['-', '-', ..] | ['/', '*', ..])
                 {
                     end += 1;
                 }
-                (end, Some(Kind::Operator))
+                (end, Some(Kind::Symbol))
             }
-            _ => (i + 1, Some(Kind::Other)),
+            _ => (i + 1, Some(Kind::Symbol)),
         };
         if let Some(kind) = kind {
-            tokens.push(Token { start: i, end, kind });
+            tokens.push((i..end, kind));
         }
         i = end;
     }

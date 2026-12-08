@@ -4,6 +4,7 @@
 import contextlib
 import dataclasses
 import datetime as dt
+import typing
 from collections.abc import AsyncGenerator, AsyncIterator, Iterable, Sequence
 from decimal import Decimal
 from typing import Any, Final
@@ -15,14 +16,31 @@ from psycopg.rows import tuple_row
 from psycopg.types import TypeInfo
 
 
+def _checked_array(
+    value: object, dimensions: int, *, list_leaves: bool = False
+) -> list[Any]:
+    if isinstance(value, list):
+        items = typing.cast("list[object]", value)
+        if dimensions != 1:
+            for child in items:
+                _checked_array(child, dimensions - 1, list_leaves=list_leaves)
+            return items
+        if list_leaves or len(items) <= 0 or not isinstance(items[0], list):
+            return items
+    message = "PostgreSQL returned an array with a different number of dimensions than declared"
+    raise TypeError(message)
+
+
 async def _register_types(
     connection: psycopg.AsyncConnection[Any], *names: str
 ) -> None:
     for name in names:
-        if connection.adapters.types.get(name.rpartition(".")[2]) is None:
+        registered = connection.adapters.types.get(name)
+        if registered is None or registered.regtype != name:
             info = await TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+            info.regtype = name
             info.register(connection)
 
 
@@ -63,6 +81,33 @@ async def create_invoice(
                 return None
             case _:
                 raise models.MultipleRowsError
+
+
+_CREATE_INVOICES_DUE_ON_RECEIPT: Final = """INSERT INTO invoices (customer_id, number, issued_on, due_on)
+VALUES ($1, $2, $3, $3)"""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class CreateInvoicesDueOnReceiptParams:
+    customer_id: UUID
+    number: str
+    issued_on: dt.date | None = None
+
+
+async def create_invoices_due_on_receipt(
+    connection: psycopg.AsyncConnection[Any],
+    rows: Iterable[CreateInvoicesDueOnReceiptParams],
+) -> int:
+    """Invoices due on receipt: each is due the day it is issued. COPY cannot
+    write a value twice, so this INSERT runs as written.
+    """
+    async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
+        async with connection.pipeline():
+            await cur.executemany(
+                _CREATE_INVOICES_DUE_ON_RECEIPT,
+                [(r.customer_id, r.number, r.issued_on) for r in rows],
+            )
+        return cur.rowcount
 
 
 _GET_INVOICE: Final = "SELECT id, customer_id, number, status, currency, issued_on, due_on, notes, created_at, paid_at FROM invoices WHERE id = $1"
@@ -789,6 +834,52 @@ async def stream_list_invoice_statuses(
     ) as cur:
         await cur.execute(_LIST_INVOICE_STATUSES)
         yield (models.InvoiceStatus(row[0]) async for row in cur)
+
+
+_LIST_CUSTOMER_INVOICE_STATUSES: Final = """SELECT ARRAY(
+    SELECT DISTINCT status FROM invoices WHERE customer_id = $1 ORDER BY status
+)::invoice_status[]"""
+
+
+async def list_customer_invoice_statuses(
+    connection: psycopg.AsyncConnection[Any], *, customer_id: UUID
+) -> list[models.InvoiceStatus] | None:
+    await _register_types(connection, "invoice_status")
+    async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
+        await cur.execute(_LIST_CUSTOMER_INVOICE_STATUSES, (customer_id,))
+        match await cur.fetchmany(2):
+            case [row]:
+                return [models.InvoiceStatus(_v1) for _v1 in _checked_array(row[0], 1)]
+            case []:
+                return None
+            case _:
+                raise models.MultipleRowsError
+
+
+_GET_LEGACY_INVOICE_STATUSES: Final = (
+    "SELECT statuses FROM legacy.invoices WHERE number = $1"
+)
+
+
+async def get_legacy_invoice_statuses(
+    connection: psycopg.AsyncConnection[Any], *, number: str
+) -> list[models.LegacyInvoiceStatus | None] | None:
+    """The statuses of an invoice of the system we replaced: a type of its own,
+    though named as ours.
+    """
+    await _register_types(connection, "legacy.invoice_status")
+    async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
+        await cur.execute(_GET_LEGACY_INVOICE_STATUSES, (number,))
+        match await cur.fetchmany(2):
+            case [row]:
+                return [
+                    None if _v1 is None else models.LegacyInvoiceStatus(_v1)
+                    for _v1 in _checked_array(row[0], 1)
+                ]
+            case []:
+                return None
+            case _:
+                raise models.MultipleRowsError
 
 
 _GET_INVOICES_BATCH: Final = "SELECT id, customer_id, number, status, currency, issued_on, due_on, notes, created_at, paid_at FROM invoices WHERE id = $1"

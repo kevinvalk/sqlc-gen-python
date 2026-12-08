@@ -16,10 +16,8 @@
 
 use std::ops::Range;
 
-use crate::engine::Engine;
-use crate::sqlc_typing::tokens::{
-    Leveled, column, is, is_alias, is_name_at, is_word, leveled, lowered, parenthesised, top,
-};
+use crate::engine::{Engine, Kind, Token};
+use crate::sqlc_typing::tokens::{Leveled, is, is_alias, is_name, is_name_at, leveled, lowered, parenthesised, top};
 
 mod projection;
 
@@ -138,19 +136,25 @@ fn aggregates(engine: Engine) -> Aggregates {
     }
 }
 
-/// One item of a result list: a column of the result, or one of an embed's.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+impl Aggregates {
+    fn is_aggregate(&self, name: &str) -> bool {
+        is(name, self.nullable) || is(name, self.never_null)
+    }
+}
+
+/// What we know of one item of a result list: a column of the result, or one of an embed's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Item {
     /// Whether it is a bare `count(...)` (filtered or over a window as it may be), or a scalar subquery of one alone.
     pub(super) count: bool,
+    /// The function it is a bare call of, lowercase, as sqlc says only that it is one.
+    pub(super) function: Option<String>,
     pub(super) problem: Option<(&'static str, &'static str)>,
     /// A decimal integer literal in the range every engine returns as an integer.
     pub(super) integer: bool,
     /// PostgreSQL's array_agg preserves a NULL input as an element of the array.
     pub(super) required_elements: bool,
-    /// Whether it may be NULL where sqlc reports NOT NULL: a scalar subquery that may find no row, an aggregate of what
-    /// may be no rows, a `CASE` that may take no branch or a `NULL` one, a `nullif`, the literal `NULL` itself, a key
-    /// its grouping set leaves out, or a column of a source an outer join may leave without a row.
+    /// Whether it may be NULL where sqlc reports NOT NULL ([`projection`]).
     pub(super) nullable: bool,
     /// Whether it is a `coalesce`, a `nullif` or a `CASE` alone, in parentheses as it may be. sqlc types those by one
     /// operand whatever the others are: `coalesce(quantity, 0.5)` as `quantity`, `nullif(label, '')` as `bool`, and
@@ -169,6 +173,7 @@ impl Item {
     fn union(self, other: Self) -> Self {
         Self {
             count: self.count && other.count,
+            function: self.function, // sqlc reports the first branch's
             integer: self.integer && other.integer,
             operand_typed: self.operand_typed || other.operand_typed,
             nullable: self.nullable || other.nullable,
@@ -178,43 +183,16 @@ impl Item {
     }
 }
 
+/// What each item of the statement's result list is, by position, where `columns` is how many sqlc reports. The list is
+/// the top-level `SELECT`'s (after any `WITH`) or the `RETURNING` one. `None` when the list does not read as one item
+/// per column, as we then know nothing of any of them.
 pub(super) fn result_items(
-    words: &[String],
+    tokens: &[Token],
     engine: Engine,
-    tables: &[&str],
+    columns: usize,
     catalog: &crate::plugin::Catalog,
 ) -> Option<Vec<Item>> {
-    let tokens = leveled(words);
-    let aggregates = aggregates(engine);
-    if let Some(items) = projection::read(&tokens, engine, catalog, tables) {
-        return Some(items);
-    }
-
-    // We can still read a RETURNING or SELECT list when a derived relation was too complex to follow.
-    let required = |schema: &str, table: &str, field: &str| {
-        let columns = &catalog.table(schema, table)?.columns;
-        columns.iter().find(|c| c.name == field).map(|c| c.not_null)
-    };
-    let mut result = items(&tokens, tables, &aggregates, required)?;
-    // Nothing read what each cast holds then, and sqlc reports every cast NOT NULL
-    for tokens in branches(&tokens) {
-        let Some(branch) = Branch::read(&tokens, &aggregates) else {
-            continue;
-        };
-        let proven = |column: &[Leveled]| {
-            let (ctes, sources) = branch.sources.as_ref()?;
-            column_required(column, ctes, sources, &required)
-        };
-        for (item, expression) in result.iter_mut().zip(branch.expressions()) {
-            item.nullable |= casts_unproven(expression, proven);
-        }
-    }
-    if branches(&tokens).len() > 1 {
-        for item in &mut result {
-            item.problem = Some(projection::UNION);
-        }
-    }
-    Some(result)
+    projection::read(&leveled(tokens), engine, catalog, columns)
 }
 
 /// How a statement groups its rows, which decides what may be NULL though sqlc reports NOT NULL.
@@ -223,9 +201,6 @@ enum Grouping {
     None,
     /// By its keys, so that each aggregate has a row at least.
     Keys,
-    /// Into the one row of an aggregate nothing groups, where SQLite and MySQL allow a column beside it: of no rows
-    /// that column is NULL.
-    Whole,
     /// By several sets of its keys, where a key is NULL in the rows of each set that leaves it out.
     Sets,
 }
@@ -235,6 +210,8 @@ struct Branch<'a, 't> {
     tail: &'a [Leveled<'t>],
     sources: Option<(Vec<String>, Vec<Source>)>,
     grouping: Grouping,
+    /// What its `GROUP BY` holds.
+    keys: &'a [Leveled<'t>],
 }
 
 impl<'a, 't> Branch<'a, 't> {
@@ -243,94 +220,45 @@ impl<'a, 't> Branch<'a, 't> {
         let tail = &tokens[range.end..];
         let projection = &tokens[range];
         let grouped = grouped(tokens);
-        let empty_aggregate =
-            !grouped && aggregates.engine != Engine::PostgreSql && aggregates_rows(tokens, projection, aggregates);
-        let grouping = match (rolled(tokens), grouped, empty_aggregate) {
-            (true, _, _) => Grouping::Sets,
-            (_, true, _) => Grouping::Keys,
-            (_, _, true) => Grouping::Whole,
+        let grouping = match (rolled(tokens), grouped) {
+            (true, _) => Grouping::Sets,
+            (_, true) => Grouping::Keys,
             _ => Grouping::None,
         };
+        // Where SQLite and MySQL allow a column beside an ungrouped aggregate, of no rows that column is NULL, as if no
+        // source had a row
+        let empty_aggregate =
+            !grouped && aggregates.engine != Engine::PostgreSql && aggregates_rows(tokens, projection, aggregates);
         Some(Self {
             projection,
             tail,
             grouping,
+            keys: keys(tokens),
             sources: sources_of(tokens, tail, empty_aggregate, aggregates.engine),
         })
     }
 
     fn expressions(&self) -> impl Iterator<Item = &'a [Leveled<'t>]> {
-        self.projection.split(|&(depth, token)| depth == 0 && token == ",")
+        self.projection.split(|&(depth, _, token)| depth == 0 && token == ",")
     }
-
-    fn item(
-        &self,
-        tokens: &[Leveled],
-        table: &str,
-        aggregates: &Aggregates,
-        required: impl Fn(&[Leveled]) -> Option<bool>,
-    ) -> Item {
-        let outer = match &self.sources {
-            Some((_, sources)) => outer(tokens, table, sources),
-            // A `FROM` we could not read may leave any of its tables without a row
-            None => column(tokens).is_some(),
-        };
-        let mut item = item(tokens, self.grouping, aggregates, &required);
-        item.nullable |= outer || cast_input(tokens).and_then(required) == Some(false);
-        item
-    }
-}
-
-/// What each item of the statement's result list is, by position, where `tables` holds the table sqlc reports for each
-/// item's column, `schema.table` where it reports a schema (empty for none). The list is the top-level `SELECT`'s
-/// (after any `WITH`) or the `RETURNING` one. In a set operation an item is a count only if it is one in every branch,
-/// and nullable if it is in any. `None` when the list does not read as one item per column, as we then know nothing of
-/// any of them.
-fn items(
-    tokens: &[Leveled],
-    tables: &[&str],
-    aggregates: &Aggregates,
-    required: impl Fn(&str, &str, &str) -> Option<bool>,
-) -> Option<Vec<Item>> {
-    let mut read: Option<Vec<Item>> = None;
-    for tokens in branches(tokens) {
-        let branch = Branch::read(&tokens, aggregates)?;
-        // An empty item is a list cut short, as SQLite and MySQL allow a column named as a clause (`offset`)
-        if branch.expressions().count() != tables.len() || branch.expressions().any(<[_]>::is_empty) {
-            return None;
-        }
-        let required_column = |tokens: &[Leveled]| {
-            let (ctes, sources) = branch.sources.as_ref()?;
-            column_required(tokens, ctes, sources, &required)
-        };
-        let items = branch
-            .expressions()
-            .zip(tables)
-            .map(|(tokens, table)| branch.item(tokens, table, aggregates, required_column));
-        read = Some(match read {
-            None => items.collect(),
-            Some(first) => (first.into_iter().zip(items)).map(|(a, b)| a.union(b)).collect(),
-        });
-    }
-    read
 }
 
 /// An ungrouped aggregate or an unconditional EXISTS can guarantee a row. An INSERT cannot, as a
 /// BEFORE trigger may skip it and SQLite may ignore a conflict by a constraint on the table.
-pub(super) fn single_row(engine: Engine, words: &[String]) -> bool {
+pub(super) fn single_row(engine: Engine, tokens: &[Token]) -> bool {
     let aggregates = aggregates(engine);
-    let tokens = leveled(words);
+    let tokens = leveled(tokens);
     let branches = branches(&tokens);
     let [branch] = branches.as_slice() else {
         return false;
     };
-    match (kind(branch), list(branch)) {
+    match (verb(branch), list(branch)) {
         (Some((at, "select")), Some(range)) => {
             let list = &branch[range.clone()];
             let exists = top(branch, &["from", "where"]).is_none()
-                && (list.split(|&(d, t)| d == 0 && t == ",")).all(|item| match item {
-                    [(_, exists), (_, "("), ..] => is(exists, &["exists"]),
-                    [(_, not), (_, exists), (_, "("), ..] => is(not, &["not"]) && is(exists, &["exists"]),
+                && (list.split(|&(d, _, t)| d == 0 && t == ",")).all(|item| match item {
+                    [(_, _, exists), (_, _, "("), ..] => is(exists, &["exists"]),
+                    [(_, _, not), (_, _, exists), (_, _, "("), ..] => is(not, &["not"]) && is(exists, &["exists"]),
                     _ => false,
                 });
             // What follows a statement in parentheses limits it as its own clauses do:
@@ -357,10 +285,12 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
     let mut at = 0;
     while at < tokens.len() {
         if let Some((inner, _)) = parenthesised(&tokens[at..]) {
-            let name = at.checked_sub(1).map_or("", |i| tokens[i].1);
-            let schema = at.checked_sub(3).filter(|_| tokens[at - 2].1 == ".");
-            let builtin = schema.is_none_or(|i| is(tokens[i].1, &["pg_catalog"]));
-            let aggregate = builtin && (is(name, aggregates.nullable) || is(name, aggregates.never_null));
+            let (kind, name) = at
+                .checked_sub(1)
+                .map_or((Kind::Symbol, ""), |i| (tokens[i].1, tokens[i].2));
+            let schema = at.checked_sub(3).filter(|_| tokens[at - 2].2 == ".");
+            let builtin = schema.is_none_or(|i| is(tokens[i].2, &["pg_catalog"]));
+            let aggregate = builtin && aggregates.is_aggregate(name);
             let syntax = schema.is_none()
                 && is(
                     name,
@@ -369,7 +299,7 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
                         "over", "by", "where", "from",
                     ],
                 );
-            if !aggregate && is_word(name) && !syntax {
+            if !aggregate && is_name(kind) && !syntax {
                 return false;
             }
             if aggregate || is_statement(inner) {
@@ -381,8 +311,8 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
     true
 }
 
-pub(super) fn present_tables(words: &[String], engine: Engine) -> Vec<String> {
-    present(words, &aggregates(engine))
+pub(super) fn present_tables(tokens: &[Token], engine: Engine) -> Vec<String> {
+    present(tokens, &aggregates(engine))
 }
 
 /// The tables, by name as written, that every row of the result has a row of. In a `SELECT` those are the tables its
@@ -392,7 +322,7 @@ pub(super) fn present_tables(words: &[String], engine: Engine) -> Vec<String> {
 /// A name proves nothing where it may be another's: a table an outer join may leave without a row, an alias, a CTE.
 /// Neither does a statement whose `FROM` we do not read ([`sources`]), a set operation, nor (where a column may stand
 /// beside an ungrouped aggregate) one that aggregates no rows into a row of NULLs.
-fn present(tokens: &[String], aggregates: &Aggregates) -> Vec<String> {
+fn present(tokens: &[Token], aggregates: &Aggregates) -> Vec<String> {
     let branches = branches(&leveled(tokens));
     let [branch] = branches.as_slice() else {
         return Vec::new();
@@ -414,57 +344,6 @@ fn present(tokens: &[String], aggregates: &Aggregates) -> Vec<String> {
         .filter_map(|source| source.table.clone())
         .filter(|table| !missing(table))
         .collect()
-}
-
-/// Whether `item`, which sqlc reports as a NOT NULL column of `table`, may be NULL all the same: it is that bare
-/// column, and every source it may come from is one an outer join may leave without a row. sqlc misses this left of a
-/// `RIGHT` or `FULL` join of several tables, for a subquery's rows, and on SQLite and MySQL for what a `LEFT` join
-/// brings once a `JOIN` follows.
-///
-/// Its sources are the one its qualifier names, and any at all when none spells the qualifier. Without a qualifier
-/// they are those of its table or, when no source names that table, those that name none (the subqueries), as sqlc
-/// reports a subquery's column as its own table's.
-/// Anything but a bare column stays as sqlc reports it: to sqlc a `coalesce` of the column is the column, and rightly
-/// NOT NULL.
-fn outer(item: &[Leveled], table: &str, sources: &[Source]) -> bool {
-    let spells = |name: &Option<String>, by: &str| (name.as_ref()).is_some_and(|name| name.eq_ignore_ascii_case(by));
-
-    let item_sources: Vec<&Source> = match column(item).unwrap_or_default().as_slice() {
-        // `schema.table.column` is its table's, as `table.column` is
-        [.., source, _] => {
-            let source = unquoted(source);
-            let exposed = |s: &&Source| match &s.alias {
-                Some(_) => spells(&s.alias, &source),
-                None => spells(&s.table, &source),
-            };
-            let exposed: Vec<&Source> = sources.iter().filter(exposed).collect();
-            // A qualifier that no source spells is one of a `FROM` we did not read as it is written, so any join of
-            // it may be an outer one
-            if exposed.is_empty() {
-                return true;
-            }
-            exposed
-        }
-        [_] if !table.is_empty() => {
-            // Tables of one name in two schemas are told apart by the schema sqlc reports, where the statement names it
-            let (schema, table) = table
-                .rsplit_once('.')
-                .map_or((None, table), |(schema, table)| (Some(schema), table));
-            let of_schema = |source: &&Source| match (&source.schema, schema) {
-                (Some(written), Some(reported)) => written.eq_ignore_ascii_case(reported),
-                _ => true,
-            };
-            let own: Vec<&Source> = (sources.iter())
-                .filter(|source| spells(&source.table, table) && of_schema(source))
-                .collect();
-            match own.is_empty() {
-                true => (sources.iter()).filter(|source| source.table.is_none()).collect(),
-                false => own,
-            }
-        }
-        _ => return false,
-    };
-    !item_sources.is_empty() && item_sources.iter().all(|source| source.outer)
 }
 
 /// The names of the statement's CTEs, and the sources its result's rows are made of: those of a `SELECT`'s `FROM`, or
@@ -493,7 +372,7 @@ fn sources_of(
     ];
     const READ_ENDS: &[&str] = &["where", "returning", ";"];
 
-    let (at, kind) = kind(branch)?;
+    let (at, verb) = verb(branch)?;
     let statement = &branch[at..];
     let clause = |starts: &[&str], ends: &[&str]| {
         let clause = top(statement, starts).map_or(&[][..], |start| &statement[start + 1..]);
@@ -501,10 +380,10 @@ fn sources_of(
     };
 
     // What the statement writes, then what it reads beside it
-    let (target, read): (&[Leveled], &[Leveled]) = match kind {
+    let (target, read): (&[Leveled], &[Leveled]) = match verb {
         "select" => {
             let read = match tail {
-                [(_, from), read @ ..] if is(from, &["from"]) => read,
+                [(_, _, from), read @ ..] if is(from, &["from"]) => read,
                 // Without a `FROM` there is nothing to read, but one after an `INTO` is one we do not
                 _ if top(tail, &["from"]).is_none() => &[],
                 _ => return None,
@@ -523,8 +402,8 @@ fn sources_of(
     };
 
     let ctes = (branch[..at].iter())
-        .filter(|&&(d, t)| d == 0 && is_word(t))
-        .map(|&(_, t)| unquoted(t))
+        .filter(|&&(d, k, _)| d == 0 && is_name(k))
+        .map(|&(_, _, t)| unquoted(t))
         .collect();
     let sources = [target, read]
         .into_iter()
@@ -543,8 +422,8 @@ fn is_statement(mut inner: &[Leveled]) -> bool {
     // A loop and not recursion, for the same reason as in `branches`
     loop {
         match (inner, parenthesised(inner)) {
-            ([(_, first), ..], _) if is(first, QUERY) => return true,
-            (_, Some((held, after))) if after.first().is_none_or(|&(_, t)| is(t, TAIL)) => {
+            ([(_, _, first), ..], _) if is(first, QUERY) => return true,
+            (_, Some((held, after))) if after.first().is_none_or(|&(_, _, t)| is(t, TAIL)) => {
                 inner = held;
             }
             _ => return false,
@@ -554,7 +433,7 @@ fn is_statement(mut inner: &[Leveled]) -> bool {
 
 const SET_OPERATIONS: &[&str] = &["union", "intersect", "except"];
 
-pub(super) fn is_set_operation(tokens: &[String]) -> bool {
+pub(super) fn is_set_operation(tokens: &[Token]) -> bool {
     branches(&leveled(tokens)).len() > 1
 }
 
@@ -571,7 +450,7 @@ const ENDS: &[&str] = &[
 /// particular order.
 fn branches<'t>(tokens: &[Leveled<'t>]) -> Vec<Vec<Leveled<'t>>> {
     // An `INSERT ... SELECT ... UNION ...` is one statement, whose list is its `RETURNING`
-    if kind(tokens).is_some_and(|(_, kind)| kind != "select") {
+    if verb(tokens).is_some_and(|(_, verb)| verb != "select") {
         return vec![tokens.to_vec()];
     }
 
@@ -583,12 +462,12 @@ fn branches<'t>(tokens: &[Leveled<'t>]) -> Vec<Vec<Leveled<'t>>> {
         while !rest.is_empty() {
             let end = top(rest, SET_OPERATIONS);
             let branch = match &rest[..end.unwrap_or(rest.len())] {
-                [(_, quantifier), rest @ ..] if is(quantifier, &["all", "distinct"]) => rest,
+                [(_, _, quantifier), rest @ ..] if is(quantifier, &["all", "distinct"]) => rest,
                 branch => branch,
             };
             // What orders or limits it may follow the parentheses, and then belongs to the statement inside
             let inner = parenthesised(branch)
-                .filter(|(_, after)| (after.first()).is_none_or(|&(_, t)| t == ";" || is(t, TAIL)));
+                .filter(|(_, after)| (after.first()).is_none_or(|&(_, _, t)| t == ";" || is(t, TAIL)));
             match inner {
                 Some((inner, after)) => held.push([&lowered(inner), after].concat()),
                 None => branches.push(branch.to_vec()),
@@ -599,20 +478,20 @@ fn branches<'t>(tokens: &[Leveled<'t>]) -> Vec<Vec<Leveled<'t>>> {
     branches
 }
 
-/// The statement's first top-level `SELECT`, `INSERT`, `REPLACE`, `UPDATE` or `DELETE` (after any `WITH`), and where
-/// it stands.
-fn kind(tokens: &[Leveled]) -> Option<(usize, &'static str)> {
-    const KINDS: [&str; 5] = ["select", "insert", "replace", "update", "delete"];
-    let at = top(tokens, &KINDS)?;
-    let kind = KINDS.into_iter().find(|kind| is(tokens[at].1, &[kind]))?;
-    Some((at, kind))
+/// The statement's first top-level verb, `SELECT`, `INSERT`, `REPLACE`, `UPDATE` or `DELETE` (after any `WITH`), and
+/// where it stands.
+fn verb(tokens: &[Leveled]) -> Option<(usize, &'static str)> {
+    const VERBS: [&str; 5] = ["select", "insert", "replace", "update", "delete"];
+    let at = top(tokens, &VERBS)?;
+    let verb = VERBS.into_iter().find(|verb| is(tokens[at].2, &[verb]))?;
+    Some((at, verb))
 }
 
 /// Where the statement's result list is: after `SELECT` and any `DISTINCT` up to the clause that ends it, or after
 /// `RETURNING`.
 fn list(tokens: &[Leveled]) -> Option<Range<usize>> {
-    let (at, kind) = kind(tokens)?;
-    if kind != "select" {
+    let (at, verb) = verb(tokens)?;
+    if verb != "select" {
         let start = top(tokens, &["returning"])? + 1;
         let end = top(&tokens[start..], &[";"]).map_or(tokens.len(), |end| start + end);
         return Some(start..end);
@@ -631,11 +510,11 @@ fn list(tokens: &[Leveled]) -> Option<Range<usize>> {
         "straight_join",
     ];
     let mut start = at + 1;
-    while tokens.get(start).is_some_and(|&(_, t)| is(t, MODIFIERS)) {
+    while tokens.get(start).is_some_and(|&(_, _, t)| is(t, MODIFIERS)) {
         start += 1;
     }
     // `DISTINCT ON (...)`
-    if start > at + 1 && tokens.get(start).is_some_and(|&(_, t)| is(t, &["on"])) {
+    if start > at + 1 && tokens.get(start).is_some_and(|&(_, _, t)| is(t, &["on"])) {
         start += top(&tokens[start..], &[")"])? + 1;
     }
     let end = top(&tokens[start..], ENDS).map_or(tokens.len(), |end| start + end);
@@ -654,295 +533,50 @@ fn grouped(tokens: &[Leveled]) -> bool {
     top(tokens, &["group"]).is_some_and(|at| {
         let grouping = &tokens[at..];
         let sets = match grouping {
-            [_, _, (_, quantifier), sets @ ..] if is(quantifier, &["all", "distinct"]) => sets,
+            [_, _, (_, _, quantifier), sets @ ..] if is(quantifier, &["all", "distinct"]) => sets,
             [_, _, sets @ ..] => sets,
             _ => grouping,
         };
-        !matches!(sets, [(_, "("), (_, ")"), ..]) && !rolled(tokens)
+        !matches!(sets, [(_, _, "("), (_, _, ")"), ..]) && !rolled(tokens)
     })
+}
+
+/// What follows the statement's `GROUP BY`, up to the clause after it.
+fn keys<'b, 't>(tokens: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
+    let keys = top(tokens, &["group"]).map_or(&[][..], |at| tokens.get(at + 2..).unwrap_or_default());
+    &keys[..top(keys, ENDS).unwrap_or(keys.len())]
 }
 
 /// Whether the statement groups its rows by several sets of its keys (`ROLLUP`, `CUBE`, `GROUPING SETS`, MySQL's
 /// `WITH ROLLUP`), where a key is NULL in the rows of each set that leaves it out.
 fn rolled(tokens: &[Leveled]) -> bool {
-    top(tokens, &["group"]).is_some_and(|at| (tokens[at..].iter()).any(|&(_, t)| is(t, &["rollup", "cube", "sets"])))
+    top(tokens, &["group"]).is_some_and(|at| (tokens[at..].iter()).any(|&(_, _, t)| is(t, &["rollup", "cube", "sets"])))
 }
 
-/// What may be NULL in an item though sqlc reports NOT NULL ([`found`]).
-struct Found {
-    aggregate: bool,
-    /// An aggregate other than `count` of no rows, a subquery without a row unless it counts all of them, a `CASE`
-    /// that may take no branch or a `NULL` one, or a `nullif` of equal arguments.
-    nullable: bool,
-    /// Whether it is inside what is never NULL, whatever it holds: a `coalesce` that ends in a default, or a `count`.
-    guarded: bool,
-}
-
-/// Each aggregate that `tokens` call, each scalar subquery they hold, and each `CASE` or `nullif` that may be NULL by
-/// its form, outside every subquery.
-///
-/// A call with `OVER` is a window function, of each row, and one qualified by any schema but `pg_catalog` is that
-/// schema's own function. A subquery that is no value does not count: one read by `EXISTS`, `IN`, `ANY` and the like,
-/// the elements of an `ARRAY(...)`, or one compared with `IS`, as a `nullif` may be too.
-fn found(tokens: &[Leveled], aggregates: &Aggregates, whole: impl Fn(&str, &[Leveled]) -> bool) -> Vec<Found> {
-    let mut found = Vec::new();
-    // Whether each parenthesis open here is a `coalesce` with a default, or a `count`
-    let mut guards: Vec<bool> = Vec::new();
+/// Whether `tokens` call an aggregate outside every subquery, over no window. A call qualified by any schema but
+/// `pg_catalog` is that schema's own function.
+fn aggregated(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
     let mut at = 0;
     while at < tokens.len() {
-        let (_, token) = tokens[at];
-        let before = at.checked_sub(1).map_or("", |before| tokens[before].1);
-        match (token, parenthesised(&tokens[at..])) {
-            ("(", Some((inner, after))) if is_statement(inner) => {
-                let after = after.first().map_or("", |&(_, t)| t);
-                let value = !is(before, &["exists", "in", "any", "all", "some", "array"]) && !is(after, &["is"]);
-                // Limited from outside its parentheses, a count may have no row: `((SELECT count(*) FROM t) LIMIT 0)`
-                let counts = !is(after, SET_OPERATIONS)
-                    && !is(after, TAIL)
-                    && selects(inner, aggregates)
-                        .is_some_and(|(call, collapses)| collapses && is(&call, aggregates.never_null));
-                if value {
-                    found.push(Found {
-                        aggregate: false,
-                        nullable: !counts,
-                        guarded: guards.contains(&true),
-                    });
-                }
-                at += inner.len() + 1;
-            }
-            ("(", arguments) => {
-                let default = arguments.is_some_and(|(arguments, _)| defaults(arguments));
-                // What a count counts may be NULL, the count is not
-                let qualified = at.checked_sub(2).is_some_and(|dot| tokens[dot].1 == ".");
-                let counts = !qualified && is(&unquoted(before), aggregates.never_null);
-                guards.push(counts || (default && is(before, &["coalesce", "ifnull"])));
-            }
-            (")", _) => {
-                guards.pop();
-            }
-            (case, _) if is(case, &["case"]) && !is_name_at(tokens, at) => {
-                if case_may_be_null(&tokens[at..]) {
-                    found.push(Found {
-                        aggregate: false,
-                        nullable: true,
-                        guarded: guards.contains(&true),
-                    });
-                }
-            }
-            (nullif, _) if is(nullif, &["nullif"]) && !is_name_at(tokens, at) => {
-                // One compared with `IS` is no value of the item, as a subquery is not
-                let tested = parenthesised(&tokens[at + 1..])
-                    .is_some_and(|(_, after)| matches!(after, [(_, is_), ..] if is(is_, &["is"])));
-                if !tested {
-                    found.push(Found {
-                        aggregate: false,
-                        nullable: true,
-                        guarded: guards.contains(&true),
-                    });
-                }
-            }
-            (name, _) => {
-                let name = unquoted(name);
-                let nullable = is(&name, aggregates.nullable);
-                // A function of another schema named like an aggregate is that schema's own
-                let schema = at.checked_sub(2).filter(|_| before == ".");
-                let builtin = schema.is_none_or(|schema| is(tokens[schema].1, &["pg_catalog"]));
-                let value_of_window = is(&name, &["lag", "lead", "first_value", "last_value", "nth_value"]);
-                if (nullable || is(&name, aggregates.never_null) || value_of_window)
-                    && builtin
-                    && let Some((arguments, after)) = parenthesised(&tokens[at + 1..])
-                    && !(is(&name, aggregates.scalar_of_several) && several(arguments))
-                {
-                    // An ordered-set aggregate names its order before its filter
-                    let after = match after {
-                        [(_, within), (_, group), order @ ..] if is(within, &["within"]) && is(group, &["group"]) => {
-                            parenthesised(order).map_or(after, |(_, after)| after)
-                        }
-                        after => after,
-                    };
-                    // A window preserves each row. Its frame may hold no value, and a lag or lead may have no
-                    // row at its offset even when the argument is NOT NULL.
-                    let window = over(after).0;
-                    if window || !value_of_window {
-                        found.push(Found {
-                            aggregate: !window,
-                            nullable: (nullable || value_of_window)
-                                && (window
-                                    || matches!(after, [(_, filter), ..] if is(filter, &["filter"]))
-                                    || !whole(&name, arguments)),
-                            guarded: guards.contains(&true),
-                        });
-                    }
-                }
-            }
+        if let Some((inner, _)) = parenthesised(&tokens[at..])
+            && is_statement(inner)
+        {
+            at += inner.len() + 2;
+            continue;
+        }
+        let schema = at.checked_sub(2).filter(|_| tokens[at - 1].2 == ".");
+        let builtin = schema.is_none_or(|schema| is(tokens[schema].2, &["pg_catalog"]));
+        if builtin
+            && aggregates.is_aggregate(&unquoted(tokens[at].2))
+            && let Some((arguments, after)) = parenthesised(&tokens[at + 1..])
+            && !(is(tokens[at].2, aggregates.scalar_of_several) && several(arguments))
+            && !over(within_group(after)).0
+        {
+            return true;
         }
         at += 1;
     }
-    found
-}
-
-/// Whether the `CASE` that `tokens` open with may be NULL by its form: without an `ELSE` it is where no `WHEN` holds,
-/// and a branch may be the literal `NULL`. We do not read one without an `END`, so that one may be NULL too.
-fn case_may_be_null(tokens: &[Leveled]) -> bool {
-    let depth = tokens.first().map_or(0, |&(d, _)| d);
-    let (mut nested, mut otherwise) = (0usize, false);
-    // Where the value of the branch being read starts
-    let mut value: Option<usize> = None;
-    for at in 0..tokens.len() {
-        let (level, token) = tokens[at];
-        if level < depth {
-            break;
-        }
-        if level > depth || is_name_at(tokens, at) {
-            continue;
-        }
-        if is(token, &["case"]) {
-            nested += 1;
-        } else if nested > 1 {
-            nested -= usize::from(is(token, &["end"]));
-        } else if is(token, &["when", "then", "else", "end"]) {
-            if value.take().is_some_and(|start| is_null(&tokens[start..at])) {
-                return true;
-            }
-            if is(token, &["end"]) {
-                return !otherwise;
-            }
-            if is(token, &["then", "else"]) {
-                value = Some(at + 1);
-                otherwise |= is(token, &["else"]);
-            }
-        }
-    }
-    true
-}
-
-/// A nonempty group can still contain only NULLs. We can prove a value for these aggregates of a required
-/// column or literal. Sample statistics, for example, need more than one observation.
-fn group_value(name: &str, arguments: &[Leveled], required: impl Fn(&[Leveled]) -> Option<bool>) -> bool {
-    is(
-        name,
-        &[
-            "min", "max", "sum", "avg", "bool_and", "bool_or", "every", "bit_and", "bit_or", "bit_xor",
-        ],
-    ) && non_null_value(aggregate_input(arguments), required)
-}
-
-/// DISTINCT, ALL and the aggregate's ORDER BY leave the input values themselves unchanged.
-fn aggregate_input<'b, 't>(arguments: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
-    let arguments = match arguments {
-        [(_, modifier), rest @ ..] if is(modifier, &["distinct", "all"]) => rest,
-        other => other,
-    };
-    let depth = arguments.first().map_or(0, |&(d, _)| d);
-    let order = arguments
-        .windows(2)
-        .position(|pair| pair[0].0 == depth && is(pair[0].1, &["order"]) && is(pair[1].1, &["by"]));
-    &arguments[..order.unwrap_or(arguments.len())]
-}
-
-fn non_null_value(arguments: &[Leveled], required: impl Fn(&[Leveled]) -> Option<bool>) -> bool {
-    required(arguments) == Some(true)
-        || is_defaulted(arguments)
-        || (!several(arguments) && defaults(arguments))
-        || case_literals(arguments).is_some_and(|values| {
-            values
-                .iter()
-                .all(|v| v.starts_with('\'') || is(v, &["true", "false"]) || v.parse::<i32>().is_ok())
-        })
-}
-
-/// A LEFT JOIN supplies a NULL element even for a group that has a row. An aggregate FILTER can omit that row.
-fn required_elements(tokens: &[Leveled], required: impl Fn(&[Leveled]) -> Option<bool>) -> bool {
-    let tokens = uncast_item(tokens);
-    let tokens = match tokens {
-        [(_, schema), (_, "."), rest @ ..] if is(schema, &["pg_catalog"]) => rest,
-        _ => tokens,
-    };
-    let [(_, name), rest @ ..] = tokens else { return false };
-    if !is(name, &["array_agg"]) {
-        return false;
-    }
-    let Some((arguments, after)) = parenthesised(rest) else {
-        return false;
-    };
-    if !is_alias(uncast(over(after).1)) {
-        return false;
-    }
-    let value = aggregate_input(arguments);
-    if non_null_value(value, required) {
-        return true;
-    }
-    let filtered = match after {
-        [(_, filter), rest @ ..] if is(filter, &["filter"]) => parenthesised(rest).map(|(predicate, _)| predicate),
-        _ => None,
-    };
-    matches!(filtered, Some([(_, w), field @ .., (_, i), (_, n), (_, nil)])
-        if is(w, &["where"]) && is(i, &["is"]) && is(n, &["not"]) && is(nil, &["null"])
-            && column(value).is_some_and(|words| Some(words) == column(field)))
-}
-
-/// A bare column's catalog nullability applies only to the table that supplies it. A CTE can shadow that table,
-/// and an outer join can supply NULL for every column of the missing row.
-fn column_required(
-    tokens: &[Leveled],
-    ctes: &[String],
-    sources: &[Source],
-    required: &impl Fn(&str, &str, &str) -> Option<bool>,
-) -> Option<bool> {
-    let words = column(tokens)?;
-    let (source, field) = match words.as_slice() {
-        [field] if sources.len() == 1 => (&sources[0], field),
-        [qualifier, field] => {
-            let qualifier = unquoted(qualifier);
-            let mut named = sources
-                .iter()
-                .filter(|s| s.alias.as_ref().or(s.table.as_ref()) == Some(&qualifier));
-            let source = named.next()?;
-            if named.next().is_some() {
-                return None;
-            }
-            (source, field)
-        }
-        _ => return None,
-    };
-    if source.outer {
-        return Some(false);
-    }
-    let table = source.table.as_ref()?;
-    if source.schema.is_none() && ctes.iter().any(|cte| cte.eq_ignore_ascii_case(table)) {
-        return None;
-    }
-    required(source.schema.as_deref().unwrap_or(""), table, &unquoted(field))
-}
-
-/// Whether `tokens` are the literal `NULL`, cast or not, with at most an alias. It is NULL whatever sqlc reports of
-/// the cast.
-fn is_null(tokens: &[Leveled]) -> bool {
-    match tokens {
-        [(_, null), rest @ ..] if is(null, &["null"]) => is_alias(uncast(rest)),
-        [(_, cast), rest @ ..] if is(cast, &["cast"]) => parenthesised(rest).is_some_and(|(inner, after)| {
-            matches!(inner, [(_, null), (_, to), ..] if is(null, &["null"]) && is(to, &["as"])) && is_alias(after)
-        }),
-        _ => false,
-    }
-}
-
-/// `tokens` without the cast they open with, if it is a cast to one word and its modifiers (`::numeric(12, 2)`). We do
-/// not take more words, as those could be an operator's (`0::int OR x`).
-fn uncast<'b, 't>(tokens: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
-    match tokens {
-        [(_, ":"), (_, ":"), (_, r#type), modifiers @ ..] if is_word(r#type) => {
-            let modifier = |&(_, t): &Leveled| t.starts_with(|c: char| c.is_ascii_digit() || "()[],".contains(c));
-            &modifiers[modifiers.iter().take_while(|token| modifier(token)).count()..]
-        }
-        tokens => tokens,
-    }
-}
-
-fn aggregated(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
-    found(tokens, aggregates, |_, _| false)
-        .iter()
-        .any(|found| found.aggregate)
+    false
 }
 
 /// Whether `statement` aggregates its rows: its result `list` calls an aggregate, a `HAVING` filters the one group
@@ -953,17 +587,27 @@ fn aggregates_rows(statement: &[Leveled], list: &[Leveled], aggregates: &Aggrega
         || top(statement, &["order"]).is_some_and(|at| aggregated(&statement[at..], aggregates))
 }
 
+/// What follows an ordered-set aggregate's `WITHIN GROUP (...)`, which names its order before its filter.
+fn within_group<'b, 't>(after: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
+    match after {
+        [(_, _, within), (_, _, group), order @ ..] if is(within, &["within"]) && is(group, &["group"]) => {
+            parenthesised(order).map_or(after, |(_, after)| after)
+        }
+        after => after,
+    }
+}
+
 /// Whether what follows a call's arguments makes it a window function (`OVER (...)` or `OVER window`, after any
 /// `FILTER (...)`), and what follows that. Either word alone is an alias, as SQLite reads it.
 fn over<'b, 't>(after: &'b [Leveled<'t>]) -> (bool, &'b [Leveled<'t>]) {
     let after = match after {
-        [(_, filter), rest @ ..] if is(filter, &["filter"]) => parenthesised(rest).map_or(after, |(_, after)| after),
+        [(_, _, filter), rest @ ..] if is(filter, &["filter"]) => parenthesised(rest).map_or(after, |(_, after)| after),
         after => after,
     };
     match after {
-        [(_, over), rest @ ..] if is(over, &["over"]) => match rest {
-            [(_, "("), ..] => (true, parenthesised(rest).map_or(&[], |(_, after)| after)),
-            [(_, window), after @ ..] if is_word(window) && !is(window, ENDS) => (true, after),
+        [(_, _, over), rest @ ..] if is(over, &["over"]) => match rest {
+            [(_, _, "("), ..] => (true, parenthesised(rest).map_or(&[], |(_, after)| after)),
+            [(_, kind, window), after @ ..] if is_name(*kind) && !is(window, ENDS) => (true, after),
             _ => (false, after),
         },
         after => (false, after),
@@ -971,60 +615,17 @@ fn over<'b, 't>(after: &'b [Leveled<'t>]) -> (bool, &'b [Leveled<'t>]) {
 }
 
 fn several(arguments: &[Leveled]) -> bool {
-    let depth = arguments.first().map_or(0, |&(d, _)| d);
-    arguments.iter().any(|&(d, t)| d == depth && t == ",")
+    let depth = arguments.first().map_or(0, |&(d, _, _)| d);
+    arguments.iter().any(|&(d, _, t)| d == depth && t == ",")
 }
 
-/// Whether the last of a `coalesce`'s `arguments` is a default: a literal, cast or not, which is never NULL. Anything
-/// else may be, as `coalesce(max(x), max(y))` is NULL of no rows.
-fn defaults(arguments: &[Leveled]) -> bool {
-    let depth = arguments.first().map_or(0, |&(d, _)| d);
-    let last = (arguments.rsplit(|&(d, t)| d == depth && t == ","))
-        .next()
-        .unwrap_or_default();
-
-    // Digits alone, as MySQL's `2nd` is a column's name
-    let digits = |token: &str| token.bytes().all(|b| b.is_ascii_digit());
-    let unsigned = match last {
-        [(_, "-" | "+"), number @ ..] if !number.is_empty() => number,
-        last => last,
-    };
-    let cast = match unsigned {
-        [(_, whole), (_, "."), (_, fraction), cast @ ..] if digits(whole) && digits(fraction) => cast,
-        [(_, number), cast @ ..] if digits(number) => cast,
-        [(_, literal), cast @ ..]
-            if unsigned.len() == last.len() && (literal.starts_with('\'') || is(literal, &["true", "false"])) =>
-        {
-            cast
-        }
-        _ => return false,
-    };
-    uncast(cast).is_empty()
-}
-
-fn item(
-    tokens: &[Leveled],
-    grouping: Grouping,
-    aggregates: &Aggregates,
-    required: impl Fn(&[Leveled]) -> Option<bool>,
-) -> Item {
-    let found = found(tokens, aggregates, |name, args| {
-        grouping == Grouping::Keys && group_value(name, args, &required)
-    });
+/// What an item's form tells, whatever its value: whether it is a count or an integer literal, typed by one operand,
+/// or of a form sqlc types wrongly on its engine.
+fn form(tokens: &[Leveled], aggregates: &Aggregates) -> Item {
     let count = match parenthesised(tokens) {
         Some((inner, after)) if is_alias(after) => selects(inner, aggregates).is_some_and(|(call, _)| call == "count"),
         _ => call(tokens).is_some_and(|(call, _)| call == "count"),
     };
-    let null = |found: &Found| found.nullable && !found.guarded;
-    let is_aggregate = |name: &str| is(name, aggregates.nullable) || is(name, aggregates.never_null);
-    let column = match grouping {
-        // Beside the aggregate a column is NULL of no rows, where an aggregate says so itself
-        Grouping::Whole => !found.iter().any(|found| found.aggregate),
-        // Whatever names a key is NULL where a set leaves the key out, which only an aggregate alone does not
-        Grouping::Sets => !call(uncast_item(tokens)).is_some_and(|(name, windowed)| !windowed && is_aggregate(&name)),
-        Grouping::None | Grouping::Keys => false,
-    } && !is_defaulted(tokens);
-
     let mut alone = tokens;
     while let Some((inner, after)) = parenthesised(alone)
         && is_alias(after)
@@ -1032,10 +633,11 @@ fn item(
         alone = inner;
     }
     let operand_typed = match alone {
-        [(_, case), ..] if is(case, &["case"]) => after_case(alone).is_some_and(is_alias) && !is_literal_case(alone),
+        [(_, _, case), ..] if is(case, &["case"]) => after_case(alone).is_some_and(is_alias) && !is_literal_case(alone),
         alone => call(alone).is_some_and(|(call, _)| ["coalesce", "nullif"].contains(&call.as_str())),
     };
-    let integer = matches!(alone, [(_, number), after @ ..] if number.parse::<i32>().is_ok() && is_alias(after));
+    let integer =
+        matches!(alone, [(_, Kind::Number, number), after @ ..] if number.parse::<i32>().is_ok() && is_alias(after));
     // sqlc types these by their form: on SQLite `x & 6` as the `bool` a comparison is, where 4 would read `True`, and
     // on MySQL a binary literal as text and `||` as a `bool`, though the server's `sql_mode` may make it concatenate
     let problem = match aggregates.engine {
@@ -1055,11 +657,11 @@ fn item(
     };
     Item {
         count,
+        function: call(alone).map(|(function, _)| function),
         problem,
         integer,
-        required_elements: aggregates.engine == Engine::PostgreSql && required_elements(tokens, required),
-        nullable: column || is_null(tokens) || json_lookup(uncast_item(tokens)) || found.iter().any(null),
         operand_typed,
+        ..Item::default()
     }
 }
 
@@ -1071,8 +673,11 @@ fn is_bitwise(tokens: &[Leveled]) -> bool {
         "and", "between", "case", "else", "end", "glob", "in", "is", "isnull", "like", "match", "not", "notnull", "or",
         "regexp", "then", "when",
     ];
-    let depth = tokens.first().map_or(0, |&(d, _)| d);
-    let top: Vec<&str> = (tokens.iter()).filter(|&&(d, _)| d == depth).map(|&(_, t)| t).collect();
+    let depth = tokens.first().map_or(0, |&(d, _, _)| d);
+    let top: Vec<&str> = (tokens.iter())
+        .filter(|&&(d, _, _)| d == depth)
+        .map(|&(_, _, t)| t)
+        .collect();
     let mut bitwise = false;
     let mut at = 0;
     while at < top.len() {
@@ -1094,9 +699,9 @@ fn is_bitwise(tokens: &[Leveled]) -> bool {
 fn is_binary_literal(tokens: &[Leveled]) -> bool {
     let radix = |token: &str| ["0x", "0X", "0b", "0B"].iter().any(|prefix| token.starts_with(prefix));
     match tokens {
-        [(_, number), alias @ ..] if radix(number) => is_alias(alias),
-        [(_, introducer), (_, string), alias @ ..] if is(introducer, &["x", "b", "_binary"]) => {
-            string.starts_with('\'') && is_alias(alias)
+        [(_, Kind::Number, number), alias @ ..] if radix(number) => is_alias(alias),
+        [(_, _, introducer), (_, Kind::String, _), alias @ ..] if is(introducer, &["x", "b", "_binary"]) => {
+            is_alias(alias)
         }
         _ => false,
     }
@@ -1104,88 +709,19 @@ fn is_binary_literal(tokens: &[Leveled]) -> bool {
 
 /// Whether `tokens` hold a `||` at their top level, as two `|` of MySQL's lexer.
 fn concatenates(tokens: &[Leveled]) -> bool {
-    let depth = tokens.first().map_or(0, |&(d, _)| d);
-    tokens
-        .windows(2)
-        .any(|pair| pair[0] == (depth, "|") && pair[1] == (depth, "|"))
-}
-
-/// Whether `tokens` are a `coalesce` that ends in a default ([`defaults`]), with at most an alias, cast and in
-/// parentheses as it may be.
-fn is_defaulted(tokens: &[Leveled]) -> bool {
-    matches!(uncast_item(tokens), [(_, coalesce), rest @ ..] if is(coalesce, &["coalesce", "ifnull"])
-        && parenthesised(rest).is_some_and(|(arguments, after)| defaults(arguments) && is_alias(uncast(after))))
-}
-
-/// A cast preserves NULL, as do parentheses around the item.
-fn uncast_item<'b, 't>(mut tokens: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
-    loop {
-        tokens = match (tokens, parenthesised(tokens)) {
-            (_, Some((inner, after))) if is_alias(uncast(after)) => inner,
-            ([(depth, cast), rest @ ..], _) if is(cast, &["cast"]) => match parenthesised(rest) {
-                Some((inner, after)) if is_alias(after) => {
-                    let to = inner.iter().rposition(|&(d, t)| d == depth + 1 && is(t, &["as"]));
-                    &inner[..to.unwrap_or(inner.len())]
-                }
-                _ => return tokens,
-            },
-            _ => return tokens,
-        };
-    }
-}
-
-/// Whether `tokens` cast what this reader cannot prove has a value, where sqlc reports every cast NOT NULL: anything
-/// but a NOT NULL column, a literal, a count, or a `coalesce` that ends in a default.
-fn casts_unproven(tokens: &[Leveled], required: impl Fn(&[Leveled]) -> Option<bool>) -> bool {
-    cast_input(tokens).is_some_and(|input| {
-        let literal =
-            |value: &str| value.starts_with(|c: char| c == '\'' || c.is_ascii_digit()) || is(value, &["true", "false"]);
-        let valued = matches!(input, [(_, value)] if literal(value))
-            || call(input).is_some_and(|(name, _)| name == "count")
-            || is_defaulted(tokens);
-        !valued && required(input) != Some(true)
-    })
-}
-
-/// A cast preserves a NULL column on each engine even though sqlc marks the cast NOT NULL.
-fn cast_input<'b, 't>(tokens: &'b [Leveled<'t>]) -> Option<&'b [Leveled<'t>]> {
-    let inner = uncast_item(tokens);
-    if let Some(at) = inner.iter().position(|&(_, token)| token == ":")
-        && is_alias(uncast(&inner[at..]))
-    {
-        return Some(&inner[..at]);
-    }
-    (inner.len() < tokens.len()).then_some(inner)
-}
-
-/// PostgreSQL returns NULL for a missing JSON key or array index, even on a NOT NULL column.
-fn json_lookup(tokens: &[Leveled]) -> bool {
-    let operator = |token: &str| matches!(token, "->" | "->>" | "#>" | "#>>");
-    let Some(at) = tokens.iter().position(|&(_, token)| operator(token)) else {
-        return false;
-    };
-    if column(&tokens[..at]).is_none() {
-        return false;
-    }
-    let mut rest = &tokens[at..];
-    while let [(_, op), (_, key), after @ ..] = rest
-        && operator(op)
-        && (key.starts_with('\'') || key.parse::<i32>().is_ok() || key.starts_with('$'))
-    {
-        rest = after;
-    }
-    is_alias(rest)
+    let depth = tokens.first().map_or(0, |&(d, _, _)| d);
+    (tokens.windows(2)).any(|pair| (pair[0].0, pair[0].2) == (depth, "|") && (pair[1].0, pair[1].2) == (depth, "|"))
 }
 
 /// What follows the `END` of the `CASE` that `tokens` open with.
 fn after_case<'b, 't>(tokens: &'b [Leveled<'t>]) -> Option<&'b [Leveled<'t>]> {
-    let depth = tokens.first().map_or(0, |&(d, _)| d);
+    let depth = tokens.first().map_or(0, |&(d, _, _)| d);
     let mut open = 0usize;
     (0..tokens.len())
         .filter(|&at| tokens[at].0 == depth && !is_name_at(tokens, at))
         .find(|&at| {
-            open += usize::from(is(tokens[at].1, &["case"]));
-            open -= usize::from(is(tokens[at].1, &["end"]) && open > 0);
+            open += usize::from(is(tokens[at].2, &["case"]));
+            open -= usize::from(is(tokens[at].2, &["end"]) && open > 0);
             open == 0
         })
         .map(|end| &tokens[end + 1..])
@@ -1197,49 +733,49 @@ fn after_case<'b, 't>(tokens: &'b [Leveled<'t>]) -> Option<&'b [Leveled<'t>]> {
 /// guess we refuse anyway).
 fn is_literal_case(tokens: &[Leveled]) -> bool {
     case_literals(tokens).is_some_and(|values| {
-        values.iter().all(|v| v.starts_with('\'')) || values.iter().all(|v| is(v, &["true", "false"]))
+        values.iter().all(|&(kind, _)| kind == Kind::String) || values.iter().all(|&(_, v)| is(v, &["true", "false"]))
     })
 }
 
-fn case_literals<'t>(tokens: &[Leveled<'t>]) -> Option<Vec<&'t str>> {
-    if !tokens.first().is_some_and(|&(_, word)| is(word, &["case"])) {
+/// The value of each branch of the `CASE` that `tokens` are, where it has an `ELSE`: the one token it is, or nothing.
+fn case_literals<'t>(tokens: &[Leveled<'t>]) -> Option<Vec<(Kind, &'t str)>> {
+    if !tokens.first().is_some_and(|&(_, _, word)| is(word, &["case"])) {
         return None;
     }
-    let depth = tokens.first().map_or(0, |&(d, _)| d);
+    let depth = tokens.first().map_or(0, |&(d, _, _)| d);
     let keywords: Vec<usize> = (1..tokens.len())
         .filter(|&at| tokens[at].0 == depth && !is_name_at(tokens, at))
-        .filter(|&at| is(tokens[at].1, &["case", "when", "then", "else", "end"]))
+        .filter(|&at| is(tokens[at].2, &["case", "when", "then", "else", "end"]))
         .collect();
-    let end = keywords.iter().position(|&at| is(tokens[at].1, &["end"]))?;
+    let end = keywords.iter().position(|&at| is(tokens[at].2, &["end"]))?;
     if !is_alias(&tokens[keywords[end] + 1..]) {
         return None;
     }
     let keywords = &keywords[..=end];
 
     // A `CASE` within, in a condition or a branch, is no literal of ours to read
-    if keywords.iter().any(|&at| is(tokens[at].1, &["case"])) {
+    if keywords.iter().any(|&at| is(tokens[at].2, &["case"])) {
         return None;
     }
-    let results: Vec<&str> = (keywords.windows(2))
-        .filter(|pair| is(tokens[pair[0]].1, &["then", "else"]))
+    let results = (keywords.windows(2))
+        .filter(|pair| is(tokens[pair[0]].2, &["then", "else"]))
         .map(|pair| match &tokens[pair[0] + 1..pair[1]] {
-            [(_, literal)] => *literal,
-            _ => "",
+            [(_, kind, literal)] => (*kind, *literal),
+            _ => (Kind::Symbol, ""),
         })
         .collect();
-    let otherwise = keywords.iter().any(|&at| is(tokens[at].1, &["else"]));
+    let otherwise = keywords.iter().any(|&at| is(tokens[at].2, &["else"]));
     otherwise.then_some(results)
 }
 
-/// The function, lowercase, that `tokens` are a bare call of (a name and its arguments, with at most a `FILTER`, an
-/// `OVER` and an alias after them), and whether it is a window function ([`over`]).
+/// The function, lowercase, that `tokens` are a bare call of (a name and its arguments, with at most a `WITHIN GROUP`,
+/// a `FILTER`, an `OVER` and an alias after them), and whether it is a window function ([`over`]).
 fn call(tokens: &[Leveled]) -> Option<(String, bool)> {
-    let [(_, name), rest @ ..] = tokens else {
+    let [(_, Kind::Word, name), rest @ ..] = tokens else {
         return None;
     };
-    let (windowed, after) = over(parenthesised(rest)?.1);
-    let bare = is_word(name) && !name.starts_with(['"', '`', '[']);
-    (bare && is_alias(after)).then(|| (name.to_lowercase(), windowed))
+    let (windowed, after) = over(within_group(parenthesised(rest)?.1));
+    is_alias(after).then(|| (name.to_lowercase(), windowed))
 }
 
 /// The function the subquery `inner` selects a bare call of as its only item, and whether it aggregates every row:
@@ -1253,7 +789,7 @@ fn selects(inner: &[Leveled], aggregates: &Aggregates) -> Option<(String, bool)>
     let single = !windowed
         && collapses(&inner)
         && collapses(&branch)
-        && scalar_projection(&branch, kind(&branch)?.0, range.end, aggregates);
+        && scalar_projection(&branch, verb(&branch)?.0, range.end, aggregates);
     Some((call, single))
 }
 
@@ -1291,13 +827,13 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
     let mut next = Some((0, false));
     let mut awaits_on = false;
     for at in 0..from.len() {
-        let (depth, token) = from[at];
+        let (depth, _, token) = from[at];
         if let Some((_, outer)) = next.take_if(|(start, _)| *start == at) {
             let prefix = (from[at..].iter())
-                .take_while(|&&(_, t)| is(t, &["only", "lateral"]))
+                .take_while(|&&(_, _, t)| is(t, &["only", "lateral"]))
                 .count();
             let (table, schema, rest) = match &from[at + prefix..] {
-                source @ [(_, "("), ..] => {
+                source @ [(_, _, "("), ..] => {
                     let (inner, rest) = parenthesised(source)?;
                     if !is_statement(inner) {
                         // A join alias hides its member tables. Without one their names remain visible.
@@ -1317,7 +853,7 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
                     let (name, schema, rest) = name(source)?;
                     match parenthesised(rest) {
                         // A function called for its rows is no table
-                        Some((_, [(_, with), (_, ordinality), rest @ ..]))
+                        Some((_, [(_, _, with), (_, _, ordinality), rest @ ..]))
                             if is(with, &["with"]) && is(ordinality, &["ordinality"]) =>
                         {
                             (None, None, rest)
@@ -1331,7 +867,8 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
             // catalog column with the same name.
             let alias = leading_alias(rest);
             let renamed = alias.is_some()
-                && (matches!(rest, [(_, a), _, (_, "("), ..] if is(a, &["as"])) || matches!(rest, [_, (_, "("), ..]));
+                && (matches!(rest, [(_, _, a), _, (_, _, "("), ..] if is(a, &["as"]))
+                    || matches!(rest, [_, (_, _, "("), ..]));
             let table = table.filter(|_| !renamed);
             let own = |alias: &String| (table.as_ref()).is_some_and(|table| table.eq_ignore_ascii_case(alias));
             sources.push(Source {
@@ -1354,10 +891,10 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
             next = Some((at + 1, false));
         } else if is(token, &["on", "using"]) {
             awaits_on = false;
-        } else if is(token, &["join", "straight_join"]) && !(at > 0 && is(from[at - 1].1, &["for"])) {
+        } else if is(token, &["join", "straight_join"]) && !(at > 0 && is(from[at - 1].2, &["for"])) {
             let sides: Vec<&str> = (from[..at].iter().rev())
-                .take_while(|&&(d, t)| d == 0 && is(t, SIDES))
-                .map(|&(_, t)| t)
+                .take_while(|&&(d, _, t)| d == 0 && is(t, SIDES))
+                .map(|&(_, _, t)| t)
                 .collect();
             let side = |side: &str| sides.iter().any(|s| is(s, &[side]));
             if awaits_on {
@@ -1377,12 +914,12 @@ fn joined_sources(from: &[Leveled], engine: Engine, nesting: usize) -> Option<Ve
 fn name<'b, 't>(tokens: &'b [Leveled<'t>]) -> Option<(String, Option<String>, &'b [Leveled<'t>])> {
     let (mut rest, mut schema) = (tokens, None);
     loop {
-        let [(_, name), after @ ..] = rest else {
+        let [(_, kind, name), after @ ..] = rest else {
             return None;
         };
         match after {
-            _ if !is_word(name) => return None,
-            [(_, "."), after @ ..] => (rest, schema) = (after, Some(unquoted(name))),
+            _ if !is_name(*kind) => return None,
+            [(_, _, "."), after @ ..] => (rest, schema) = (after, Some(unquoted(name))),
             after => return Some((unquoted(name), schema, after)),
         }
     }
@@ -1412,12 +949,12 @@ fn leading_alias(tokens: &[Leveled]) -> Option<String> {
         "partition",
         "tablesample",
     ];
-    let alias = match tokens {
-        [(_, r#as), (_, alias), ..] if is(r#as, &["as"]) => alias,
-        [(_, alias), ..] => alias,
+    let (kind, alias) = match tokens {
+        [(_, _, r#as), (_, kind, alias), ..] if is(r#as, &["as"]) => (kind, alias),
+        [(_, kind, alias), ..] => (kind, alias),
         [] => return None,
     };
-    (is_word(alias) && !is(alias, KEYWORDS)).then(|| unquoted(alias))
+    (is_name(*kind) && !is(alias, KEYWORDS)).then(|| unquoted(alias))
 }
 
 fn unquoted(name: &str) -> String {

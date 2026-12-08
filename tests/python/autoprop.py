@@ -35,7 +35,7 @@ import psycopg
 
 from autoprop_package import Report, Target, run
 from examples import ROOT, golden_cases
-from postgres import conninfo
+from servers import conninfo
 
 if TYPE_CHECKING:
     import sqlalchemy
@@ -44,10 +44,11 @@ if TYPE_CHECKING:
 
 HERE = Path(__file__).resolve().parent
 KNOWN = HERE / "known-failures.tsv"
-# IMPORTANT: Every function the sweep exercised. One it no longer exercises fails the sweep until its line is deleted
-# by hand, so the sweep never checks less without someone saying why. A sweep is the same from run to run (see `sweep`),
-# but for the calls a statement timeout cuts short.
-EXERCISED = HERE / "exercised.tsv"
+# IMPORTANT: How many functions the sweep covers of each package, and each of them it does not exercise, with why. A
+# package or function fewer, or one more not exercised, fails the sweep until the file says so by hand, so the sweep
+# never checks less without someone saying why. A sweep is the same from run to run (see `sweep`), but for the calls a
+# statement timeout cuts short.
+UNEXERCISED = HERE / "unexercised.tsv"
 CACHE = ROOT / "target/sweep"  # A report per package, by `cache_key`
 
 
@@ -203,8 +204,9 @@ def cached_report(target: Target, path: Path) -> Report | None:
 
 
 def summarize(reports: list[Report]) -> tuple[bool, list[str], str]:
-    """Print each package that failed or could not run, each known failure that no longer happens and each function no
-    longer exercised, and return whether that fails the sweep, with its totals and the new ``EXERCISED``.
+    """Print each package that failed or could not run, each known failure that no longer happens and what the sweep
+    checks less than ``UNEXERCISED`` records, and return whether that fails the sweep, with its totals and the new
+    ``UNEXERCISED``.
     """
     for report in reports:
         if report.failure != "":
@@ -216,25 +218,46 @@ def summarize(reports: list[Report]) -> tuple[bool, list[str], str]:
         where = case.relative_to(ROOT)
         print(f"  known failure no longer happens; remove it: {where}: {text}")
 
-    exercised = sorted(f"{report.target.package}\t{name}" for report in reports for name in report.exercised)
-    recorded = EXERCISED.read_text().splitlines()[1:] if EXERCISED.is_file() else []
-    lost = sorted(set(recorded) - set(exercised))
-    for line in lost:
-        package, name = line.split("\t")
-        print(f"  no longer exercised; delete it from {EXERCISED.name} once you know why: {package} {name}")
+    functions = {report.target.package: len(report.calls) for report in reports}
+    unexercised = {
+        (report.target.package, name): "no call returned a row" if outcomes["empty"] > 0 else "every draw refused"
+        for report in reports
+        for name, outcomes in report.calls.items()
+        if name not in report.exercised
+    }
+    # The first sweep, without a record, records what it finds.
+    swept, recorded = functions, unexercised
+    if UNEXERCISED.is_file():
+        rows = [row.split("\t") for row in UNEXERCISED.read_text().splitlines()[1:]]
+        swept = {package: int(why.removeprefix("functions swept: ")) for package, name, why in rows if name == ""}
+        recorded = {(package, name): why for package, name, why in rows if name != ""}
 
-    functions = sum(len(report.calls) for report in reports)
+    fewer = sorted(package for package, count in swept.items() if functions.get(package, 0) < count)
+    for package in fewer:
+        print(
+            f"  fewer functions swept; correct {UNEXERCISED.name} once you know why: {package}"
+            f" {functions.get(package, 0)} of {swept[package]}"
+        )
+    lost = sorted(unexercised.keys() - recorded.keys())
+    for package, name in lost:
+        print(f"  not exercised; add it to {UNEXERCISED.name} once you know why: {package} {name}")
+
     failed = sum(1 for report in reports if report.failure != "")
     same = sum(report.same for report in reports)
+    total = sum(functions.values())
     totals = [
-        f"{len(reports)} APIs: {failed} failed, {len(stale)} known failures stale",
-        f"{len(exercised)}/{functions} functions exercised, {len(lost)} no longer",
+        f"{len(reports)} packages: {failed} failed, {len(stale)} known failures stale",
+        f"{total - len(unexercised)}/{total} functions exercised, {len(lost)} not exercised without a reason",
         f"{same} calls returned what sqlc's SQL run directly did",
     ]
-    record = "".join(f"{line}\n" for line in ["package\tfunction", *exercised])
+    lines = [
+        *(f"{package}\t\tfunctions swept: {count}" for package, count in functions.items()),
+        *(f"{package}\t{name}\t{recorded.get((package, name), why)}" for (package, name), why in unexercised.items()),
+    ]
+    record = "".join(f"{line}\n" for line in ["package\tfunction\twhy", *sorted(lines)])
     # A package that could not run fails the sweep too, and so does a sweep that compared nothing: a schema PostgreSQL
     # rejects proves nothing about its package, and a new image or extension could make it reject all of them.
-    return failed > 0 or len(stale) > 0 or same <= 0 or len(lost) > 0, totals, record
+    return failed > 0 or len(stale) > 0 or same <= 0 or len(fewer) > 0 or len(lost) > 0, totals, record
 
 
 def _worker(roots: list[Path]) -> None:

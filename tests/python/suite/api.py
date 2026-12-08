@@ -3,18 +3,25 @@ import importlib
 import inspect
 import os
 import pkgutil
+import sqlite3
 import sys
 import typing
-from collections.abc import AsyncIterator, Awaitable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+import aiosqlite
+import asyncmy
+import asyncmy.cursors
 import psycopg
+import pymysql
 import pytest
 import sqlalchemy
-from examples import GoldenCase, golden_cases
-from postgres import aw
+from examples import GoldenCase, Target, golden_cases
+from psycopg.rows import dict_row, tuple_row
+from servers import aw, conninfo, mysql_arguments
 from sqlalchemy.ext.asyncio import create_async_engine
 from suite.deep import checked, is_stream, same, streamed
 
@@ -28,12 +35,89 @@ for path in [CASES] if CASES is not None else sorted({case.dir.parent for case i
 sys.dont_write_bytecode = True  # We keep the golden cases free of __pycache__
 
 
-def cases(example: str = "invoicing") -> list[GoldenCase]:
-    """The suite's scenarios are written for the invoicing, ledger, billing and custom examples, and the type-truth
-    probe reads the types examples. The other golden cases are only for the static gate and the runtime sweep, and a
-    case of models alone has no function to run.
+@dataclass(frozen=True)
+class Session:
+    """A connection as a caller hands it to generated code, and a way to run SQL on it behind the API's back."""
+
+    connection: Any
+    run: Callable[[str], Awaitable[list[tuple[Any, ...]]]]
+
+
+class _Dict(dict[str, Any]):
+    """A SQLite row factory of the caller's. Not `sqlite3.Row`, which reads by position too and so would hide code that
+    reads rows through it, and a class, as that is all aiosqlite's stubs take for one.
     """
-    return [case for case in golden_cases() if case.example == example and not case.is_models_only]
+
+    def __init__(self, cursor: sqlite3.Cursor, row: tuple[Any, ...]) -> None:
+        names = (column[0] for column in cursor.description)
+        super().__init__(zip(names, row, strict=True))
+
+
+@contextlib.asynccontextmanager
+async def connect(target: Target, url: sqlalchemy.URL) -> AsyncIterator[Session]:
+    """Connect to the database at ``url`` as a caller of ``target`` would, with rows of the caller's own shape (dicts)
+    wherever the driver lets a caller choose one, which generated code must not read rows through. We roll back after.
+    """
+    async with contextlib.AsyncExitStack() as stack:
+        if target.case.backend == "sqlalchemy":
+            url = url.set(drivername=f"{url.get_backend_name()}+{target.driver}")
+            engine: Any = create_async_engine(url) if target.case.is_async else sqlalchemy.create_engine(url)
+            stack.push_async_callback(lambda: aw(engine.dispose()))
+            connection = await aw(engine.connect())
+            stack.push_async_callback(lambda: aw(connection.close()))
+
+            async def run(statement: str) -> list[tuple[Any, ...]]:
+                result = await aw(connection.exec_driver_sql(statement))
+                return [tuple(row) for row in result] if result.returns_rows else []
+
+        elif target.driver == "psycopg":
+            opening = psycopg.AsyncConnection.connect if target.case.is_async else psycopg.connect
+            connection = await aw(opening(conninfo(url), row_factory=dict_row))
+            stack.push_async_callback(lambda: aw(connection.close()))
+
+            async def run(statement: str) -> list[tuple[Any, ...]]:
+                cursor = await aw(connection.cursor(row_factory=tuple_row).execute(statement.encode()))
+                return await aw(cursor.fetchall()) if cursor.description is not None else []
+
+        elif target.driver == "pymysql":
+            connection = pymysql.connect(**mysql_arguments(url), cursorclass=pymysql.cursors.DictCursor)
+            stack.callback(connection.close)
+
+            async def run(statement: str) -> list[tuple[Any, ...]]:
+                with connection.cursor(pymysql.cursors.Cursor) as cursor:
+                    cursor.execute(statement)
+                    return list(cursor.fetchall())
+
+        elif target.driver in {"asyncmy", "asyncmy_prepared"}:
+            connection = await asyncmy.connect(
+                **mysql_arguments(url),
+                cursor_cls=asyncmy.cursors.DictCursor,
+                # How many statements asyncmy keeps prepared on the server, as their values then cross as binary
+                stmt_cache_size=8 if target.driver == "asyncmy_prepared" else 0,
+            )
+            stack.push_async_callback(connection.ensure_closed)
+
+            async def run(statement: str) -> list[tuple[Any, ...]]:
+                async with connection.cursor(asyncmy.cursors.Cursor) as cursor:
+                    await cursor.execute(statement)
+                    return list(await cursor.fetchall())
+
+        else:
+            assert url.database is not None, f"{target.id} needs a SQLite file"
+            connection = (
+                await aiosqlite.connect(url.database) if target.case.is_async else sqlite3.connect(url.database)
+            )
+            stack.push_async_callback(lambda: aw(connection.close()))
+            connection.row_factory = _Dict
+
+            async def run(statement: str) -> list[tuple[Any, ...]]:
+                cursor = await aw(connection.cursor())
+                cursor.row_factory = None
+                await aw(cursor.execute(statement))
+                return list(await aw(cursor.fetchall()))
+
+        yield Session(connection, run)
+        await aw(connection.rollback())
 
 
 def module(case: GoldenCase, stem: str) -> ModuleType:
@@ -55,11 +139,12 @@ def public_functions(case: GoldenCase, stem: str) -> dict[str, Any]:
     }
 
 
-def queries(case: GoldenCase, connection: object, called: set[str]) -> Any:
-    """The case's API bound to ``connection``, so ``await api.<module>.<function>(...)`` runs a sync and an async case
-    alike. Each function is checked by `deep.checked`, which records it in ``called``, and every module's other names
-    (``api.<module>.<Row>``) and the package's ``models`` are there too.
+def bind_api(target: Target, session: Session, called: set[str]) -> Any:
+    """The case's API bound to the session's connection, so ``await api.<module>.<function>(...)`` runs a sync and an
+    async case alike. Each function is checked by `deep.checked`, which records it in ``called``, and every module's
+    other names (``api.<module>.<Row>``) and the package's ``models`` are there too.
     """
+    case, connection = target.case, session.connection
 
     def bind(function: Any, stream: Any) -> Any:
         # A function with more parameters than `max_params` takes one record of them, so we build it from the
@@ -76,14 +161,20 @@ def queries(case: GoldenCase, connection: object, called: set[str]) -> Any:
                 args, kwargs = (record(**kwargs),), {}
             result = await aw(function(connection, *args, **kwargs))
 
-            # Every scenario of a `:many` that only reads proves its stream reads the very same rows, in order. asyncmy
-            # reads an unbuffered cursor's rows as text even where it prepares statements, and MySQL writes a `FLOAT`
-            # as text to six digits.
+            # A stream reads the very rows its query's function returns, in order. asyncmy reads an unbuffered cursor's
+            # rows as text even where it prepares statements, and MySQL writes a `FLOAT` as text to six digits.
             if stream is not None:
-                async with transaction(connection):
-                    rows = await aw(stream(connection, *args, **kwargs))
+                rows = await aw(stream(connection, *args, **kwargs))
                 assert same(rows, result, digits=6), f"{stream.__name__} read {rows!r}, not {result!r}"
             return result
+
+        return call
+
+    def opened(stream: Any) -> Any:
+        # A stream to enter as it is, as the countdown proves it reads each row as it is iterated.
+        def call(*args: object, **kwargs: object) -> object:
+            called.add(f"{stream.__module__}.{stream.__qualname__}")
+            return stream(connection, *args, **kwargs)
 
         return call
 
@@ -91,35 +182,38 @@ def queries(case: GoldenCase, connection: object, called: set[str]) -> Any:
     for stem in query_modules(case):
         public = public_functions(case, stem)
         bound = {
-            name: opened(function, connection, called)
-            if is_stream(function)
-            else bind(function, public.get(f"stream_{name}"))
+            name: opened(function) if is_stream(function) else bind(function, public.get(f"stream_{name}"))
             for name, function in public.items()
         }
         modules[stem] = SimpleNamespace(**{**vars(module(case, stem)), **bound})
-    api = SimpleNamespace(models=importlib.import_module(case.models), **modules)
-
-    api.rollback = lambda: aw(typing.cast("Any", connection).rollback())
+    models = importlib.import_module(case.models)
 
     # What a `:one` raises: SQLAlchemy's errors, or those of the package's models.
-    api.raises = case.options.get("raise_on_none") is True
-    if case.backend == "sqlalchemy":
-        api.NoRow = sqlalchemy.exc.NoResultFound
-        api.MultipleRows = sqlalchemy.exc.MultipleResultsFound
-    else:
-        api.NoRow = api.models.NoRowError
-        api.MultipleRows = api.models.MultipleRowsError
-    return api
+    is_sqlalchemy = case.backend == "sqlalchemy"
+    return SimpleNamespace(
+        target=target,
+        models=models,
+        **modules,
+        run=session.run,
+        rollback=lambda: aw(connection.rollback()),
+        pipeline=lambda: _pipeline(connection),
+        raises=case.options.get("raise_on_none") is True,
+        NoRow=sqlalchemy.exc.NoResultFound if is_sqlalchemy else models.NoRowError,
+        MultipleRows=sqlalchemy.exc.MultipleResultsFound if is_sqlalchemy else models.MultipleRowsError,
+        proven=set(),  # What `no_row` and `two_rows` proved
+    )
 
 
 @contextlib.asynccontextmanager
-async def transaction(connection: object) -> AsyncIterator[None]:
-    """A transaction on an autocommit psycopg connection, as PostgreSQL only opens the cursor a stream reads in one."""
-    if isinstance(connection, psycopg.AsyncConnection) and connection.autocommit:
-        async with connection.transaction():
+async def _pipeline(connection: object) -> AsyncIterator[None]:
+    """A pipeline of the caller's on psycopg, as a count read in it must still be the statement's, though psycopg only
+    counts one once the pipeline syncs.
+    """
+    if isinstance(connection, psycopg.AsyncConnection):
+        async with connection.pipeline():
             yield
-    elif isinstance(connection, psycopg.Connection) and connection.autocommit:
-        with connection.transaction():
+    elif isinstance(connection, psycopg.Connection):
+        with connection.pipeline():
             yield
     else:
         yield
@@ -157,16 +251,6 @@ async def read_into(stream: object, read: list[int]) -> None:
                 read.append(row)  # noqa: PERF402 -- the same
 
 
-def opened(stream: Any, connection: object, called: set[str]) -> Any:
-    """A stream on ``connection``, to enter as it is, as the countdown proves it reads each row as it is iterated."""
-
-    def call(*args: object, **kwargs: object) -> object:
-        called.add(f"{stream.__module__}.{stream.__qualname__}")
-        return stream(connection, *args, **kwargs)
-
-    return call
-
-
 async def no_row(api: Any, call: Awaitable[object]) -> None:
     """A `:one` without a row returns `None`, or raises with `raise_on_none`."""
     if api.raises:
@@ -174,38 +258,26 @@ async def no_row(api: Any, call: Awaitable[object]) -> None:
             await call
     else:
         assert await call is None
+    api.proven.add("no row")
+
+
+async def two_rows(api: Any, call: Awaitable[object]) -> None:
+    """A `:one` with a second row raises, rather than return either."""
+    with pytest.raises(api.MultipleRows):
+        await call
+    api.proven.add("two rows")
 
 
 @contextlib.contextmanager
 def calls_every_function(case: GoldenCase) -> Iterator[set[str]]:
-    """The set each call of the case's API (``queries``) records its function in, which must hold every public function
+    """The set each call of the case's API (``bind_api``) records its function in, which must hold every public function
     of the case once the block is done.
     """
     called: set[str] = set()
     yield called
-    public = functions(case)
-    assert called == public, f"never called: {sorted(public - called)}"
-
-
-@contextlib.asynccontextmanager
-async def sqlalchemy_connection(url: str | sqlalchemy.URL, *, asynchronous: bool) -> AsyncIterator[Any]:
-    """A connection of an engine of its own, sync or async, rolled back and disposed of after."""
-    engine: Any = create_async_engine(url) if asynchronous else sqlalchemy.create_engine(url)
-    try:
-        connection = await aw(engine.connect())
-        try:
-            yield connection
-            await aw(connection.rollback())
-        finally:
-            await aw(connection.close())
-    finally:
-        await aw(engine.dispose())
-
-
-def functions(case: GoldenCase) -> set[str]:
-    """Every public function of the case's API, named as `deep.checked` names it."""
-    return {
+    public = {
         f"{function.__module__}.{function.__qualname__}"
         for stem in query_modules(case)
         for function in public_functions(case, stem).values()
     }
+    assert called == public, f"never called: {sorted(public - called)}"

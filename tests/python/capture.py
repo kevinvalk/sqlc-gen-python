@@ -59,7 +59,7 @@ import psycopg
 import sqlalchemy
 import yaml
 
-import postgres
+import servers
 from examples import EXAMPLES, ROOT, golden_cases
 
 if TYPE_CHECKING:
@@ -137,7 +137,7 @@ WORDS = (
     "wolves",
 )
 # The server sqlc's own test suite starts, pinned to the minor version as the managed-db requests depend on its catalog.
-# As in sqlc's tests, `POSTGRESQL_SERVER_URI` names a server to use instead, which must be this version too.
+# `SQLC_TEST_POSTGRESQL_URL` names a server to use instead, which must be this version too.
 POSTGRES = "16.15"
 
 # Managed-db runs share a server only one at a time, as sqlc names the database it creates after the schema and
@@ -211,13 +211,13 @@ def main() -> None:
     sqlite_query_text(sqlc, work / "run/sqlite-text")
     runs = [*upstream_runs(upstream), *local_runs(local)]
     with ExitStack() as stack, ThreadPoolExecutor() as pool:
-        servers = postgres_servers(stack)
-        server = servers.get()
+        free = postgres_servers(stack)
+        server = free.get()
         catalog_nullability(sqlc, work / "run/catalog", server)
-        servers.put(server)
-        print(f"{len(runs)} sqlc runs on {servers.qsize()} servers", flush=True)
+        free.put(server)
+        print(f"{len(runs)} sqlc runs on {free.qsize()} servers", flush=True)
         try:
-            outcomes = list(pool.map(partial(generate, sqlc, servers), runs))
+            outcomes = list(pool.map(partial(generate, sqlc, free), runs))
         except BaseException:
             pool.shutdown(cancel_futures=True)
             raise
@@ -319,8 +319,8 @@ def catalog_nullability(sqlc: Path, work: Path, server: str) -> None:
                 sys.exit(f"{case}: {outcome.detail}")
             requests.append(outcome.requests)
             with (
-                postgres.database(sqlalchemy.make_url(server), schema) as database,
-                psycopg.connect(postgres.conninfo(database)) as connection,
+                servers.database(sqlalchemy.make_url(server), schema) as database,
+                psycopg.connect(servers.conninfo(database)) as connection,
             ):
                 required = connection.execute(
                     "SELECT attnotnull FROM pg_attribute WHERE attrelid = 't'::regclass AND attname = 'v'"
@@ -433,9 +433,9 @@ def wire_parameters(wire: Wire) -> None:
     finally:
         sys.path.pop(0)
     with (
-        postgres.server(f"postgres:{POSTGRES}", "POSTGRESQL_SERVER_URI") as server,
-        postgres.database(server, schema) as database,
-        psycopg.connect(postgres.conninfo(database)) as connection,
+        servers.started("postgresql", image=f"postgres:{POSTGRES}") as (server,),
+        servers.database(server, schema) as database,
+        psycopg.connect(servers.conninfo(database)) as connection,
     ):
         connection.execute(
             "INSERT INTO sample VALUES (42, 99, '2020-01-01', '2020-01-01 00:00', '00:00'), "
@@ -587,7 +587,7 @@ def run(*command: str | Path, cwd: Path | None = None, stdin: str | None = None)
 
 def require_tools() -> None:
     needed = ["git", "go"]
-    needed += [] if os.environ.get("POSTGRESQL_SERVER_URI") else ["docker"]
+    needed += [] if os.environ.get(servers.variable("postgresql")) else ["docker"]
     if len(missing := [tool for tool in needed if shutil.which(tool) is None]) > 0:
         sys.exit(f"the capture needs {', '.join(missing)} on PATH")
 
@@ -736,22 +736,19 @@ def copy_tree(source: Path, destination: Path) -> Path:
 
 
 def postgres_servers(stack: ExitStack) -> Queue[str]:
-    """Start the PostgreSQL servers the managed-db context needs. We fail without Docker or ``POSTGRESQL_SERVER_URI``,
-    or when a server is not the pinned version, rather than capture half of sqlc's endtoend tests.
+    """Start the PostgreSQL servers the managed-db context needs. We fail without Docker or
+    ``SQLC_TEST_POSTGRESQL_URL``, or when a server is not the pinned version, rather than capture half of sqlc's
+    endtoend tests.
     """
-    servers: Queue[str] = Queue()
+    free: Queue[str] = Queue()
 
-    # This is a set, so the one URL that `POSTGRESQL_SERVER_URI` names is never shared.
-    urls = {
-        stack.enter_context(postgres.server(f"postgres:{POSTGRES}", "POSTGRESQL_SERVER_URI")) for _ in range(SERVERS)
-    }
+    # A set, so the one URL that `SQLC_TEST_POSTGRESQL_URL` names is never shared.
+    urls = set(stack.enter_context(servers.started(*["postgresql"] * SERVERS, image=f"postgres:{POSTGRES}")))
     for url in urls:
-        if (found := postgres.version(url)) != POSTGRES:
-            sys.exit(f"the managed-db server is PostgreSQL {found}, not {POSTGRES}")
         # sqlc takes a plain libpq URL.
         plain = url.set(drivername="postgresql")
-        servers.put(plain.render_as_string(hide_password=False))
-    return servers
+        free.put(plain.render_as_string(hide_password=False))
+    return free
 
 
 def upstream_runs(root: Path) -> Iterator[Run]:
@@ -807,7 +804,7 @@ def expected_error(case: Path, context: str) -> str | None:
     return None
 
 
-def generate(sqlc: Path, servers: Queue[str], run: Run) -> Outcome:
+def generate(sqlc: Path, free: Queue[str], run: Run) -> Outcome:
     """Run sqlc's ``json`` codegen, which writes the request a plugin would get."""
     if run.context not in CONTEXTS:
         return Outcome(run, "skipped", detail="sqlc's tests have no such context")
@@ -815,14 +812,14 @@ def generate(sqlc: Path, servers: Queue[str], run: Run) -> Outcome:
         return Outcome(run, "skipped", detail="sqlc's test compiles no queries")
     if run.context == "base":
         return generate_with(sqlc, run, run.config)
-    server = servers.get()
+    server = free.get()
     try:
         # As in sqlc's managed-db test context, every package is analysed on a server.
         sql = [package | {"database": {"managed": True}} for package in run.config["sql"]]
         database = {"name": "postgres", "engine": "postgresql", "uri": server}
         return generate_with(sqlc, run, run.config | {"servers": [database], "sql": sql})
     finally:
-        servers.put(server)
+        free.put(server)
 
 
 def generate_with(sqlc: Path, run: Run, config: Json) -> Outcome:

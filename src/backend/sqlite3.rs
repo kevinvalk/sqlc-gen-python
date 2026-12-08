@@ -13,7 +13,6 @@ pub const DRIVER: Driver = Driver {
         // `sqlite3` steps through the statement as its cursor is iterated
         streaming: |_| CONTEXTLIB.attr("closing").call([cursor()]),
         cursor_type: || SQLITE3.attr("Cursor"),
-        generic: false,
         untyped: false,
     },
     asynchronous: Flavor {
@@ -23,7 +22,6 @@ pub const DRIVER: Driver = Driver {
         // aiosqlite fetches a chunk of rows at a time as its cursor is iterated
         streaming: |_| cursor(),
         cursor_type: || AIOSQLITE.attr("Cursor"),
-        generic: false,
         untyped: false,
     },
     placeholders: Some(Placeholders {

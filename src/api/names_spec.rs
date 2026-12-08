@@ -167,14 +167,15 @@ fn an_enum_label_is_spelt_as_the_options_rename_it() {
 }
 
 #[test]
-fn an_enum_label_with_no_usable_spelling_is_an_error_naming_it() {
+fn an_enum_label_with_no_usable_spelling_is_an_error_giving_its_rename_key() {
     // Nothing left, or not an identifier, even where upper-casing makes it ASCII (`STRASSE`, `FILE`)
     for label in ["=", "", "1st", "é x", "größe", "straße", "ﬁle"] {
         let error = error_of(try_member_names(&["open", label]));
-        assert!(
-            error.contains(&format!("\"{label}\" does not become")),
-            "{label}: {error}"
+        let expected = format!(
+            "\"{label}\" does not become a usable Python name; give it one with the rename option, under the key \
+             \"{label}\""
         );
+        assert!(error.contains(&expected), "{label}: {error}");
     }
 }
 

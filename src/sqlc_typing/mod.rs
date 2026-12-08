@@ -42,6 +42,7 @@ pub struct Column {
     operand_typed: bool,
     type_name: Option<&'static str>,
     verified_call: bool,
+    function: Option<String>,
 }
 
 impl Column {

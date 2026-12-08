@@ -40,13 +40,19 @@ fn the_backend_and_async_must_be_named() {
 
 #[test]
 fn an_option_error_points_at_the_option_not_into_the_json_sqlc_sent() {
-    let error = format!(
-        "{:#}",
-        parse(r#"{"backend": "psycopg", "async": false, "max_params": "3"}"#).unwrap_err()
-    );
+    let error = |options: &str| format!("{:#}", parse(options).unwrap_err());
     assert_eq!(
-        error,
-        r#"reading plugin options: invalid type: string "3", expected usize"#
+        error(r#"{"backend": "psycopg", "async": false, "max_params": "3"}"#),
+        r#"reading plugin options: max_params: invalid type: string "3", expected usize"#
+    );
+    let typo = error(
+        r#"{"backend": "psycopg", "async": false, "overrides": [
+            {"db_type": "int4", "python_type": "int"}, {"db_type": "int8", "pyhton_type": "int"}
+        ]}"#,
+    );
+    assert!(
+        typo.starts_with("reading plugin options: overrides[1].pyhton_type: unknown field `pyhton_type`"),
+        "{typo}"
     );
 }
 

@@ -24,7 +24,7 @@ def _checked_array(
             for child in items:
                 _checked_array(child, dimensions - 1, list_leaves=list_leaves)
             return items
-        if (list_leaves or not items) or not isinstance(items[0], list):
+        if list_leaves or len(items) <= 0 or not isinstance(items[0], list):
             return items
     message = "PostgreSQL returned an array with a different number of dimensions than declared"
     raise TypeError(message)
@@ -32,10 +32,12 @@ def _checked_array(
 
 def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        if connection.adapters.types.get(name.rpartition(".")[2]) is None:
+        registered = connection.adapters.types.get(name)
+        if registered is None or registered.regtype != name:
             info = TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+            info.regtype = name
             info.register(connection)
 
 
@@ -107,7 +109,7 @@ FROM customers WHERE id = $1"""
 class GetQuotedTextRow:
     triple_quotes: str
     backslash: str
-    escaped: str | None
+    escaped: str
     name: str
 
     @classmethod

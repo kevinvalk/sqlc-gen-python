@@ -705,20 +705,26 @@ fn a_not_null_column_read_from_a_nullable_one_is_a_coalesce_that_needs_a_cast() 
         error.contains(r#"column "v" comes from a derived expression"#),
         "{error}"
     );
-    // The column itself, or a coalesce of a NOT NULL one, is the column.
-    for column in [
-        plugin::Column {
-            not_null: false,
-            ..coalesced
-        },
-        plugin::Column {
-            original_name: "name".into(),
-            ..of_authors(column("name", "text", true))
-        },
+    // The column itself, or a coalesce of arguments of its type, is the column.
+    for (column, sql) in [
+        (
+            plugin::Column {
+                not_null: false,
+                ..coalesced
+            },
+            "SELECT bio AS v FROM (SELECT bio FROM authors) a",
+        ),
+        (
+            plugin::Column {
+                original_name: "name".into(),
+                ..of_authors(column("v", "text", true))
+            },
+            "SELECT name AS v FROM (SELECT coalesce(name, 'none') AS name FROM authors) a",
+        ),
     ] {
         resolve(plugin::Query {
             columns: vec![column],
-            ..query(":one", "SELECT 1")
+            ..query(":one", sql)
         });
     }
 }
@@ -810,7 +816,7 @@ fn a_list_we_cannot_read_is_an_error_where_the_statement_holds_a_coalesce_a_null
 fn a_command_that_returns_rows_needs_a_column() {
     // sqlc also reports none for `SELECT *` over a `VALUES` list, which does
     // return rows, so the error cannot just say to use `:exec`.
-    assert!(error(query(":one", "UPDATE t SET a = 1")).contains(
+    assert!(error(query(":one", "SELECT * FROM (VALUES (1)) AS v")).contains(
         ":one has no result columns in sqlc's report; if the query returns rows, \
          list them with casts (SELECT n::int, s::text FROM ...), otherwise use :exec"
     ));

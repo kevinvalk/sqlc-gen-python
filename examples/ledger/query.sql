@@ -83,7 +83,7 @@ ORDER BY id;
 -- name: ListMemos :many
 -- Entries with a memo matching the pattern, in the account or every account.
 SELECT memo FROM entries
-WHERE memo LIKE sqlc.arg(pattern) AND (account_id = sqlc.arg(account_id) OR sqlc.arg(account_id) = 0)
+WHERE memo LIKE CAST(sqlc.arg(pattern) AS TEXT) AND (account_id = sqlc.arg(account_id) OR sqlc.arg(account_id) = 0)
 ORDER BY id;
 
 -- name: ListEntriesWithAccount :many
@@ -115,3 +115,7 @@ SELECT CAST(json_extract(CASE WHEN n = 5000 THEN 'malformed' ELSE '1' END, '$') 
 
 -- name: CompareMemo :one
 SELECT id, memo = '' AS empty_memo FROM entries WHERE id = ?;
+
+-- name: GetEntryByMemo :one
+-- Memos are not unique: more than one match is an error, never a guess.
+SELECT * FROM entries WHERE memo = CAST(sqlc.arg(memo) AS TEXT);

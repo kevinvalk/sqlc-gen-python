@@ -131,7 +131,12 @@ pub(super) fn runs_its_statement(
     let value = |name: &str| takes.value(name);
 
     // We expect each parameter by name, or by position with a slice's items each in a place of its own. psycopg binds
-    // `$N` by `N`, while PyMySQL's and `sqlite3`'s own placeholders bind in the order of the text.
+    // `$N` by `N`, while PyMySQL's and `sqlite3`'s own placeholders bind in the order of the text. psycopg's `COPY`
+    // writes one value per placeholder, by `$N`, so of an `INSERT` binding a parameter twice we expect it twice.
+    let copies = call
+        .func
+        .as_attribute_expr()
+        .is_some_and(|method| method.attr.as_str() == "copy");
     let names: Vec<&str> = parameters.iter().map(|(name, _)| *name).collect();
     let Some(pieces) = cut(query, engine, &names) else {
         return problems.push(format!("{}: sqlc's text does not cut", query.name));
@@ -147,7 +152,7 @@ pub(super) fn runs_its_statement(
             Engine::PostgreSql => *number,
             _ => position as i32,
         };
-        if !placed.iter().any(|(n, _)| *n == number) {
+        if copies || !placed.iter().any(|(n, _)| *n == number) {
             placed.push((number, value));
         }
     }
@@ -288,8 +293,9 @@ pub(super) fn sql_round_trips(
     engine: Engine,
     problems: &mut Vec<String>,
 ) {
-    if backend == Backend::Psycopg && query.cmd == ":copyfrom" {
-        // psycopg copies the rows into sqlc's table and columns.
+    // psycopg copies the rows into sqlc's table and columns, or runs sqlc's `INSERT` where `COPY` cannot do what that
+    // says (a parameter bound twice, `OVERRIDING USER VALUE`), which we hold to sqlc's text as any driver's below.
+    if backend == Backend::Psycopg && query.cmd == ":copyfrom" && sql.starts_with("COPY ") {
         let quote = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
         let table = query.insert_into_table.clone().unwrap_or_default();
         let table = match table.schema.as_str() {

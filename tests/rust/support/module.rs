@@ -1,5 +1,8 @@
 use std::collections::BTreeSet;
+use std::ops::Range;
+use std::sync::LazyLock;
 
+use ruff_python_ast::comparable::ComparableStmt;
 use ruff_python_ast::token::TokenKind;
 use ruff_python_ast::visitor::{Visitor, walk_expr, walk_stmt};
 use ruff_python_ast::{Expr, ModModule, Stmt};
@@ -7,7 +10,10 @@ use ruff_python_parser::{Parsed, parse_module};
 use ruff_text_size::Ranged;
 
 use super::python::{docstring, is_enum, is_error, unparse, unparse_stmt, unwrapped};
+use sqlc_gen_python::backend::Backend;
 use sqlc_gen_python::config::Records;
+use sqlc_gen_python::python::defines;
+use sqlc_gen_python::render;
 
 pub(super) const JSON_DOCUMENT: &str = "Mapping[str, object] | list[Any] | tuple[object, ...] | float";
 
@@ -16,67 +22,34 @@ pub fn check_module(source: &str) -> Vec<String> {
     module_problems(&parsed, source, false, Records::Dataclass)
 }
 
-/// PyMySQL's connection is generic in its stubs only, so we name it once for a type checker and once for Python.
-pub(super) const PYMYSQL: &[&str] = &["if typing.TYPE_CHECKING:
-    _Connection = pymysql.Connection[Any]
-else:
-    _Connection = pymysql.Connection"];
+/// What a module may define before its own statements, as the generator writes it: the prelude of any backend
+/// (`render::prelude`).
+static DEFINITIONS: LazyLock<Vec<Stmt>> = LazyLock::new(|| {
+    let backends = [
+        Backend::SqlAlchemy,
+        Backend::Psycopg,
+        Backend::Sqlite3,
+        Backend::Pymysql,
+    ];
+    (backends.into_iter())
+        .flat_map(|backend| [false, true].map(|asynchronous| render::prelude(backend, asynchronous)))
+        .flatten()
+        .collect()
+});
 
-/// asyncmy's stubs leave these methods untyped, so we view a cursor through a protocol of our own.
-///
-/// NOTE: This is a workaround for asyncmy's stubs, and the "Workarounds" of AGENTS.md say when and how it goes.
-pub(super) const ASYNCMY: &[&str] = &[
-    "class _Cursor(typing.Protocol):
-    async def execute(self, query: str, args: Sequence[Any] | None = None) -> int: ...
-
-    async def executemany(
-        self, query: str, args: Sequence[Sequence[Any]]
-    ) -> int | None: ...
-
-    async def fetchmany(self, size: int) -> Sequence[Sequence[Any]]: ...
-
-    def __aiter__(self) -> AsyncIterator[Sequence[Any]]: ...",
-    "def _typed(cursor: asyncmy.cursors.Cursor) -> _Cursor:
-    return cursor",
-];
-
-/// The driver returns each PostgreSQL array as one row value. Only its leaves may have an unknown Python type here.
-pub(super) const CHECKED_ARRAY: &str = r#"def _checked_array(
-    value: object, dimensions: int, *, list_leaves: bool = False
-) -> list[Any]:
-    if isinstance(value, list):
-        items = typing.cast("list[object]", value)
-        if dimensions != 1:
-            for child in items:
-                _checked_array(child, dimensions - 1, list_leaves=list_leaves)
-            return items
-        if (list_leaves or not items) or not isinstance(items[0], list):
-            return items
-    message = "PostgreSQL returned an array with a different number of dimensions than declared"
-    raise TypeError(message)"#;
-
-/// The prelude `body` holds, each statement as written, and where it starts. A query module holds one between its
-/// imports and its queries when its library's stubs need it or it reads a PostgreSQL array, and only these statements,
-/// to the letter, may be private, annotate with an `Any` that is not the library's own, or be a class that is no record.
-/// `_register_types` takes the backend's connection, so we know it here by its name and the query checks hold it to the
-/// generator's own.
-pub(super) fn prelude<'a>(body: &[Stmt], source: &'a str) -> Option<(usize, Vec<&'a str>)> {
-    let written = |stmt: &Stmt| &source[stmt.range()];
-    let library = [PYMYSQL, ASYNCMY].into_iter().find_map(|prelude| {
-        let held = |stmts: &[Stmt]| stmts.iter().map(written).eq(prelude.iter().copied());
-        Some((body.windows(prelude.len()).position(held)?, prelude.to_vec()))
-    });
-    let is_postgresql = |stmt: &&Stmt| {
-        written(stmt) == CHECKED_ARRAY
-            || (stmt.as_function_def_stmt()).is_some_and(|function| function.name.as_str() == "_register_types")
+/// Where `body` holds its prelude: the run of statements that are each a definition of [`DEFINITIONS`] to the letter.
+/// Only these may be private, annotate with an `Any` that is not the library's own, or be a class that is no record,
+/// and the query checks hold each module to those it reads.
+pub(super) fn prelude(body: &[Stmt]) -> Range<usize> {
+    let is_prelude = |stmt: &Stmt| {
+        defines(stmt).is_some_and(|name| {
+            (DEFINITIONS.iter()).any(|definition| {
+                defines(definition) == Some(name) && ComparableStmt::from(definition) == ComparableStmt::from(stmt)
+            })
+        })
     };
-    library.or_else(|| {
-        let start = body.iter().position(|stmt| is_postgresql(&stmt))?;
-        Some((
-            start,
-            body[start..].iter().take_while(is_postgresql).map(written).collect(),
-        ))
-    })
+    let start = body.iter().position(is_prelude).unwrap_or(0);
+    start..start + body[start..].iter().take_while(|stmt| is_prelude(stmt)).count()
 }
 
 pub(super) fn module_problems(
@@ -87,9 +60,7 @@ pub(super) fn module_problems(
 ) -> Vec<String> {
     let module = parsed.syntax();
     let mut own = module.body.clone();
-    if let Some((start, prelude)) = prelude(&own, source) {
-        own.drain(start..start + prelude.len());
-    }
+    own.drain(prelude(&own));
 
     let mut problems = Vec::new();
     only_defines(&own, &mut problems);

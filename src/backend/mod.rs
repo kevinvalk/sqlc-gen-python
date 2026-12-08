@@ -110,13 +110,6 @@ impl Backend {
         self.driver().is_some()
     }
 
-    pub fn prelude(self, asynchronous: bool) -> Vec<ast::Stmt> {
-        match self.driver() {
-            None => Vec::new(),
-            Some(driver) => dbapi::prelude(driver, asynchronous),
-        }
-    }
-
     pub fn statement(self, query: &Query) -> ast::Expr {
         match self.driver() {
             None => sqlalchemy::statement(query),
@@ -128,7 +121,7 @@ impl Backend {
     pub fn connection(self, asynchronous: bool) -> ast::Expr {
         match self.driver() {
             None => sqlalchemy::connection(asynchronous),
-            Some(driver) => driver.flavor(asynchronous).connection_type(),
+            Some(driver) => (driver.flavor(asynchronous).connection)(),
         }
     }
 
@@ -156,9 +149,19 @@ impl Backend {
         registering(query, asynchronous, body)
     }
 
+    /// What a query module of the backend defines for itself, each only where it reads it: `_register_types` on a
+    /// backend of PostgreSQL, and what its library's stubs need.
+    pub fn prelude(self, asynchronous: bool) -> Vec<ast::Stmt> {
+        match self {
+            Self::SqlAlchemy | Self::Psycopg => vec![self.register_types(asynchronous)],
+            Self::Sqlite3 => Vec::new(),
+            Self::Pymysql => pymysql::prelude(asynchronous),
+        }
+    }
+
     /// `_register_types`, which registers each type it is given on the connection unless it already is, so that psycopg
-    /// loads an array of it as a list. Only a query module that reads such an array defines it.
-    pub fn register_types(self, asynchronous: bool) -> ast::Stmt {
+    /// loads an array of it as a list.
+    fn register_types(self, asynchronous: bool) -> ast::Stmt {
         let body = match self.driver() {
             None => sqlalchemy::register_types(asynchronous),
             Some(_) => psycopg::register_types(CONNECTION.into(), asynchronous),

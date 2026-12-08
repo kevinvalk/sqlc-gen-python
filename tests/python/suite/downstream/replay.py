@@ -7,7 +7,7 @@ From ``tests/python``, after ``cargo wasm``::
 ``projects.tsv`` beside this file pins each project: its repository and revision, the sqlc entry, and the scenario of
 ``scenarios.py`` that calls its functions. An entry without a scenario did not generate, and its ``detail`` says why.
 We fetch each revision from GitHub into ``target/downstream``, so a run needs the network, and for all but SQLite
-Docker or the servers ``postgres.py`` and ``mysql.py`` take from the environment.
+Docker or the servers ``servers.py`` takes from the environment.
 """
 
 from __future__ import annotations
@@ -30,26 +30,23 @@ import sys
 import tempfile
 import tomllib
 import types
-from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, nullcontext
-from functools import partial
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import aiosqlite
-import mysql
-import postgres
-import psycopg
+import servers
 import sqlalchemy
 import yaml
-from sqlalchemy.ext.asyncio import create_async_engine
-from suite.deep import check
+from examples import DRIVERS, GoldenCase, Target
+from servers import aw
+from suite.api import connect
+from suite.deep import checked, is_stream, same, streamed
 from suite.downstream import scenarios
 
 ROOT = Path(__file__).resolve().parents[4]
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable, Iterator
-    from contextlib import AbstractContextManager
+    from collections.abc import AsyncIterator, Callable
 
     from sqlalchemy.engine import URL, Engine
 
@@ -193,9 +190,13 @@ class Queries:
     def __init__(self, connection: Any, reference: Engine, package: Path) -> None:
         self.connection = connection
         self.reference = reference
-        self.functions = functions(package)
         self.calls: list[str] = []
         self.in_transaction = False
+        found = functions(package)
+        self.functions = {name: checked(function, set()) for name, function in found.items() if not is_stream(function)}
+        self.streams = {
+            name: streamed(found[f"stream_{name}"], set()) for name in self.functions if f"stream_{name}" in found
+        }
 
     def sql(self, statement: str, params: tuple[object, ...] = ()) -> list[tuple[Any, ...]]:
         with self.reference.begin() as connection:
@@ -208,89 +209,37 @@ class Queries:
         try:
             yield
         finally:
-            await postgres.aw(self.connection.rollback())
+            await aw(self.connection.rollback())
             self.in_transaction = False
 
     async def call(self, name: str, /, **arguments: Any) -> Any:
-        function = self.functions[name]
-        for field, value in arguments.items():
-            check(value, function.__annotations__[field], f"{name}.{field}")
-        value = await postgres.aw(function(self.connection, **arguments))
-        hint = function.__annotations__["return"]
-        check(value, type(None) if hint is None else hint, name)
+        value = await self.functions[name](self.connection, **arguments)
         if hasattr(value, "rowcount") and hasattr(value, "close"):
             assert value.rowcount >= 0
-            await postgres.aw(value.close())
-        if stream := self.functions.get("stream_" + name):
-            async with AsyncExitStack() as stack:
-                manager = stream(self.connection, **arguments)
-                if hasattr(manager, "__aenter__"):
-                    items = await stack.enter_async_context(manager)
-                    streamed = [item async for item in items]
-                else:
-                    streamed = list(stack.enter_context(manager))
-                check(streamed, hint, "stream_" + name)
-                assert streamed == value, name
+            await aw(value.close())
+        if (stream := self.streams.get(name)) is not None:
+            assert same(await aw(stream(self.connection, **arguments)), value), name
             self.calls.append("stream_" + name)
         if not self.in_transaction:
-            await postgres.aw(self.connection.commit())
+            await aw(self.connection.commit())
         self.calls.append(name)
         return value
 
 
-@contextmanager
-def sqlite_database(schema: str) -> Iterator[URL]:
-    with tempfile.TemporaryDirectory() as temp:
-        path = Path(temp) / "audit.sqlite"
-        connection = sqlite3.connect(path)
-        try:
-            connection.executescript(schema)
-        finally:
-            connection.close()
-        yield sqlalchemy.URL.create("sqlite", database=str(path))
-
-
-async def exercise(row: dict[str, str], url: URL, profile: Path) -> list[str]:
+async def exercise(row: dict[str, str], server: str, url: URL, profile: Path) -> list[str]:
     backend, mode = profile.name.split("_")
-    engine = row["engine"]
-    sync = {
-        "mysql": "mysql+pymysql",
-        "sqlite": "sqlite",
-        "postgresql": "postgresql+psycopg",
-    }
-    asynchronous = {
-        "mysql": "mysql+asyncmy",
-        "sqlite": "sqlite+aiosqlite",
-        "postgresql": "postgresql+asyncpg",
-    }
-    async with AsyncExitStack() as stack:
-        reference = sqlalchemy.create_engine(url.set(drivername=sync[engine]))
-        stack.callback(reference.dispose)
-        connection: Any
-        if backend == "sqlalchemy":
-            if mode == "async":
-                async_engine = create_async_engine(url.set(drivername=asynchronous[engine]))
-                stack.push_async_callback(async_engine.dispose)
-                connection = await stack.enter_async_context(async_engine.connect())
-            else:
-                connection = stack.enter_context(reference.connect())
-        elif backend == "sqlite3":
-            assert url.database is not None
-            if mode == "async":
-                connection = await stack.enter_async_context(aiosqlite.connect(url.database))
-            else:
-                connection = sqlite3.connect(url.database)
-                stack.callback(connection.close)
-        elif backend == "pymysql":
-            connection = await mysql.connect_async(url) if mode == "async" else mysql.connect(url)
-            stack.callback(connection.close)
-        elif mode == "async":
-            connection = await stack.enter_async_context(await psycopg.AsyncConnection.connect(postgres.conninfo(url)))
-        else:
-            connection = stack.enter_context(psycopg.connect(postgres.conninfo(url)))
-        queries = Queries(connection, reference, profile)
-        await getattr(scenarios, row["scenario"])(queries)
-        return queries.calls
+    engine, is_async = row["engine"], mode == "async"
+    # We call a profile as we call the golden case of its options, on its backend's first driver.
+    case = GoldenCase(profile.name, row["repository"], engine, {"backend": backend, "async": is_async})
+    target = Target(case, DRIVERS[engine, backend, is_async][0], server)
+    reference = sqlalchemy.create_engine(url)
+    try:
+        async with connect(target, url) as session:
+            queries = Queries(session.connection, reference, profile)
+            await getattr(scenarios, row["scenario"])(queries)
+            return queries.calls
+    finally:
+        reference.dispose()
 
 
 def main() -> None:
@@ -332,26 +281,17 @@ def main() -> None:
         ]
     if len(rows) <= 0:
         parser.error("no recorded workload matches that project and server")
-    servers: dict[str, Callable[[], AbstractContextManager[URL | None]]] = {
-        "sqlite": partial(nullcontext, None),
-        "mysql": mysql.server,
-        "mariadb": partial(mysql.server, "mariadb:11.4"),
-        "postgresql": postgres.server,
-    }
-    runtime = mysql if engine == "mysql" else postgres
     WORK.mkdir(parents=True, exist_ok=True)
-    with servers[args.server]() as server:
-        version = sqlite3.sqlite_version if engine == "sqlite" else runtime.version(server)
-        if engine == "mysql" and (("mariadb" in version.lower()) != (args.server == "mariadb")):
-            parser.error(f"expected {args.server}, connected to {version}")
+    with servers.started(args.server) as (server,):
+        version = sqlite3.sqlite_version if engine == "sqlite" else servers.version(server)
         print(f"{args.server} {version}", flush=True)
         for row in rows:
             repository = checkout(row, args.sources)
             with tempfile.TemporaryDirectory(dir=WORK) as temp:
                 profiles, ddl = generate(row, repository, Path(temp), args.sqlc.resolve(), args.wasm.resolve())
                 for profile in sorted(profiles.iterdir()):
-                    with sqlite_database(ddl) if engine == "sqlite" else runtime.database(server, ddl) as url:
-                        calls = asyncio.run(exercise(row, url, profile))
+                    with servers.database(server, ddl) as url:
+                        calls = asyncio.run(exercise(row, args.server, url, profile))
                     print(
                         row["repository"],
                         row["scenario"],

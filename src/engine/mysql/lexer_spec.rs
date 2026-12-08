@@ -50,11 +50,11 @@ fn only_an_executable_comment_makes_a_projection_unknown() {
             format!("SELECT 1 -- {marker}"),
             format!("SELECT `{marker}`"),
         ] {
-            assert!(!engine.words(&sql).is_empty(), "{sql}");
+            assert!(!engine.tokens(&sql).is_empty(), "{sql}");
         }
         assert!(
             engine
-                .words(&format!("SELECT {marker} DISTINCT */ id FROM t"))
+                .tokens(&format!("SELECT {marker} DISTINCT */ id FROM t"))
                 .is_empty()
         );
     }

@@ -25,8 +25,8 @@ commands:
           gate fail, when an endtoend request stops generating (unless
           --allow-regressions), or when verify fails on what would change (with
           --mutants also its planted bugs), which also rewrites docs/typemap.md and
-          tests/python/exercised.tsv to match (needs docker, or
-          SQLC_TEST_DATABASE_URL and SQLC_TEST_MYSQL_URL)
+          tests/python/unexercised.tsv to match (needs docker, or the
+          SQLC_TEST_<SERVER>_URL of verify)
   capture [--sqlc-bin PATH] [--check]
           re-capture tests/sqlc/endtoend and tests/sqlc/examples/*.json with the
           sqlc .prototools pins (downloaded, or the binary at PATH; takes
@@ -34,15 +34,16 @@ commands:
           Then run the WASM plugin under that sqlc and fail unless it keeps the
           wire contract (it writes exactly each example's golden cases;
           options, paths, errors). Needs uv, git, go, network, and docker or
-          POSTGRESQL_SERVER_URI
+          SQLC_TEST_POSTGRESQL_URL naming a server of the PostgreSQL version
+          sqlc's tests pin
   verify [--mutants] [--check]
-          prove what the generator emits against PostgreSQL and MySQL (docker,
-          or SQLC_TEST_DATABASE_URL and SQLC_TEST_MYSQL_URL) and SQLite, on the
-          oldest and the newest supported Python, and rewrite docs/typemap.md
-          and tests/python/exercised.tsv. Sweeps again only
-          what changed since target/sweep/. With --mutants also plant bugs
-          that must each be caught; with --check fail instead of writing a
-          document that would change
+          prove what the generator emits against PostgreSQL, MySQL and MariaDB
+          (docker, or SQLC_TEST_<SERVER>_URL for POSTGRESQL, MYSQL and
+          MARIADB) and SQLite, on the oldest and the newest supported Python,
+          and rewrite docs/typemap.md and tests/python/unexercised.tsv. Sweeps
+          again only what changed since target/sweep/. With --mutants also
+          plant bugs that must each be caught; with --check fail instead of
+          writing a document that would change
   generate REQUEST OPTIONS [OUT]
           run the plugin on a request as JSON (tests/sqlc/...) with OPTIONS as
           JSON, printing each file or writing them into OUT

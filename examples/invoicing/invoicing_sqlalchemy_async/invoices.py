@@ -20,6 +20,21 @@ if typing.TYPE_CHECKING:
     import psycopg
 
 
+def _checked_array(
+    value: object, dimensions: int, *, list_leaves: bool = False
+) -> list[Any]:
+    if isinstance(value, list):
+        items = typing.cast("list[object]", value)
+        if dimensions != 1:
+            for child in items:
+                _checked_array(child, dimensions - 1, list_leaves=list_leaves)
+            return items
+        if list_leaves or len(items) <= 0 or not isinstance(items[0], list):
+            return items
+    message = "PostgreSQL returned an array with a different number of dimensions than declared"
+    raise TypeError(message)
+
+
 async def _register_types(connection: AsyncConnection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast(
@@ -27,10 +42,12 @@ async def _register_types(connection: AsyncConnection, *names: str) -> None:
             (await connection.get_raw_connection()).driver_connection,
         )
         for name in names:
-            if driver.adapters.types.get(name.rpartition(".")[2]) is None:
+            registered = driver.adapters.types.get(name)
+            if registered is None or registered.regtype != name:
                 info = await TypeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
+                info.regtype = name
                 info.register(driver)
 
 
@@ -63,6 +80,41 @@ async def create_invoice(
         )
     ).one_or_none()
     return None if row is None else models.Invoice.from_row(row)
+
+
+_CREATE_INVOICES_DUE_ON_RECEIPT: Final = sqlalchemy.text("""INSERT INTO invoices (customer_id, number, issued_on, due_on)
+VALUES (:customer_id, :number, :issued_on, :issued_on)""")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class CreateInvoicesDueOnReceiptParams:
+    customer_id: UUID
+    number: str
+    issued_on: dt.date | None = None
+
+
+async def create_invoices_due_on_receipt(
+    connection: AsyncConnection, rows: Iterable[CreateInvoicesDueOnReceiptParams]
+) -> int:
+    """Invoices due on receipt: each is due the day it is issued. COPY cannot
+    write a value twice, so this INSERT runs as written.
+    """
+    params = [
+        {"customer_id": r.customer_id, "number": r.number, "issued_on": r.issued_on}
+        for r in rows
+    ]
+    if not params:
+        return 0
+    if connection.dialect.supports_sane_multi_rowcount:
+        return (
+            await connection.execute(_CREATE_INVOICES_DUE_ON_RECEIPT, params)
+        ).rowcount
+    count = 0
+    for row in params:
+        count += (
+            await connection.execute(_CREATE_INVOICES_DUE_ON_RECEIPT, row)
+        ).rowcount
+    return count
 
 
 _GET_INVOICE: Final = sqlalchemy.text(
@@ -757,6 +809,52 @@ async def stream_list_invoice_statuses(
 ) -> AsyncGenerator[AsyncIterator[models.InvoiceStatus], None]:
     async with connection.stream(_LIST_INVOICE_STATUSES) as cur:
         yield (models.InvoiceStatus(row[0]) async for row in cur)
+
+
+_LIST_CUSTOMER_INVOICE_STATUSES: Final = sqlalchemy.text("""SELECT ARRAY(
+    SELECT DISTINCT status FROM invoices WHERE customer_id = :customer_id ORDER BY status
+)\\:\\:invoice_status[]""")
+
+
+async def list_customer_invoice_statuses(
+    connection: AsyncConnection, *, customer_id: UUID
+) -> list[models.InvoiceStatus] | None:
+    await _register_types(connection, "invoice_status")
+    value = (
+        await connection.execute(
+            _LIST_CUSTOMER_INVOICE_STATUSES, {"customer_id": customer_id}
+        )
+    ).scalar_one_or_none()
+    return (
+        None
+        if value is None
+        else [models.InvoiceStatus(_v1) for _v1 in _checked_array(value, 1)]
+    )
+
+
+_GET_LEGACY_INVOICE_STATUSES: Final = sqlalchemy.text(
+    "SELECT statuses FROM legacy.invoices WHERE number = :number"
+)
+
+
+async def get_legacy_invoice_statuses(
+    connection: AsyncConnection, *, number: str
+) -> list[models.LegacyInvoiceStatus | None] | None:
+    """The statuses of an invoice of the system we replaced: a type of its own,
+    though named as ours.
+    """
+    await _register_types(connection, "legacy.invoice_status")
+    value = (
+        await connection.execute(_GET_LEGACY_INVOICE_STATUSES, {"number": number})
+    ).scalar_one_or_none()
+    return (
+        None
+        if value is None
+        else [
+            None if _v1 is None else models.LegacyInvoiceStatus(_v1)
+            for _v1 in _checked_array(value, 1)
+        ]
+    )
 
 
 _GET_INVOICES_BATCH: Final = sqlalchemy.text(

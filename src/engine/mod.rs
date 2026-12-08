@@ -25,6 +25,26 @@ pub enum Engine {
     MySql,
 }
 
+/// A token of a statement outside its comments, as the engine's lexer reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Token {
+    pub kind: Kind,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// An identifier or a keyword.
+    Word,
+    /// An identifier in quotes.
+    Quoted,
+    String,
+    Number,
+    Placeholder,
+    /// An operator or punctuation.
+    Symbol,
+}
+
 /// A statement as sqlc wrote it, cut at its placeholders so that a backend can write each in its own style.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sql(pub Vec<Piece>);
@@ -200,7 +220,7 @@ impl Engine {
     /// Whether `sql` is a `MERGE`, as not every driver reports the row count of one.
     pub fn merges(self, sql: &str) -> bool {
         match self {
-            Self::PostgreSql => Self::after(self.words(sql), &["merge", "into"]).is_some(),
+            Self::PostgreSql => Self::after(self.tokens(sql), &["merge", "into"]).is_some(),
             // Neither has `MERGE`.
             Self::Sqlite | Self::MySql => false,
         }
@@ -211,7 +231,7 @@ impl Engine {
     /// INSERT option OVERRIDING SYSTEM VALUE" (https://www.postgresql.org/docs/current/sql-copy.html).
     pub fn overrides_user_value(self, sql: &str) -> bool {
         match self {
-            Self::PostgreSql => Self::after(self.words(sql), &["overriding", "user", "value"]).is_some(),
+            Self::PostgreSql => Self::after(self.tokens(sql), &["overriding", "user", "value"]).is_some(),
             // Neither has the clause.
             Self::Sqlite | Self::MySql => false,
         }
@@ -221,7 +241,7 @@ impl Engine {
     /// writes as it returns them, so the count is 0 until every row of a `RETURNING` is read.
     pub fn counts_as_it_returns(self, sql: &str) -> bool {
         match self {
-            Self::Sqlite => Self::after(self.words(sql), &["returning"]).is_some(),
+            Self::Sqlite => Self::after(self.tokens(sql), &["returning"]).is_some(),
             // Both count the rows before they return the first.
             Self::PostgreSql | Self::MySql => false,
         }
@@ -242,44 +262,44 @@ impl Engine {
 
     /// Whether `sql`, a MySQL statement, binds a parameter after its `ON DUPLICATE KEY UPDATE`.
     pub fn binds_on_duplicate(self, sql: &str) -> bool {
-        Self::after(self.code(sql), &["on", "duplicate"]).is_some_and(|words| words.iter().any(|word| word == "?"))
+        Self::after(self.code(sql), &["on", "duplicate"])
+            .is_some_and(|tokens| tokens.iter().any(|token| token.kind == Kind::Placeholder))
     }
 
-    /// What follows the first `phrase` among `words`, ignoring case.
-    fn after(mut words: Vec<String>, phrase: &[&str]) -> Option<Vec<String>> {
-        let is_phrase =
-            |found: &[String]| std::iter::zip(found, phrase).all(|(word, part)| word.eq_ignore_ascii_case(part));
-        let start = words.windows(phrase.len()).position(is_phrase)?;
-        Some(words.split_off(start + phrase.len()))
+    /// What follows the first `phrase` among `tokens`, ignoring case.
+    fn after(mut tokens: Vec<Token>, phrase: &[&str]) -> Option<Vec<Token>> {
+        let is_phrase = |found: &[Token]| {
+            std::iter::zip(found, phrase)
+                .all(|(token, part)| token.kind == Kind::Word && token.text.eq_ignore_ascii_case(part))
+        };
+        let start = tokens.windows(phrase.len()).position(is_phrase)?;
+        Some(tokens.split_off(start + phrase.len()))
     }
 
-    /// The words of `text` whose meaning we may rely on.
-    pub(crate) fn words(self, text: &str) -> Vec<String> {
-        match self {
-            // Executable comments can change a join or projection. Only trust the words when the lexer found none.
-            Self::MySql => mysql::words(&text.chars().collect::<Vec<_>>(), false),
-            Self::PostgreSql => {
-                // PostgreSQL folds unquoted names before it looks them up in the catalog.
-                let mut words = self.code(text);
-                for word in &mut words {
-                    if postgresql::is_identifier(word) {
-                        word.make_ascii_lowercase();
-                    }
-                }
-                words
-            }
-            Self::Sqlite => self.code(text),
+    /// The tokens of `text` whose meaning we may rely on, each name spelled as sqlc's catalog spells it.
+    pub(crate) fn tokens(self, text: &str) -> Vec<Token> {
+        let mut tokens = match self {
+            // Executable comments can change a join or projection. Only trust the tokens when the lexer found none.
+            Self::MySql => mysql::tokens(&text.chars().collect::<Vec<_>>(), false),
+            Self::PostgreSql | Self::Sqlite => self.code(text),
+        };
+        // sqlc folds an unquoted name to lowercase, as PostgreSQL does, and on MySQL a quoted one too, both in its
+        // catalog and where a query names it
+        let folds = |kind: Kind| kind == Kind::Word || (self == Self::MySql && kind == Kind::Quoted);
+        for token in tokens.iter_mut().filter(|token| folds(token.kind)) {
+            token.text.make_ascii_lowercase();
         }
+        tokens
     }
 
-    /// Every word of `text` outside its comments, executable ones too: what we look in for something to refuse, as
+    /// Every token of `text` outside its comments, executable ones too: what we look in for something to refuse, as
     /// what stands outside a comment is code whatever an executable comment adds to it.
-    fn code(self, text: &str) -> Vec<String> {
+    pub(crate) fn code(self, text: &str) -> Vec<Token> {
         let chars: Vec<char> = text.chars().collect();
         match self {
-            Self::PostgreSql => postgresql::words(&chars),
-            Self::Sqlite => sqlite::words(&chars),
-            Self::MySql => mysql::words(&chars, true),
+            Self::PostgreSql => postgresql::tokens(&chars),
+            Self::Sqlite => sqlite::tokens(&chars),
+            Self::MySql => mysql::tokens(&chars, true),
         }
     }
 
@@ -309,17 +329,42 @@ impl Engine {
     }
 }
 
-/// `chars` cut at `placeholders` (each a range and the number of the parameter it binds), named after `params`.
+/// The tokens a lexer scanned of `chars`, each a range of them and its kind.
+fn tokens(chars: &[char], scanned: &[(Range<usize>, Kind)]) -> Vec<Token> {
+    (scanned.iter())
+        .map(|(range, kind)| Token {
+            kind: *kind,
+            text: chars[range.clone()].iter().collect(),
+        })
+        .collect()
+}
+
+/// Where each placeholder among `tokens` stands, and the number of the parameter it binds: `$n` and `?n` bind `n`, and
+/// a bare `?` one past the largest number before it, which on MySQL, where every placeholder is bare, is the next.
+/// sqlc numbers parameters from 1, so a number too large for an `i32` binds none of its, which [`cut`] reports.
+pub(crate) fn placeholders(tokens: &[Token]) -> Vec<(usize, i32)> {
+    let mut largest = 0i32;
+    (tokens.iter().enumerate())
+        .filter(|(_, token)| token.kind == Kind::Placeholder)
+        .map(|(at, token)| {
+            let number = match &token.text[1..] {
+                "" => largest.saturating_add(1),
+                digits => digits.parse().unwrap_or(i32::MAX),
+            };
+            largest = largest.max(number);
+            (at, number)
+        })
+        .collect()
+}
+
+/// `chars` cut at the placeholders among the tokens a lexer `scanned`, named after `params`.
 ///
 /// We fail when the placeholders are not exactly the parameters sqlc reported, as had a lexer taken a placeholder for
 /// text, the driver would still bind there: silently with another parameter's value!
-fn cut(
-    chars: &[char],
-    placeholders: impl Iterator<Item = (Range<usize>, i32)>,
-    params: &[Bind],
-    engine: Engine,
-) -> Result<Sql> {
-    let placeholders: Vec<(Range<usize>, i32)> = placeholders.collect();
+fn cut(chars: &[char], scanned: &[(Range<usize>, Kind)], params: &[Bind], engine: Engine) -> Result<Sql> {
+    let placeholders: Vec<(Range<usize>, i32)> = (placeholders(&tokens(chars, scanned)).into_iter())
+        .map(|(at, number)| (scanned[at].0.clone(), number))
+        .collect();
 
     if let Some(bind) = (params.iter()).find(|bind| !placeholders.iter().any(|(_, found)| *found == bind.number)) {
         bail!(Problem::new(

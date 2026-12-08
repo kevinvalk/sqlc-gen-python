@@ -26,7 +26,7 @@ fn a_backends_coroutines_take_the_connection_of_its_async_library() {
             "psycopg.AsyncConnection[Any]",
         ),
         (Backend::Sqlite3, "sqlite3.Connection", "aiosqlite.Connection"),
-        // The module's own name for `pymysql.Connection`, see `dbapi::prelude`
+        // The module's own name for `pymysql.Connection`, see `pymysql::prelude`
         (Backend::Pymysql, "_Connection", "asyncmy.Connection"),
     ] {
         assert_eq!(connection(backend, false), sync);
@@ -108,4 +108,20 @@ fn sqlalchemy_streams_on_a_server_side_cursor_sync_and_async() {
         "async with connection.stream(_GET_AUTHOR, {\"result\": result}) as cur:\n    \
          yield (row[0] async for row in cur)"
     );
+}
+
+#[test]
+fn a_type_psycopg_holds_under_our_name_is_ours_only_when_it_shows_that_name() {
+    // psycopg keys a type by its bare name too, so `other.mood` registered first would hide the default schema's
+    // `mood`, and by the name PostgreSQL shows, which on a search path holding `other` would never be `other.mood`
+    for (backend, driver) in [(Backend::Psycopg, "connection"), (Backend::SqlAlchemy, "driver")] {
+        let register = crate::python::unparse_stmt(&backend.register_types(false));
+        for line in [
+            &format!("registered = {driver}.adapters.types.get(name)"),
+            "if registered is None or registered.regtype != name:",
+            "info.regtype = name",
+        ] {
+            assert!(register.contains(line), "{line}: {register}");
+        }
+    }
 }

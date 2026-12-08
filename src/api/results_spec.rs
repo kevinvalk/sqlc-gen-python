@@ -360,15 +360,19 @@ fn a_count_is_an_int_on_every_engine_and_any_other_call_asks_for_a_cast() {
             })
             .collect();
         assert_eq!(annotations, ["int", "int"], "{engine}");
+        // sqlc says only that it is a call, so we name the function its alias hides
         let summed = on(
             engine,
             plugin::Query {
-                columns: vec![call("sum")],
-                ..query(":one", "SELECT sum(id) FROM authors")
+                columns: vec![call("total")],
+                ..query(":one", "SELECT sum(id) AS total FROM authors")
             },
         )
         .unwrap_err();
-        assert!(format!("{summed:#}").contains("is a function's result"), "{engine}");
+        assert!(
+            format!("{summed:#}").contains(r#"column "total" is the result of sum()"#),
+            "{engine}: {summed:#}"
+        );
     }
 }
 

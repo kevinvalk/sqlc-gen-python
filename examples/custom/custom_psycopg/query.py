@@ -92,3 +92,23 @@ def add_preset(
                 return None
             case _:
                 raise models.MultipleRowsError
+
+
+_GET_DEVICE_BY_SIGN_IN: Final = (
+    "SELECT id, ip, location, budget, sign_in FROM devices WHERE sign_in = $1"
+)
+
+
+def get_device_by_sign_in(
+    connection: psycopg.Connection[Any], *, sign_in: models.SignIn
+) -> models.Machine | None:
+    """Devices share a way to sign in: more than one match is an error, never a guess."""
+    with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
+        cur.execute(_GET_DEVICE_BY_SIGN_IN, (sign_in,))
+        match cur.fetchmany(2):
+            case [row]:
+                return models.Machine.from_row(row)
+            case []:
+                return None
+            case _:
+                raise models.MultipleRowsError

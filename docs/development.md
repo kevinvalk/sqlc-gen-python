@@ -3,7 +3,7 @@
 ```sh
 cargo test                    # Rust only: the examples byte for byte, and the rules every output must hold
 cargo xtask check             # also ruff, pyright strict and mypy strict over every generated package
-cargo xtask verify            # also runs the generated code on PostgreSQL, MySQL and SQLite
+cargo xtask verify            # also runs the generated code on PostgreSQL, MySQL, MariaDB and SQLite
 cargo xtask bless             # accepts changed output, once verify passes on it
 cargo xtask capture --check   # the pinned sqlc still sends what tests/sqlc/ holds, and runs the WASM under it
 cargo wasm                    # builds the plugin

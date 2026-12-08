@@ -22,10 +22,10 @@ import sqlalchemy
 from psycopg.types import TypeInfo
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import postgres
+import servers
 from examples import EXAMPLES
-from pgvalues import Pg, json_type, sqlalchemy_type, tables
-from postgres import EXTENSIONS, aw, database
+from pgvalues import EXTENSIONS, Pg, json_type, sqlalchemy_type, tables
+from servers import aw, database
 from suite.deep import failure, strip_none
 from typemap_probe import Probe, Section, describe, raised, short, versions
 
@@ -146,7 +146,7 @@ def probe(server: sqlalchemy.URL) -> Section:
             asyncio.run(_drive(url, driver, probes))
 
         # Only the server's major version, so that a patch release of the image does not change the document.
-        major = postgres.version(server).split(".", maxsplit=1)[0]
+        major = servers.version(server).split(".", maxsplit=1)[0]
         return Section(
             "PostgreSQL",
             f"PostgreSQL {major}, session TimeZone {TIMEZONE}, with {versions('psycopg', 'asyncpg')}",
