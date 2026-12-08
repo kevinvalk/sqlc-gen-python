@@ -18,6 +18,21 @@ SELECT status FROM invoices WHERE id = $1;
 -- name: GetInvoiceDueDate :one
 SELECT due_on FROM invoices WHERE id = $1;
 
+-- name: GetInvoiceDocument :one
+-- An invoice with its lines, payments and customer in one row, each a row of
+-- its table and so its model: an array of a table's row type, once cast.
+SELECT
+    invoices.number,
+    ARRAY(
+        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+    )::line_items[] AS lines,
+    ARRAY(
+        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at
+    )::billing.payments[] AS payments,
+    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)::customers[] AS customers
+FROM invoices
+WHERE invoices.id = $1;
+
 -- name: GetInvoiceWithCustomer :one
 SELECT sqlc.embed(invoices), sqlc.embed(customers)
 FROM invoices JOIN customers ON customers.id = invoices.customer_id

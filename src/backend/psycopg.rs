@@ -3,11 +3,11 @@ use ruff_python_ast as ast;
 use super::dbapi::{Driver, Flavor};
 use crate::api::models::Field;
 use crate::python::vocabulary::{
-    ANY, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, REGISTERED, TUPLE, TUPLE_ROW,
-    TYPE_INFO,
+    ANY, COMPOSITE_INFO, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, REGISTER_COMPOSITE,
+    REGISTER_COMPOSITES, REGISTER_TYPES, REGISTERED, Symbol, TUPLE, TUPLE_ROW, TYPE_INFO, VALUES,
 };
 use crate::python::{
-    Expression, Json, Type, assign, assign_to, each, ellipsis, expression, for_, if_, keyword, raise, string,
+    Expression, Json, Type, assign, assign_to, each, ellipsis, expression, for_, if_, keyword, lambda, raise, string,
 };
 
 /// We run each statement on a raw cursor, as it takes PostgreSQL's own `$N` placeholders as sqlc writes them, and ask
@@ -101,24 +101,50 @@ fn bind(parameter: &Field, value: ast::Expr) -> ast::Expr {
     parameter.ty.bind(value, wrapper)
 }
 
+/// What psycopg registers a type as, and the function of generated code that does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Registration {
+    /// The element of an array, which it then loads as a list
+    /// (https://www.psycopg.org/psycopg3/docs/api/types.html#psycopg.types.TypeInfo.register).
+    Array,
+    /// A table's or view's row type, which it then loads as a tuple of its columns, each by its own type, where
+    /// registered as only a type it loads as text (https://www.psycopg.org/psycopg3/docs/basic/pgtypes.html#composite-types-casting).
+    Row,
+}
+
+impl Registration {
+    pub fn function(self) -> Symbol {
+        match self {
+            Self::Array => REGISTER_TYPES,
+            Self::Row => REGISTER_COMPOSITES,
+        }
+    }
+}
+
 /// `for name in names: ...`, registering each type of `names` that the psycopg connection `driver` has no loader for
-/// yet. We fetch it from the catalog, after which psycopg loads an array of it as a list
-/// (https://www.psycopg.org/psycopg3/docs/api/types.html#psycopg.types.TypeInfo.register).
+/// yet, as `registration` says. We fetch it from the catalog first.
 ///
 /// psycopg keys a registered type by its bare name, which a type of the same name in another schema may hold, and by
 /// its `regtype`, the name PostgreSQL shows it by, which leaves out a schema on the search path. So we set `regtype` to
 /// the `name` PostgreSQL just resolved, and take a registered type as ours only where its `regtype` is that name.
-pub fn register_types(driver: ast::Expr, asynchronous: bool) -> ast::Stmt {
+pub fn register_types(driver: ast::Expr, registration: Registration, asynchronous: bool) -> ast::Stmt {
     let registered = driver
         .clone()
         .attr("adapters")
         .attr("types")
         .attr("get")
         .call([NAME.into()]);
-    let fetched = TYPE_INFO
-        .attr("fetch")
-        .call([driver.clone(), NAME.into()])
-        .awaited(asynchronous);
+    let (info, register) = match registration {
+        Registration::Array => (TYPE_INFO, INFO.attr("register").call([driver.clone()])),
+        // We read a row by position, as psycopg's default factory is a namedtuple of the column names, which raises
+        // for a column named as a keyword (`from`). A class there would also become how psycopg dumps all of its
+        // instances on the connection.
+        Registration::Row => (
+            COMPOSITE_INFO,
+            REGISTER_COMPOSITE.call([INFO.into(), driver.clone(), lambda(VALUES, VALUES)]),
+        ),
+    };
+    let fetched = info.attr("fetch").call([driver, NAME.into()]).awaited(asynchronous);
     let unregistered = (REGISTERED.absent()).or(REGISTERED.attr("regtype").compare(ast::CmpOp::NotEq, NAME));
     for_(
         each(NAME, NAMES),
@@ -130,7 +156,7 @@ pub fn register_types(driver: ast::Expr, asynchronous: bool) -> ast::Stmt {
                     assign(INFO, fetched),
                     if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
                     assign_to(INFO.attr("regtype"), NAME),
-                    expression(INFO.attr("register").call([driver])),
+                    expression(register),
                 ],
             ),
         ],

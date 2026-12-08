@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 import psycopg
 import sqlalchemy
 from hypothesis import strategies as st
+from psycopg.types.composite import CompositeInfo, register_composite
 from psycopg.types.json import Json as PgJson
 from psycopg.types.json import Jsonb
 from psycopg.types.range import Range as PgRange
@@ -198,7 +199,10 @@ class Call:
                     # On the cursor alone, as registering on the connection would do for the generated call what it
                     # has to do itself
                     for info in types:
-                        info.register(cursor)
+                        if isinstance(info, CompositeInfo):
+                            register_composite(info, cursor, lambda *values: values)
+                        else:
+                            info.register(cursor)
                     if self.query["cmd"] == ":copyfrom":
                         cursor.executemany(self.query["text"], positional)
                         runs.append(cursor.rowcount)
@@ -247,6 +251,9 @@ def plain(value: object) -> object:
         return value.value
     if isinstance(value, list):
         return [plain(item) for item in value]
+    # A model of a row type read in a column, which psycopg reads as a tuple of its columns
+    if not isinstance(value, (type, postgresql.Range)) and record_fields(value) is not None:
+        return flat(value)
 
     # A range, SQLAlchemy's or psycopg's, becomes what makes it equal.
     if isinstance(value, (postgresql.Range, PgRange)):

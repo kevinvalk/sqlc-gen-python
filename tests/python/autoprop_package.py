@@ -17,6 +17,7 @@ from hypothesis import HealthCheck, Phase, given, settings
 from hypothesis import strategies as st
 from psycopg import sql as pgsql
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from autoprop_calls import calls, driver
@@ -146,7 +147,23 @@ class Sweep:
                     for schema in request["catalog"]["schemas"]
                     for enum in schema.get("enums", [])
                 ]
-                found = (TypeInfo.fetch(driver(connection), name) for name in names)
+                found = [TypeInfo.fetch(driver(connection), name) for name in names]
+                # A table's row type a query reads, which psycopg loads as text until registered as a composite
+                tables_by_name = {
+                    (schema["name"], table["rel"]["name"])
+                    for schema in request["catalog"]["schemas"]
+                    for table in schema.get("tables", [])
+                }
+                default = request["catalog"].get("default_schema", "public")
+                rows = {
+                    (column["type"].get("schema") or default, column["type"]["name"])
+                    for query in request["queries"]
+                    for column in query.get("columns", [])
+                }
+                found += [
+                    CompositeInfo.fetch(driver(connection), pgsql.Identifier(*row))
+                    for row in sorted(rows & tables_by_name)
+                ]
                 self.types = [info for info in found if info is not None]
                 ordered = ORDERED_INVOICE_QUERIES if target.request.name == "invoicing.json" else set()
                 self.calls = [

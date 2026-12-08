@@ -27,7 +27,7 @@ fn a_single_column_is_returned_bare() {
         array_dims: 0,
         optional: false,
         collects_nulls: false,
-        registered_type: None,
+        registered: Vec::new(),
     };
     assert_eq!(
         returning(":one", vec![column("id", "int8", true)]),
@@ -187,6 +187,34 @@ fn a_column_after_an_embed_is_read_at_its_place_in_the_statements_list() {
 }
 
 #[test]
+fn an_embed_of_a_table_whose_name_the_statement_gives_another_is_an_error() {
+    // sqlc embeds the table `authors` and lists the four columns of the view the alias stands for
+    let embed = plugin::Column {
+        name: "authors".into(),
+        embed_table: Some(plugin::Identifier {
+            name: "authors".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    for text in [
+        "SELECT authors.id, authors.name, authors.bio, authors.books, 5::integer AS total \
+         FROM author_overview AS authors",
+        "WITH authors AS (SELECT id, name, bio, books FROM author_overview) \
+         SELECT authors.id, authors.name, authors.bio, authors.books, 5::integer AS total FROM authors",
+    ] {
+        let error = error(plugin::Query {
+            columns: vec![embed.clone(), column("total", "int4", true)],
+            ..query(":one", text)
+        });
+        assert!(
+            error.contains("sqlc lists the columns of the one and reads them as the other's"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn a_list_that_is_not_read_leaves_every_column_optional() {
     // We do not know which item is which column, so trusting sqlc's NOT NULL of any would be a guess
     let query = resolve(plugin::Query {
@@ -222,7 +250,7 @@ fn an_ungrouped_aggregate_is_optional_though_sqlc_reports_its_cast_not_null() {
         array_dims: 0,
         optional,
         collects_nulls: false,
-        registered_type: None,
+        registered: Vec::new(),
     };
     // One row, whose value is NULL of no rows.
     assert_eq!(
@@ -434,4 +462,42 @@ fn a_model_without_the_fields_of_its_problems_stands_for_no_row() {
     let api = crate::api::resolve(&request("postgresql", schemas, vec![list_places]), &config).unwrap();
     assert_eq!(model_names(&api), Vec::<&str>::new());
     assert!(api.modules[0].queries[0].row().is_some());
+}
+
+#[test]
+fn an_array_cast_to_a_tables_row_type_is_a_list_of_its_model() {
+    // `ARRAY(SELECT authors FROM authors)::authors[]`, which sqlc types by its cast alone
+    let rows = plugin::Column {
+        is_array: true,
+        array_dims: 1,
+        ..column("authors", "authors", true)
+    };
+    let query = resolve(plugin::Query {
+        columns: vec![rows.clone()],
+        ..self::query(
+            ":one",
+            "SELECT ARRAY(SELECT authors FROM authors)::authors[] AS authors",
+        )
+    });
+    let Command::One(Shape::Scalar(ty)) = query.command else {
+        panic!("{:?}", query.command)
+    };
+    assert_eq!(ty.element, Type::Record("Author".into()));
+    assert_eq!(ty.describe(crate::python::Scope::Queries), "list[models.Author]");
+    // psycopg loads such a row only once its type is registered as a composite
+    assert_eq!(
+        ty.registered,
+        [crate::api::models::Registered::Composite("authors".into())]
+    );
+
+    // A driver reads one but binds none
+    let error = try_resolve(plugin::Query {
+        params: vec![param(1, rows)],
+        ..self::query(":exec", "SELECT $1::authors[]")
+    })
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("a row of \"authors\", which a driver reads but does not bind"),
+        "{error:#}"
+    );
 }

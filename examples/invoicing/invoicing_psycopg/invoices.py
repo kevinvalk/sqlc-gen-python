@@ -14,6 +14,7 @@ import psycopg
 from invoicing_models import models
 from psycopg.rows import tuple_row
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo, register_composite
 
 
 def _checked_array(
@@ -40,6 +41,17 @@ def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
                 raise LookupError(name)
             info.regtype = name
             info.register(connection)
+
+
+def _register_composites(connection: psycopg.Connection[Any], *names: str) -> None:
+    for name in names:
+        registered = connection.adapters.types.get(name)
+        if registered is None or registered.regtype != name:
+            info = CompositeInfo.fetch(connection, name)
+            if info is None:
+                raise LookupError(name)
+            info.regtype = name
+            register_composite(info, connection, lambda *values: values)
 
 
 _CREATE_INVOICE: Final = """INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
@@ -141,6 +153,59 @@ def get_invoice_due_date(
             case [row]:
                 value: dt.date | None = row[0]
                 return value
+            case []:
+                raise models.NoRowError
+            case _:
+                raise models.MultipleRowsError
+
+
+_GET_INVOICE_DOCUMENT: Final = """SELECT
+    invoices.number,
+    ARRAY(
+        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+    )::line_items[] AS lines,
+    ARRAY(
+        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at
+    )::billing.payments[] AS payments,
+    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)::customers[] AS customers
+FROM invoices
+WHERE invoices.id = $1"""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class GetInvoiceDocumentRow:
+    number: str
+    lines: list[models.LineItem]
+    payments: list[models.BillingPayment]
+    customers: list[models.Customer]
+
+    @classmethod
+    def from_row(cls, row: Sequence[Any]) -> "GetInvoiceDocumentRow":
+        return cls(
+            number=row[0],
+            lines=[models.LineItem.from_row(_v1) for _v1 in _checked_array(row[1], 1)],
+            payments=[
+                models.BillingPayment.from_row(_v1) for _v1 in _checked_array(row[2], 1)
+            ],
+            customers=[
+                models.Customer.from_row(_v1) for _v1 in _checked_array(row[3], 1)
+            ],
+        )
+
+
+def get_invoice_document(
+    connection: psycopg.Connection[Any], *, id: UUID
+) -> GetInvoiceDocumentRow:
+    """An invoice with its lines, payments and customer in one row, each a row of
+    its table and so its model: an array of a table's row type, once cast.
+    """
+    _register_types(connection, "billing.payment_method")
+    _register_composites(connection, "billing.payments", "customers", "line_items")
+    with psycopg.RawCursor(connection, row_factory=tuple_row) as cur:
+        cur.execute(_GET_INVOICE_DOCUMENT, (id,))
+        match cur.fetchmany(2):
+            case [row]:
+                return GetInvoiceDocumentRow.from_row(row)
             case []:
                 raise models.NoRowError
             case _:

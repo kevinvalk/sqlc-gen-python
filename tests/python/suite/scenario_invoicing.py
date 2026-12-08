@@ -384,6 +384,21 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     )
     assert debits == [payment]
     assert await api.payments.list_payments_by_methods(methods=[models.BillingPaymentMethod.CARD]) == []
+    # An invoice with the rows of its lines, payments and customer, each its model: the driver loads each column of a
+    # row by its own type, so amounts stay Decimals, and the accepted methods are an enum array within a row.
+    document = await api.invoices.get_invoice_document(id=first.id)
+    customer = await api.customers.get_customer(id=ada.id)
+    printed = await api.line_items.list_line_items(invoice_id=first.id)
+    assert (document.number, document.lines, document.payments, document.customers) == (
+        "2026-0001",
+        printed,
+        [payment],
+        [customer],
+    )
+    assert [str(line.unit_price) for line in document.lines] == [str(line.unit_price) for line in printed]
+    unpaid = await api.invoices.get_invoice_document(id=second.id)
+    assert (unpaid.payments, unpaid.customers) == ([], [customer])
+    await no_row(api, api.invoices.get_invoice_document(id=uuid4()))
     # What stands left of a RIGHT JOIN is None for a customer without payments, though sqlc says NOT NULL.
     paid_by = await api.payments.list_customer_payments()
     assert [(row.name, row.number, row.amount) for row in paid_by] == [

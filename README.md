@@ -93,6 +93,8 @@ Choose at most one of `models.module`, `models.only: true` and `models.omit_unus
 
 A query selecting one column returns that column’s value per row. Selecting all of a table’s columns in order can return its model. Other multi-column results get a `<Query>Row`. Nullable parameters default to `None`.
 
+On PostgreSQL, a column can hold rows of a table or view, each its model: cast an array of its rows to the row type, as in `ARRAY(SELECT line_items FROM line_items WHERE invoice_id = invoices.id)::line_items[] AS lines`, a `list[models.LineItem]`. So one query reads an invoice with its lines, and each line's amounts stay `Decimal`. A `:one` of such arrays alone, without a `FROM`, always has its row, so it returns that row and never `None`.
+
 | sqlc command                          | Python result                                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `:one`                                | One row, or `None` when absent. A second row raises. Set `raise_on_none` to raise on a missing row too. |

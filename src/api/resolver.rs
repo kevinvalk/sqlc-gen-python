@@ -7,7 +7,7 @@ use heck::ToUpperCamelCase;
 
 use super::Problems;
 use super::inflection::singular;
-use super::models::{Field, FieldType};
+use super::models::{Field, FieldType, Registered};
 use super::names::{Binding, Repeats, names};
 use crate::config::{Config, Override};
 use crate::engine::Engine;
@@ -192,8 +192,19 @@ impl<'a> Resolver<'a> {
             what,
             names(&spellings, Repeats::Forbidden, Binding::Field, self.config.records),
         );
+        let field = |name, column| {
+            let field = self.field(name, column, &sqlc_typing::Column::default())?;
+            // TODO: We might want a model of rows of another, which needs the other defined first or named as a string.
+            if let Type::Record(_) = field.ty.element {
+                bail!(Problem::new(
+                    format!("column \"{}\" holds rows of a table", field.name),
+                    "select them in a query, with a cast to the table's row type"
+                ));
+            }
+            Ok(field)
+        };
         (names.unwrap_or_default().into_iter().zip(columns))
-            .filter_map(|(name, column)| problems.take(what, self.field(name, column, &sqlc_typing::Column::default())))
+            .filter_map(|(name, column)| problems.take(what, field(name, column)))
             .collect()
     }
 
@@ -321,6 +332,16 @@ impl<'a> Resolver<'a> {
                     }
                 }
             }
+            (None, None) if let Some((schema, table)) = self.row_type(&data_type) => {
+                if parameter.is_some() {
+                    bail!(Problem::new(
+                        format!("{what} is a row of \"{data_type}\", which a driver reads but does not bind"),
+                        "take its columns as parameters of their own"
+                    ));
+                }
+                let name = table.rel.as_ref().map_or("", |relation| relation.name.as_str());
+                Type::Record(self.model_name(schema, name))
+            }
             (None, None) => {
                 // Composites have no verified mapping, even when their name matches a builtin or extension type.
                 let Some(element) = mapped() else {
@@ -362,9 +383,21 @@ impl<'a> Resolver<'a> {
             return self.unknown(column, Problem::new(problem, ""));
         }
 
+        let registered = match (&element, self.row_type(&data_type)) {
+            // psycopg loads each column of a row by its own type, so an array in it needs its type registered too
+            (Type::Record(_), Some((_, table))) => std::iter::once(Registered::Composite(data_type.clone()))
+                .chain(table.columns.iter().filter_map(|column| {
+                    let data_type = column.data_type();
+                    (column.array_dims > 0 && self.engine.is_registered(&data_type))
+                        .then_some(Registered::Type(data_type))
+                }))
+                .collect(),
+            _ if array_dims > 0 && self.engine.is_registered(&data_type) => vec![Registered::Type(data_type)],
+            _ => Vec::new(),
+        };
         Ok(FieldType {
             collects_nulls: facts.nullable_elements(self.engine, array_dims),
-            registered_type: (array_dims > 0 && self.engine.is_registered(&data_type)).then_some(data_type),
+            registered,
             element,
             array_dims,
             optional,
@@ -389,7 +422,7 @@ impl<'a> Resolver<'a> {
             array_dims: 0,
             optional: !column.not_null,
             collects_nulls: false,
-            registered_type: None,
+            registered: Vec::new(),
         })
     }
 
@@ -401,6 +434,19 @@ impl<'a> Resolver<'a> {
         let (schema, name) = data_type.rsplit_once('.').unwrap_or(("", data_type));
         let schema = self.catalog.schema(schema)?;
         Some((schema, schema.enums.iter().find(|e| e.name == name)?))
+    }
+
+    /// The table or view, and its schema, whose row type `data_type` names: `schema.name`, or bare for the default
+    /// schema. Only on PostgreSQL, where a type of PostgreSQL's own (`line`) is never a table's, whatever its name.
+    fn row_type(&self, data_type: &str) -> Option<(&'a plugin::Schema, &'a plugin::Table)> {
+        if self.engine != Engine::PostgreSql || !self.engine.is_registered(data_type) {
+            return None;
+        }
+        let (schema, name) = data_type.rsplit_once('.').unwrap_or(("", data_type));
+        let schema = self.catalog.schema(schema)?;
+        let table =
+            (schema.tables.iter()).find(|table| table.rel.as_ref().is_some_and(|relation| relation.name == name))?;
+        Some((schema, table))
     }
 
     /// Whether a schema of the catalog declares `data_type`, `schema.name` or bare for the default schema, as an enum

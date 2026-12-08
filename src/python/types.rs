@@ -20,6 +20,9 @@ pub enum Type {
     Converted(Symbol),
     /// An enum class we generate in the models module.
     Enum(String),
+    /// The model of a table or view, read from a row of its row type, which a driver returns as a sequence of its
+    /// columns in their order.
+    Record(String),
     /// We keep the driver's type under an override, as JSON still needs its wrapper and a range its result processor.
     Override {
         annotation: ast::Expr,
@@ -105,8 +108,8 @@ impl Type {
             (Self::Converted(builtin), _) => (*builtin).into(),
             (Self::Json(_), _) => names::OBJECT.into(),
             (Self::Override { annotation, .. } | Self::Library { annotation, .. }, _) => annotation.clone(),
-            (Self::Enum(class), Scope::Models) => name(class),
-            (Self::Enum(class), Scope::Queries) => names::MODELS.attr(class),
+            (Self::Enum(class) | Self::Record(class), Scope::Models) => name(class),
+            (Self::Enum(class) | Self::Record(class), Scope::Queries) => names::MODELS.attr(class),
         }
     }
 

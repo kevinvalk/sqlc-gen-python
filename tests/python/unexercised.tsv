@@ -1145,33 +1145,40 @@ endtoend__vet_disable__request__exact_names		functions swept: 7
 endtoend__vet_disable__request__psycopg		functions swept: 7
 endtoend__vet_disable__request__psycopg_async		functions swept: 7
 endtoend__vet_disable__request__sqlalchemy_async		functions swept: 7
-invoicing_psycopg		functions swept: 90
+invoicing_psycopg		functions swept: 91
 invoicing_psycopg	countdown.countdown	every draw refused
 invoicing_psycopg	countdown.stream_countdown	every draw refused
 invoicing_psycopg	customers.list_vip_customers	no call returned a row
 invoicing_psycopg	customers.stream_list_vip_customers	no call returned a row
-invoicing_psycopg	invoices.list_overdue_invoices	no call returned a row
-invoicing_psycopg_async		functions swept: 90
+invoicing_psycopg	invoices.list_invoices_issued_between	no call returned a row
+invoicing_psycopg	invoices.stream_list_invoices_issued_between	no call returned a row
+invoicing_psycopg	invoices.stream_list_overdue_invoices	no call returned a row
+invoicing_psycopg_async		functions swept: 91
 invoicing_psycopg_async	countdown.countdown	every draw refused
 invoicing_psycopg_async	countdown.stream_countdown	every draw refused
 invoicing_psycopg_async	customers.list_vip_customers	no call returned a row
 invoicing_psycopg_async	customers.stream_list_vip_customers	no call returned a row
-invoicing_psycopg_async	invoices.list_overdue_invoices	no call returned a row
-invoicing_sqlalchemy		functions swept: 90
+invoicing_psycopg_async	invoices.list_invoices_issued_between	no call returned a row
+invoicing_psycopg_async	invoices.stream_list_invoices_issued_between	no call returned a row
+invoicing_psycopg_async	invoices.stream_list_overdue_invoices	no call returned a row
+invoicing_sqlalchemy		functions swept: 91
 invoicing_sqlalchemy	countdown.countdown	every draw refused
 invoicing_sqlalchemy	countdown.stream_countdown	every draw refused
 invoicing_sqlalchemy	customers.list_vip_customers	no call returned a row
 invoicing_sqlalchemy	customers.stream_list_vip_customers	no call returned a row
-invoicing_sqlalchemy	invoices.list_overdue_invoices	no call returned a row
-invoicing_sqlalchemy_async		functions swept: 90
+invoicing_sqlalchemy	invoices.list_invoices_issued_between	no call returned a row
+invoicing_sqlalchemy	invoices.stream_list_invoices_issued_between	no call returned a row
+invoicing_sqlalchemy	invoices.stream_list_overdue_invoices	no call returned a row
+invoicing_sqlalchemy_async		functions swept: 91
 invoicing_sqlalchemy_async	countdown.countdown	every draw refused
 invoicing_sqlalchemy_async	countdown.stream_countdown	every draw refused
 invoicing_sqlalchemy_async	customers.list_vip_customers	no call returned a row
 invoicing_sqlalchemy_async	customers.stream_list_vip_customers	no call returned a row
 invoicing_sqlalchemy_async	invoices.list_invoices_by_ids	no call returned a row
-invoicing_sqlalchemy_async	invoices.list_overdue_invoices	no call returned a row
+invoicing_sqlalchemy_async	invoices.list_invoices_issued_between	no call returned a row
 invoicing_sqlalchemy_async	invoices.stream_list_invoices_by_ids	no call returned a row
 invoicing_sqlalchemy_async	invoices.stream_list_invoices_issued_between	no call returned a row
+invoicing_sqlalchemy_async	invoices.stream_list_overdue_invoices	no call returned a row
 pgtext_psycopg		functions swept: 3
 pgtext_psycopg_async		functions swept: 3
 pgtypes_pydantic		functions swept: 11

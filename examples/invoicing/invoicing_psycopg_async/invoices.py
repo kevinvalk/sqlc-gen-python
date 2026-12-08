@@ -14,6 +14,7 @@ import psycopg
 from invoicing_models import models
 from psycopg.rows import tuple_row
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo, register_composite
 
 
 def _checked_array(
@@ -42,6 +43,19 @@ async def _register_types(
                 raise LookupError(name)
             info.regtype = name
             info.register(connection)
+
+
+async def _register_composites(
+    connection: psycopg.AsyncConnection[Any], *names: str
+) -> None:
+    for name in names:
+        registered = connection.adapters.types.get(name)
+        if registered is None or registered.regtype != name:
+            info = await CompositeInfo.fetch(connection, name)
+            if info is None:
+                raise LookupError(name)
+            info.regtype = name
+            register_composite(info, connection, lambda *values: values)
 
 
 _CREATE_INVOICE: Final = """INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
@@ -156,6 +170,61 @@ async def get_invoice_due_date(
             case [row]:
                 value: dt.date | None = row[0]
                 return value
+            case []:
+                return None
+            case _:
+                raise models.MultipleRowsError
+
+
+_GET_INVOICE_DOCUMENT: Final = """SELECT
+    invoices.number,
+    ARRAY(
+        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+    )::line_items[] AS lines,
+    ARRAY(
+        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at
+    )::billing.payments[] AS payments,
+    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)::customers[] AS customers
+FROM invoices
+WHERE invoices.id = $1"""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class GetInvoiceDocumentRow:
+    number: str
+    lines: list[models.LineItem]
+    payments: list[models.BillingPayment]
+    customers: list[models.Customer]
+
+    @classmethod
+    def from_row(cls, row: Sequence[Any]) -> "GetInvoiceDocumentRow":
+        return cls(
+            number=row[0],
+            lines=[models.LineItem.from_row(_v1) for _v1 in _checked_array(row[1], 1)],
+            payments=[
+                models.BillingPayment.from_row(_v1) for _v1 in _checked_array(row[2], 1)
+            ],
+            customers=[
+                models.Customer.from_row(_v1) for _v1 in _checked_array(row[3], 1)
+            ],
+        )
+
+
+async def get_invoice_document(
+    connection: psycopg.AsyncConnection[Any], *, id: UUID
+) -> GetInvoiceDocumentRow | None:
+    """An invoice with its lines, payments and customer in one row, each a row of
+    its table and so its model: an array of a table's row type, once cast.
+    """
+    await _register_types(connection, "billing.payment_method")
+    await _register_composites(
+        connection, "billing.payments", "customers", "line_items"
+    )
+    async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
+        await cur.execute(_GET_INVOICE_DOCUMENT, (id,))
+        match await cur.fetchmany(2):
+            case [row]:
+                return GetInvoiceDocumentRow.from_row(row)
             case []:
                 return None
             case _:
@@ -843,7 +912,7 @@ _LIST_CUSTOMER_INVOICE_STATUSES: Final = """SELECT ARRAY(
 
 async def list_customer_invoice_statuses(
     connection: psycopg.AsyncConnection[Any], *, customer_id: UUID
-) -> list[models.InvoiceStatus] | None:
+) -> list[models.InvoiceStatus]:
     await _register_types(connection, "invoice_status")
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
         await cur.execute(_LIST_CUSTOMER_INVOICE_STATUSES, (customer_id,))
@@ -851,7 +920,7 @@ async def list_customer_invoice_statuses(
             case [row]:
                 return [models.InvoiceStatus(_v1) for _v1 in _checked_array(row[0], 1)]
             case []:
-                return None
+                raise models.NoRowError
             case _:
                 raise models.MultipleRowsError
 

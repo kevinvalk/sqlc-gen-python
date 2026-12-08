@@ -115,11 +115,26 @@ fn a_type_psycopg_holds_under_our_name_is_ours_only_when_it_shows_that_name() {
     // psycopg keys a type by its bare name too, so `other.mood` registered first would hide the default schema's
     // `mood`, and by the name PostgreSQL shows, which on a search path holding `other` would never be `other.mood`
     for (backend, driver) in [(Backend::Psycopg, "connection"), (Backend::SqlAlchemy, "driver")] {
-        let register = crate::python::unparse_stmt(&backend.register_types(false));
+        let register = crate::python::unparse_stmt(&backend.register_types(super::Registration::Array, false));
         for line in [
             &format!("registered = {driver}.adapters.types.get(name)"),
             "if registered is None or registered.regtype != name:",
             "info.regtype = name",
+        ] {
+            assert!(register.contains(line), "{line}: {register}");
+        }
+    }
+}
+
+#[test]
+fn a_row_type_is_registered_as_a_composite_which_loads_each_column_by_its_type() {
+    for (backend, driver) in [(Backend::Psycopg, "connection"), (Backend::SqlAlchemy, "driver")] {
+        let register = crate::python::unparse_stmt(&backend.register_types(super::Registration::Row, true));
+        for line in [
+            "async def _register_composites(",
+            &format!("info = await CompositeInfo.fetch({driver}, name)"),
+            "info.regtype = name",
+            &format!("register_composite(info, {driver}, lambda *values: values)"),
         ] {
             assert!(register.contains(line), "{line}: {register}");
         }

@@ -92,6 +92,24 @@ pub fn starred(value: impl Into<ast::Expr>) -> ast::Expr {
     .into()
 }
 
+/// `lambda *arguments: body`, the only lambda generated code needs.
+pub fn lambda(arguments: impl AsRef<str>, body: impl Into<ast::Expr>) -> ast::Expr {
+    node!(ast::ExprLambda {
+        parameters: Some(Box::new(node!(ast::Parameters {
+            posonlyargs: thin_vec::ThinVec::new(),
+            args: thin_vec::ThinVec::new(),
+            vararg: Some(Box::new(node!(ast::Parameter {
+                name: identifier(arguments),
+                annotation: None,
+            }))),
+            kwonlyargs: thin_vec::ThinVec::new(),
+            kwarg: None,
+        }))),
+        body: Box::new(body.into()),
+    })
+    .into()
+}
+
 pub fn keyword(name: impl AsRef<str>, value: impl Into<ast::Expr>) -> ast::Keyword {
     node!(ast::Keyword {
         arg: Some(identifier(name)),

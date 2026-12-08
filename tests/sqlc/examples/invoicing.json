@@ -4803,6 +4803,142 @@
       "insert_into_table": null
     },
     {
+      "text": "SELECT\n    invoices.number,\n    ARRAY(\n        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position\n    )::line_items[] AS lines,\n    ARRAY(\n        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at\n    )::billing.payments[] AS payments,\n    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)::customers[] AS customers\nFROM invoices\nWHERE invoices.id = $1",
+      "name": "GetInvoiceDocument",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "number",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "invoices"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "text"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "number",
+          "unsigned": false,
+          "array_dims": 0
+        },
+        {
+          "name": "lines",
+          "not_null": true,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "line_items"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 1
+        },
+        {
+          "name": "payments",
+          "not_null": true,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "billing",
+            "name": "payments"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 1
+        },
+        {
+          "name": "customers",
+          "not_null": true,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "customers"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 1
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "invoices"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "uuid"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "id",
+            "unsigned": false,
+            "array_dims": 0
+          }
+        }
+      ],
+      "comments": [
+        " An invoice with its lines, payments and customer in one row, each a row of",
+        " its table and so its model: an array of a table's row type, once cast."
+      ],
+      "filename": "invoices.sql",
+      "insert_into_table": null
+    },
+    {
       "text": "SELECT invoices.id, invoices.customer_id, invoices.number, invoices.status, invoices.currency, invoices.issued_on, invoices.due_on, invoices.notes, invoices.created_at, invoices.paid_at, customers.id, customers.name, customers.email, customers.tags, customers.preferred_method, customers.accepted_methods, customers.metadata, customers.created_at\nFROM invoices JOIN customers ON customers.id = invoices.customer_id\nWHERE invoices.id = $1",
       "name": "GetInvoiceWithCustomer",
       "cmd": ":one",

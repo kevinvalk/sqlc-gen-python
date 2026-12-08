@@ -992,12 +992,18 @@ fn a_postgresql_set_returning_function_can_remove_an_aggregate_row() {
 }
 
 #[test]
-fn exists_is_one_row_only_of_no_table_and_unfiltered() {
+fn exists_or_array_is_one_row_only_of_no_table_and_unfiltered() {
     check(
         Engine::PostgreSql,
         &[
             ("SELECT EXISTS (SELECT 1 FROM t) AS found", "value | one"),
             ("SELECT NOT EXISTS (SELECT 1 FROM t)", "value | one"),
+            (
+                "SELECT ARRAY(SELECT t FROM t)::t[] AS rows, EXISTS (SELECT 1 FROM u)",
+                "value+elements value | one",
+            ),
+            ("SELECT ARRAY(SELECT t FROM t) || app.series()", "null"),
+            ("SELECT ARRAY(SELECT t FROM t) FROM u", "value+elements"),
             (
                 "SELECT EXISTS (SELECT 1 FROM u WHERE u.t = t.id) FROM t WHERE t.id = $1",
                 "value",
@@ -1436,5 +1442,25 @@ fn a_row_of_no_rows_has_no_table_where_a_column_may_stand_beside_an_aggregate() 
             "SELECT a.id, max(b.id) FROM a JOIN b ON x GROUP BY a.id"
         ),
         ["a", "b"]
+    );
+}
+
+#[test]
+fn the_name_of_a_table_that_is_no_column_is_its_whole_row_null_only_beside_an_outer_join() {
+    check(
+        Engine::PostgreSql,
+        &[
+            ("SELECT ARRAY(SELECT u FROM u)::u[] AS rows FROM t", "value+elements"),
+            (
+                "SELECT ARRAY(SELECT r FROM u AS r)::u[] AS rows FROM t",
+                "value+elements",
+            ),
+            (
+                "SELECT ARRAY(SELECT u FROM t LEFT JOIN u ON u.id = t.id)::u[] AS rows FROM t",
+                "value",
+            ),
+            // Its alias hides the table's own name
+            ("SELECT ARRAY(SELECT u FROM u AS r)::u[] AS rows FROM t", "value"),
+        ],
     );
 }

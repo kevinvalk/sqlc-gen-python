@@ -12,6 +12,7 @@ from uuid import UUID
 
 import sqlalchemy
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo, register_composite
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from . import models
@@ -49,6 +50,22 @@ async def _register_types(connection: AsyncConnection, *names: str) -> None:
                     raise LookupError(name)
                 info.regtype = name
                 info.register(driver)
+
+
+async def _register_composites(connection: AsyncConnection, *names: str) -> None:
+    if connection.dialect.driver == "psycopg":
+        driver = typing.cast(
+            "psycopg.AsyncConnection[Any]",
+            (await connection.get_raw_connection()).driver_connection,
+        )
+        for name in names:
+            registered = driver.adapters.types.get(name)
+            if registered is None or registered.regtype != name:
+                info = await CompositeInfo.fetch(driver, name)
+                if info is None:
+                    raise LookupError(name)
+                info.regtype = name
+                register_composite(info, driver, lambda *values: values)
 
 
 _CREATE_INVOICE: Final = sqlalchemy.text("""INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
@@ -155,6 +172,54 @@ async def get_invoice_due_date(
         await connection.execute(_GET_INVOICE_DUE_DATE, {"id": id})
     ).scalar_one_or_none()
     return value
+
+
+_GET_INVOICE_DOCUMENT: Final = sqlalchemy.text("""SELECT
+    invoices.number,
+    ARRAY(
+        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+    )\\:\\:line_items[] AS lines,
+    ARRAY(
+        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at
+    )\\:\\:billing.payments[] AS payments,
+    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)\\:\\:customers[] AS customers
+FROM invoices
+WHERE invoices.id = :id""")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class GetInvoiceDocumentRow:
+    number: str
+    lines: list[models.LineItem]
+    payments: list[models.BillingPayment]
+    customers: list[models.Customer]
+
+    @classmethod
+    def from_row(cls, row: Sequence[Any]) -> "GetInvoiceDocumentRow":
+        return cls(
+            number=row[0],
+            lines=[models.LineItem.from_row(_v1) for _v1 in _checked_array(row[1], 1)],
+            payments=[
+                models.BillingPayment.from_row(_v1) for _v1 in _checked_array(row[2], 1)
+            ],
+            customers=[
+                models.Customer.from_row(_v1) for _v1 in _checked_array(row[3], 1)
+            ],
+        )
+
+
+async def get_invoice_document(
+    connection: AsyncConnection, *, id: UUID
+) -> GetInvoiceDocumentRow | None:
+    """An invoice with its lines, payments and customer in one row, each a row of
+    its table and so its model: an array of a table's row type, once cast.
+    """
+    await _register_types(connection, "billing.payment_method")
+    await _register_composites(
+        connection, "billing.payments", "customers", "line_items"
+    )
+    row = (await connection.execute(_GET_INVOICE_DOCUMENT, {"id": id})).one_or_none()
+    return None if row is None else GetInvoiceDocumentRow.from_row(row)
 
 
 _GET_INVOICE_WITH_CUSTOMER: Final = sqlalchemy.text("""SELECT invoices.id, invoices.customer_id, invoices.number, invoices.status, invoices.currency, invoices.issued_on, invoices.due_on, invoices.notes, invoices.created_at, invoices.paid_at, customers.id, customers.name, customers.email, customers.tags, customers.preferred_method, customers.accepted_methods, customers.metadata, customers.created_at
@@ -818,18 +883,14 @@ _LIST_CUSTOMER_INVOICE_STATUSES: Final = sqlalchemy.text("""SELECT ARRAY(
 
 async def list_customer_invoice_statuses(
     connection: AsyncConnection, *, customer_id: UUID
-) -> list[models.InvoiceStatus] | None:
+) -> list[models.InvoiceStatus]:
     await _register_types(connection, "invoice_status")
     value = (
         await connection.execute(
             _LIST_CUSTOMER_INVOICE_STATUSES, {"customer_id": customer_id}
         )
-    ).scalar_one_or_none()
-    return (
-        None
-        if value is None
-        else [models.InvoiceStatus(_v1) for _v1 in _checked_array(value, 1)]
-    )
+    ).scalar_one()
+    return [models.InvoiceStatus(_v1) for _v1 in _checked_array(value, 1)]
 
 
 _GET_LEGACY_INVOICE_STATUSES: Final = sqlalchemy.text(

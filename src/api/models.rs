@@ -9,7 +9,7 @@ use super::resolver::Resolver;
 use crate::plugin;
 use crate::problem::Problem;
 use crate::python::vocabulary::{
-    CHECKED_ARRAY, LIST, LIST_LEAVES, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, Symbol, TYPING, V,
+    CHECKED_ARRAY, FROM_ROW, LIST, LIST_LEAVES, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, Symbol, TYPING, V,
 };
 use crate::python::{self, Expression, Scope, Type, each, forward, list_of, name, unless_none};
 
@@ -57,9 +57,17 @@ pub struct FieldType {
     pub optional: bool,
     /// PostgreSQL allows NULL leaves unless a SELECT expression proves every element present.
     pub collects_nulls: bool,
-    /// The type, as sqlc names it, that a function registers on the connection before it reads this array, as psycopg
-    /// returns the array's text until it is registered ([`crate::engine::Engine::is_registered`]).
-    pub registered_type: Option<String>,
+    /// What a function registers on the connection before it reads this column, as psycopg returns its text until then.
+    pub registered: Vec<Registered>,
+}
+
+/// A type as sqlc names it, which psycopg loads once it is registered on the connection.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Registered {
+    /// The element type of an array ([`crate::engine::Engine::is_registered`]).
+    Type(String),
+    /// A table's or view's row type, which psycopg loads as a tuple of its columns.
+    Composite(String),
 }
 
 /// The classes of the models module, or those of them `used` names. A table with a problem still becomes a model,
@@ -250,7 +258,7 @@ impl FieldType {
     /// Whether [`Self::read`] converts a value.
     pub fn converts(&self) -> bool {
         self.array_dims > 0
-            || matches!(self.element, Type::Enum(_) | Type::Converted(_))
+            || matches!(self.element, Type::Enum(_) | Type::Converted(_) | Type::Record(_))
             || self.element.converters().is_some()
     }
 
@@ -285,6 +293,8 @@ impl FieldType {
             })
         } else if matches!(self.element, Type::Enum(_) | Type::Converted(_)) {
             required.map_elements(raw, |leaf| self.element.annotation(scope).call([leaf]))
+        } else if let Type::Record(_) = self.element {
+            required.map_elements(raw, |leaf| self.element.annotation(scope).attr(FROM_ROW).call([leaf]))
         } else {
             raw
         };

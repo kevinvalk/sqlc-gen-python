@@ -268,9 +268,9 @@ fn named(query: &Query) -> ast::Expr {
     dict(items)
 }
 
-/// The body of `_register_types` on SQLAlchemy, which registers the types on the psycopg connection under it
-/// ([`super::psycopg::register_types`]). Every other driver loads such an array as a list by itself.
-pub fn register_types(asynchronous: bool) -> ast::Stmt {
+/// The body of `_register_types` or `_register_composites` on SQLAlchemy, which registers the types on the psycopg
+/// connection under it ([`super::psycopg::register_types`]). Every other driver loads such an array or row by itself.
+pub fn register_types(registration: super::psycopg::Registration, asynchronous: bool) -> ast::Stmt {
     let on_psycopg = CONNECTION.attr("dialect").attr("driver").equals(string("psycopg"));
     let (raw, class) = match asynchronous {
         true => (
@@ -286,7 +286,7 @@ pub fn register_types(asynchronous: bool) -> ast::Stmt {
         on_psycopg,
         vec![
             assign(DRIVER, driver),
-            super::psycopg::register_types(DRIVER.into(), asynchronous),
+            super::psycopg::register_types(DRIVER.into(), registration, asynchronous),
         ],
     )
 }

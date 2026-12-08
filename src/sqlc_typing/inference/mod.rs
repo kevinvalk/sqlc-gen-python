@@ -28,6 +28,27 @@ pub(super) fn refine(
         Some(catalog.table(&table.schema, &table.name).map_or(0, |t| t.columns.len()))
     });
     let columns = embed_widths.clone().map(|width| width.unwrap_or(1)).sum();
+    // sqlc embeds the table its argument names, but lists the columns of what that name is in the statement: a CTE or
+    // an alias of another table (`FROM overview AS invoice`). Every column after it then holds another's value. An
+    // embed of a table the catalog lacks is its own error, later.
+    let embeds: Vec<_> = query
+        .columns
+        .iter()
+        .filter_map(|column| column.embed_table.as_ref())
+        .collect();
+    if !embeds.is_empty()
+        && embeds
+            .iter()
+            .all(|table| catalog.table(&table.schema, &table.name).is_some())
+        && select::listed(&tokens, engine).is_some_and(|listed| listed != columns)
+    {
+        bail!(Problem::new(
+            "embeds a table whose name the statement gives to another table or a CTE, so sqlc lists the columns of \
+             the one and reads them as the other's",
+            "give the other an alias of its own, as \"FROM overview AS o\""
+        ));
+    }
+
     let Some(items) = select::result_items(&tokens, engine, columns, catalog) else {
         // IMPORTANT: Nothing tells which column sqlc typed by one operand then, and sqlc reports a cast one no
         // differently, so we cannot take its type for any of them.

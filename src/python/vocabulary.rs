@@ -80,6 +80,8 @@ pub const PYMYSQL: Symbol = Symbol("pymysql");
 pub const SQLALCHEMY: Symbol = Symbol("sqlalchemy");
 pub const TUPLE_ROW: Symbol = Symbol("tuple_row");
 pub const TYPE_INFO: Symbol = Symbol("TypeInfo");
+pub const COMPOSITE_INFO: Symbol = Symbol("CompositeInfo");
+pub const REGISTER_COMPOSITE: Symbol = Symbol("register_composite");
 pub const JSON: Symbol = Symbol("Json");
 pub const JSONB: Symbol = Symbol("Jsonb");
 pub const RANGE: Symbol = Symbol("Range");
@@ -140,6 +142,8 @@ pub(super) const VOCABULARY: [&[Import]; 3] = [
         Import::plain(SQLALCHEMY),
         Import::From("psycopg.rows", TUPLE_ROW),
         Import::From("psycopg.types", TYPE_INFO),
+        Import::From("psycopg.types.composite", COMPOSITE_INFO),
+        Import::From("psycopg.types.composite", REGISTER_COMPOSITE),
         Import::From("psycopg.types.json", JSON),
         Import::From("psycopg.types.json", JSONB),
         Import::From("psycopg.types.range", RANGE),
@@ -235,8 +239,10 @@ pub const ITEMS: Symbol = Symbol("items");
 pub const CHILD: Symbol = Symbol("child");
 pub const MESSAGE: Symbol = Symbol("message");
 
-/// What registers the types a function reads arrays of on the connection, with its parameter and locals.
+/// What registers the types a function reads arrays of on the connection, and the row types it reads, with their
+/// parameter and locals.
 pub const REGISTER_TYPES: Symbol = Symbol("_register_types");
+pub const REGISTER_COMPOSITES: Symbol = Symbol("_register_composites");
 pub const NAMES: Symbol = Symbol("names");
 pub const NAME: Symbol = Symbol("name");
 pub const REGISTERED: Symbol = Symbol("registered");

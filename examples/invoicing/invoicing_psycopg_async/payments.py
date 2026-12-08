@@ -118,7 +118,7 @@ _LIST_INVOICE_PAYMENT_METHODS: Final = """SELECT ARRAY(
 
 async def list_invoice_payment_methods(
     connection: psycopg.AsyncConnection[Any], *, invoice_id: UUID
-) -> list[models.BillingPaymentMethod] | None:
+) -> list[models.BillingPaymentMethod]:
     """An unnamed column: PostgreSQL names it `array`, and sqlc nothing."""
     await _register_types(connection, "billing.payment_method")
     async with psycopg.AsyncRawCursor(connection, row_factory=tuple_row) as cur:
@@ -130,7 +130,7 @@ async def list_invoice_payment_methods(
                     for _v1 in _checked_array(row[0], 1)
                 ]
             case []:
-                return None
+                raise models.NoRowError
             case _:
                 raise models.MultipleRowsError
 

@@ -11,7 +11,7 @@ fn field(element: Type, array_dims: usize, optional: bool) -> FieldType {
         array_dims,
         optional,
         collects_nulls: false,
-        registered_type: None,
+        registered: Vec::new(),
     }
 }
 
@@ -276,7 +276,7 @@ fn an_array_of_a_type_the_function_registers_names_it() {
     (emails.is_array, emails.array_dims) = (true, 1);
     let api = resolve(public(vec![table("customers", vec![emails])]), &ModelConfig::default());
     let ty = &api.models[0].fields[0].ty;
-    assert_eq!(ty.registered_type.as_deref(), Some("public.citext"));
+    assert_eq!(ty.registered, [Registered::Type("public.citext".into())]);
     assert_eq!(ty.describe(crate::python::Scope::Models), "list[str | None]");
 }
 
@@ -521,4 +521,20 @@ fn omit_unused_writes_the_models_and_enums_the_queries_use_and_reports_no_others
 
     let error = error_of(crate::api::resolve(&request, &config(false)));
     assert!(error.contains(r#"table "reviews""#), "{error}");
+}
+
+#[test]
+fn a_view_column_of_rows_of_a_table_is_an_error_in_its_model() {
+    // A model's annotations are read as its class is made, where a model defined after it is no name yet
+    let rows = plugin::Column {
+        is_array: true,
+        array_dims: 1,
+        ..column("lines", "items", true)
+    };
+    let tables = vec![
+        table("items", vec![column("id", "pg_catalog.int8", true)]),
+        table("documents", vec![rows]),
+    ];
+    let error = format!("{:#}", try_resolve(public(tables)).unwrap_err());
+    assert!(error.contains(r#"column "lines" holds rows of a table"#), "{error}");
 }

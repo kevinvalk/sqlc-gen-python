@@ -17,13 +17,13 @@ use anyhow::{Result, bail};
 use ruff_python_ast as ast;
 use serde::Deserialize;
 
+use crate::api::models::Registered;
 use crate::api::queries::{Command, Query, Shape, Takes};
 use crate::engine::Engine;
-use crate::python::vocabulary::{
-    CONNECTION, DATE, DATETIME, DECIMAL, INT, LIST, NAMES, PARAMS, R, REGISTER_TYPES, STR, Symbol,
-};
+use crate::python::vocabulary::{CONNECTION, DATE, DATETIME, DECIMAL, INT, LIST, NAMES, PARAMS, R, STR, Symbol};
 use crate::python::{Expression, Function, Type, expression, name, none, parameter, string};
 use dbapi::Driver;
+use psycopg::Registration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -149,46 +149,55 @@ impl Backend {
         registering(query, asynchronous, body)
     }
 
-    /// What a query module of the backend defines for itself, each only where it reads it: `_register_types` on a
-    /// backend of PostgreSQL, and what its library's stubs need.
+    /// What a query module of the backend defines for itself, each only where it reads it: `_register_types` and
+    /// `_register_composites` on a backend of PostgreSQL, and what its library's stubs need.
     pub fn prelude(self, asynchronous: bool) -> Vec<ast::Stmt> {
         match self {
-            Self::SqlAlchemy | Self::Psycopg => vec![self.register_types(asynchronous)],
+            Self::SqlAlchemy | Self::Psycopg => [Registration::Array, Registration::Row]
+                .map(|registration| self.register_types(registration, asynchronous))
+                .into(),
             Self::Sqlite3 => Vec::new(),
             Self::Pymysql => pymysql::prelude(asynchronous),
         }
     }
 
-    /// `_register_types`, which registers each type it is given on the connection unless it already is, so that psycopg
-    /// loads an array of it as a list.
-    fn register_types(self, asynchronous: bool) -> ast::Stmt {
+    /// `_register_types` or `_register_composites`, which registers each type it is given on the connection unless it
+    /// already is, so that psycopg loads an array of it as a list, or a row of it as a tuple.
+    fn register_types(self, registration: Registration, asynchronous: bool) -> ast::Stmt {
         let body = match self.driver() {
-            None => sqlalchemy::register_types(asynchronous),
-            Some(_) => psycopg::register_types(CONNECTION.into(), asynchronous),
+            None => sqlalchemy::register_types(registration, asynchronous),
+            Some(_) => psycopg::register_types(CONNECTION.into(), registration, asynchronous),
         };
         Function {
             parameters: vec![parameter(CONNECTION, self.connection(asynchronous))],
             vararg: Some(parameter(NAMES, STR)),
             body: vec![body],
             is_async: asynchronous,
-            ..Function::new(REGISTER_TYPES, none())
+            ..Function::new(registration.function(), none())
         }
         .into()
     }
 }
 
-/// `body`, after it registers the types whose arrays the query reads. That has to come first, as a cursor keeps the
-/// types its connection had when it was made.
+/// `body`, after it registers the types whose arrays or rows the query reads. That has to come first, as a cursor
+/// keeps the types its connection had when it was made.
 fn registering(query: &Query, asynchronous: bool, body: Vec<ast::Stmt>) -> Vec<ast::Stmt> {
-    let types: BTreeSet<&str> = (query.columns.iter())
-        .filter_map(|column| column.ty.registered_type.as_deref())
+    let registered: BTreeSet<&Registered> = (query.columns.iter())
+        .flat_map(|column| &column.ty.registered)
         .collect();
-    if types.is_empty() {
-        return body;
-    }
-    let arguments = std::iter::once(CONNECTION.into()).chain(types.into_iter().map(string));
-    let register = expression(REGISTER_TYPES.call(arguments).awaited(asynchronous));
-    std::iter::once(register).chain(body).collect()
+    let calls = [Registration::Array, Registration::Row].map(|registration| {
+        let names: Vec<ast::Expr> = (registered.iter())
+            .filter_map(|registered| match (registered, registration) {
+                (Registered::Type(name), Registration::Array) | (Registered::Composite(name), Registration::Row) => {
+                    Some(string(name))
+                }
+                _ => None,
+            })
+            .collect();
+        let arguments = std::iter::once(CONNECTION.into()).chain(names.iter().cloned());
+        (!names.is_empty()).then(|| expression(registration.function().call(arguments).awaited(asynchronous)))
+    });
+    calls.into_iter().flatten().chain(body).collect()
 }
 
 /// What one run of the query's command returns, or a list of that for a batch of rows. sqlc decides it, except for an

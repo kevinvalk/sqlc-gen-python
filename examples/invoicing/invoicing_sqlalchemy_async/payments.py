@@ -119,19 +119,15 @@ _LIST_INVOICE_PAYMENT_METHODS: Final = sqlalchemy.text("""SELECT ARRAY(
 
 async def list_invoice_payment_methods(
     connection: AsyncConnection, *, invoice_id: UUID
-) -> list[models.BillingPaymentMethod] | None:
+) -> list[models.BillingPaymentMethod]:
     """An unnamed column: PostgreSQL names it `array`, and sqlc nothing."""
     await _register_types(connection, "billing.payment_method")
     value = (
         await connection.execute(
             _LIST_INVOICE_PAYMENT_METHODS, {"invoice_id": invoice_id}
         )
-    ).scalar_one_or_none()
-    return (
-        None
-        if value is None
-        else [models.BillingPaymentMethod(_v1) for _v1 in _checked_array(value, 1)]
-    )
+    ).scalar_one()
+    return [models.BillingPaymentMethod(_v1) for _v1 in _checked_array(value, 1)]
 
 
 _LIST_INVOICE_BALANCES: Final = sqlalchemy.text(

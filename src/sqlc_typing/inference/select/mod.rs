@@ -243,8 +243,8 @@ impl<'a, 't> Branch<'a, 't> {
     }
 }
 
-/// An ungrouped aggregate or an unconditional EXISTS can guarantee a row. An INSERT cannot, as a
-/// BEFORE trigger may skip it and SQLite may ignore a conflict by a constraint on the table.
+/// An ungrouped aggregate, or a list of EXISTS and ARRAY subqueries that reads no table unfiltered, can guarantee a
+/// row. An INSERT cannot, as a BEFORE trigger may skip it and SQLite may ignore a conflict by a constraint on the table.
 pub(super) fn single_row(engine: Engine, tokens: &[Token]) -> bool {
     let aggregates = aggregates(engine);
     let tokens = leveled(tokens);
@@ -255,9 +255,9 @@ pub(super) fn single_row(engine: Engine, tokens: &[Token]) -> bool {
     match (verb(branch), list(branch)) {
         (Some((at, "select")), Some(range)) => {
             let list = &branch[range.clone()];
-            let exists = top(branch, &["from", "where"]).is_none()
+            let subqueries = top(branch, &["from", "where"]).is_none()
                 && (list.split(|&(d, _, t)| d == 0 && t == ",")).all(|item| match item {
-                    [(_, _, exists), (_, _, "("), ..] => is(exists, &["exists"]),
+                    [(_, _, word), (_, _, "("), ..] => is(word, &["exists", "array"]),
                     [(_, _, not), (_, _, exists), (_, _, "("), ..] => is(not, &["not"]) && is(exists, &["exists"]),
                     _ => false,
                 });
@@ -265,7 +265,7 @@ pub(super) fn single_row(engine: Engine, tokens: &[Token]) -> bool {
             // `(SELECT count(*) FROM t) LIMIT 0`
             collapses(&tokens)
                 && collapses(branch)
-                && (exists || aggregated(list, &aggregates))
+                && (subqueries || aggregated(list, &aggregates))
                 && scalar_projection(branch, at, range.end, &aggregates)
         }
         _ => false,
@@ -295,8 +295,8 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
                 && is(
                     name,
                     &[
-                        "select", "as", "in", "exists", "any", "all", "some", "cast", "coalesce", "nullif", "filter",
-                        "over", "by", "where", "from",
+                        "select", "as", "in", "exists", "array", "any", "all", "some", "cast", "coalesce", "nullif",
+                        "filter", "over", "by", "where", "from",
                     ],
                 );
             if !aggregate && is_name(kind) && !syntax {
@@ -309,6 +309,15 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
         at += 1;
     }
     true
+}
+
+/// How many items the statement's result list holds, where it has one list we read.
+pub(super) fn listed(tokens: &[Token], engine: Engine) -> Option<usize> {
+    let branches = branches(&leveled(tokens));
+    let [branch] = branches.as_slice() else {
+        return None;
+    };
+    Some(Branch::read(branch, &aggregates(engine))?.expressions().count())
 }
 
 pub(super) fn present_tables(tokens: &[Token], engine: Engine) -> Vec<String> {

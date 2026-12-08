@@ -12,6 +12,7 @@ from uuid import UUID
 
 import sqlalchemy
 from psycopg.types import TypeInfo
+from psycopg.types.composite import CompositeInfo, register_composite
 
 from . import models
 
@@ -47,6 +48,21 @@ def _register_types(connection: sqlalchemy.Connection, *names: str) -> None:
                     raise LookupError(name)
                 info.regtype = name
                 info.register(driver)
+
+
+def _register_composites(connection: sqlalchemy.Connection, *names: str) -> None:
+    if connection.dialect.driver == "psycopg":
+        driver = typing.cast(
+            "psycopg.Connection[Any]", connection.connection.driver_connection
+        )
+        for name in names:
+            registered = driver.adapters.types.get(name)
+            if registered is None or registered.regtype != name:
+                info = CompositeInfo.fetch(driver, name)
+                if info is None:
+                    raise LookupError(name)
+                info.regtype = name
+                register_composite(info, driver, lambda *values: values)
 
 
 _CREATE_INVOICE: Final = sqlalchemy.text("""INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
@@ -143,6 +159,53 @@ def get_invoice_due_date(
         _GET_INVOICE_DUE_DATE, {"id": id}
     ).scalar_one()
     return value
+
+
+_GET_INVOICE_DOCUMENT: Final = sqlalchemy.text("""SELECT
+    invoices.number,
+    ARRAY(
+        SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+    )\\:\\:line_items[] AS lines,
+    ARRAY(
+        SELECT payments FROM billing.payments WHERE payments.invoice_id = invoices.id ORDER BY received_at
+    )\\:\\:billing.payments[] AS payments,
+    ARRAY(SELECT customers FROM customers WHERE customers.id = invoices.customer_id)\\:\\:customers[] AS customers
+FROM invoices
+WHERE invoices.id = :id""")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class GetInvoiceDocumentRow:
+    number: str
+    lines: list[models.LineItem]
+    payments: list[models.BillingPayment]
+    customers: list[models.Customer]
+
+    @classmethod
+    def from_row(cls, row: Sequence[Any]) -> "GetInvoiceDocumentRow":
+        return cls(
+            number=row[0],
+            lines=[models.LineItem.from_row(_v1) for _v1 in _checked_array(row[1], 1)],
+            payments=[
+                models.BillingPayment.from_row(_v1) for _v1 in _checked_array(row[2], 1)
+            ],
+            customers=[
+                models.Customer.from_row(_v1) for _v1 in _checked_array(row[3], 1)
+            ],
+        )
+
+
+def get_invoice_document(
+    connection: sqlalchemy.Connection, *, id: UUID
+) -> GetInvoiceDocumentRow:
+    """An invoice with its lines, payments and customer in one row, each a row of
+    its table and so its model: an array of a table's row type, once cast.
+    """
+    _register_types(connection, "billing.payment_method")
+    _register_composites(connection, "billing.payments", "customers", "line_items")
+    return GetInvoiceDocumentRow.from_row(
+        connection.execute(_GET_INVOICE_DOCUMENT, {"id": id}).one()
+    )
 
 
 _GET_INVOICE_WITH_CUSTOMER: Final = sqlalchemy.text("""SELECT invoices.id, invoices.customer_id, invoices.number, invoices.status, invoices.currency, invoices.issued_on, invoices.due_on, invoices.notes, invoices.created_at, invoices.paid_at, customers.id, customers.name, customers.email, customers.tags, customers.preferred_method, customers.accepted_methods, customers.metadata, customers.created_at

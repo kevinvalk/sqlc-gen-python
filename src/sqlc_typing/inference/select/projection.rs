@@ -151,8 +151,22 @@ impl Read<'_> {
                     .any(|source| self.derived(source, &local).is_some() || unknown(source))
                     || (qualifier.is_some() && !sources.iter().any(spelled))
             };
+            // A name of no column that a table of the FROM goes by is its whole row, on PostgreSQL, which an outer join
+            // alone leaves NULL (https://www.postgresql.org/docs/current/rowtypes.html#ROWTYPES-USAGE)
+            let row = |tokens: &[Leveled]| {
+                let [(_, Kind::Word, name)] = tokens else { return None };
+                let name = unquoted(name);
+                let source = sources?
+                    .iter()
+                    .find(|source| source.alias.as_ref().or(source.table.as_ref()) == Some(&name))?;
+                (self.engine == Engine::PostgreSql && self.table(source).is_some()).then(|| Field {
+                    ty: source.table.clone(),
+                    item: Item::nullable(source.outer),
+                    name,
+                })
+            };
             let lookup = |tokens: &[Leveled]| {
-                self.field(tokens, sources, &local).or_else(|| {
+                self.field(tokens, sources, &local).or_else(|| row(tokens)).or_else(|| {
                     let parts = column(tokens)?;
                     let name = unquoted(parts.last()?);
                     sources.is_none_or(|sources| unplaced(&parts, sources)).then(|| Field {
