@@ -87,7 +87,11 @@ pub struct Override {
     pub db_type: Option<String>,
     /// `table.column` or `schema.table.column`
     pub column: Option<String>,
-    pub python_type: Annotation,
+    pub python_type: Option<Annotation>,
+    /// The column's results may be NULL, whatever sqlc reports, keeping the type we read. Only widening, as a required
+    /// field that is NULL at runtime is the wrong type we never want to write.
+    #[serde(default)]
+    pub nullable: bool,
     pub to_db: Option<Callable>,
     pub from_db: Option<Callable>,
 }
@@ -188,6 +192,15 @@ impl Config {
             if rule.db_type.is_some() == rule.column.is_some() {
                 bail!("overrides[{i}]: name exactly one of db_type and column");
             }
+            if rule.python_type.is_none() && !rule.nullable {
+                bail!("overrides[{i}]: set python_type, or nullable: true to keep the type and allow NULL");
+            }
+            if rule.python_type.is_none() && rule.to_db.is_some() {
+                bail!("overrides[{i}]: to_db and from_db convert to and from a python_type, so set one");
+            }
+            if rule.nullable && rule.column.is_none() {
+                bail!("overrides[{i}]: nullable needs a column, as it would make every column of a type nullable");
+            }
         }
         if let Some((sql, python)) = (config.rename.iter()).find(|(_, python)| !python::is_public_name(python)) {
             bail!("rename: \"{sql}\" to \"{python}\", which is no public Python name");
@@ -204,7 +217,7 @@ impl Config {
     pub fn modules(&self) -> Vec<String> {
         (self.overrides.iter())
             .flat_map(|rule| {
-                std::iter::once(&rule.python_type).chain(rule.to_db.iter().chain(&rule.from_db).map(|call| &call.0))
+                (rule.python_type.iter()).chain(rule.to_db.iter().chain(&rule.from_db).map(|call| &call.0))
             })
             .flat_map(|annotation| annotation.modules.iter().cloned())
             .collect()

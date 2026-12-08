@@ -4,7 +4,7 @@ use ruff_python_parser::parse_expression;
 use ruff_text_size::TextRange;
 use serde::Deserialize;
 
-use super::vocabulary::{self as names, Symbol, is_imported};
+use super::vocabulary::{self as names, Symbol, imported_from, is_imported};
 use super::{Expression, ellipsis, name, unparse};
 
 #[cfg(test)]
@@ -153,8 +153,8 @@ impl TryFrom<String> for Annotation {
         let parsed = parse_expression(&source).map_err(|error| anyhow::anyhow!("not a Python expression: {error}"));
         let mut modules = Vec::new();
         let checked = parsed.and_then(|parsed| {
-            let expr = *parsed.into_syntax().body;
-            imported(&expr, &mut modules).map(|()| expr)
+            let mut expr = *parsed.into_syntax().body;
+            imported(&mut expr, &mut modules).map(|()| expr)
         });
         let mut expr = checked.map_err(|error| anyhow::anyhow!("python_type \"{source}\": {error}"))?;
         // We place it nowhere in a file, like every node we build ourselves.
@@ -163,8 +163,10 @@ impl TryFrom<String> for Annotation {
     }
 }
 
-/// Collects in `modules` each module the annotation reads a name from, or says why generated code cannot hold it.
-fn imported(annotation: &ast::Expr, modules: &mut Vec<String>) -> anyhow::Result<()> {
+/// Collects in `modules` each module the annotation reads a name from, or says why generated code cannot hold it. A type
+/// generated code imports itself we spell as it does (`decimal.Decimal` as `Decimal`, `datetime.date` as `dt.date`), so
+/// a file never holds both spellings of one type.
+fn imported(annotation: &mut ast::Expr, modules: &mut Vec<String>) -> anyhow::Result<()> {
     match annotation {
         ast::Expr::Name(name) => {
             let id = name.id.as_str();
@@ -186,19 +188,20 @@ fn imported(annotation: &ast::Expr, modules: &mut Vec<String>) -> anyhow::Result
             parts.reverse();
             parts.pop();
             let module = parts.join(".");
+            let attr = attribute.attr.as_str();
             match module.as_str() {
                 module if module == names::DT.as_ref() => {}
-                "typing" if attribute.attr.as_str() == names::ANY.as_ref() => {
-                    anyhow::bail!("generated code imports `Any` from `typing` itself: write `Any`")
+                "datetime" => *annotation = names::DT.attr(attr),
+                module
+                    if TYPES
+                        .iter()
+                        .any(|ty| ty.as_ref() == attr && imported_from(attr) == Some(module)) =>
+                {
+                    *annotation = name(attr);
                 }
                 _ if is_imported(&root.id) || super::hides_builtin(&root.id) => {
                     anyhow::bail!("`{}` is a name generated code binds", root.id)
                 }
-                // We know what the user meant here, so let's tell them.
-                "datetime" => anyhow::bail!(
-                    "generated code imports `datetime` as `dt`: write `dt.{}`",
-                    attribute.attr
-                ),
                 _ if CONVENTIONS.contains(&module.as_str()) => {
                     anyhow::bail!(
                         "ruff's import conventions (ICN001) alias `{module}`, which generated \
@@ -211,10 +214,10 @@ fn imported(annotation: &ast::Expr, modules: &mut Vec<String>) -> anyhow::Result
         }
         // Several arguments are a tuple, which is no type on its own, and neither is the `...` of `tuple[int, ...]`.
         ast::Expr::Subscript(subscript) => {
-            imported(&subscript.value, modules)?;
-            let arguments = match &*subscript.slice {
-                ast::Expr::Tuple(tuple) => tuple.elts.as_slice(),
-                argument => std::slice::from_ref(argument),
+            imported(&mut subscript.value, modules)?;
+            let arguments = match &mut *subscript.slice {
+                ast::Expr::Tuple(tuple) => tuple.elts.as_mut_slice(),
+                argument => std::slice::from_mut(argument),
             };
             for argument in arguments {
                 if !argument.is_ellipsis_literal_expr() {
@@ -223,8 +226,8 @@ fn imported(annotation: &ast::Expr, modules: &mut Vec<String>) -> anyhow::Result
             }
         }
         ast::Expr::BinOp(union) if union.op == ast::Operator::BitOr => {
-            imported(&union.left, modules)?;
-            imported(&union.right, modules)?;
+            imported(&mut union.left, modules)?;
+            imported(&mut union.right, modules)?;
         }
         ast::Expr::NoneLiteral(_) => {}
         _ => anyhow::bail!("`{}` is no type", unparse(annotation)),

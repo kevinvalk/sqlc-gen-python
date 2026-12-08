@@ -74,6 +74,7 @@ pub(crate) fn expression_problem(
 /// parameter.
 pub(crate) fn allows_type_override(
     engine: Engine,
+    catalog: &plugin::Catalog,
     column: &plugin::Column,
     facts: &Column,
     parameter: Option<&str>,
@@ -92,9 +93,32 @@ pub(crate) fn allows_type_override(
             format!("add a cast, as {}", cast_hint(engine, parameter)),
         ))
     } else if is_guess(engine, column, parameter.is_some()) {
+        // Where the catalog's own column is a guess too, it is a view's, as a table's has its declared type, and the
+        // database analyzer types a table's column by a name (`integer`) that only looks like a guess. pg_dump writes a
+        // view without each cast to the type its expression already has (`sum(amount)::numeric`), which is exactly the
+        // cast sqlc needs, so a schema dumped from the database loses it.
+        let name = match column.original_name.as_str() {
+            "" => &column.name,
+            original => original,
+        };
+        let is_view_guess = (column.table.as_ref())
+            .and_then(|table| catalog.table(&table.schema, &table.name))
+            .and_then(|table| table.columns.iter().find(|own| own.name == *name))
+            .is_some_and(|own| is_guess(engine, own, false));
+        let dumped = match (engine, parameter, is_view_guess) {
+            (Engine::PostgreSql, None, true) => {
+                "; if your schema is a pg_dump, which drops a cast to the type an expression already has, \
+                 point schema at the SQL that creates the view"
+            }
+            _ => "",
+        };
         Err(Problem::new(
             format!("{what} has a type sqlc could not infer"),
-            format!("add a cast, as {}{}", cast_hint(engine, parameter), analysis(engine)),
+            format!(
+                "add a cast, as {}{dumped}{}",
+                cast_hint(engine, parameter),
+                analysis(engine)
+            ),
         ))
     } else {
         Ok(!is_typed_by_sqlc(column, parameter.is_some()))

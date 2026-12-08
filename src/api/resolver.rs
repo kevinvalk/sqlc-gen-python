@@ -238,23 +238,30 @@ impl<'a> Resolver<'a> {
         // An override naming the column wins over all sqlc reports of it, as on SQLite it is how a column declared
         // without a type gets one. One naming a type only reaches a type sqlc read: its guess is spelled as a type too
         // (`bigint` for the `sum` of a numeric column), and is no column of that type.
-        let rule = match self.column_override(column) {
+        let column_rule = self.column_override(column);
+        // sqlc reports a view's column of an outer join or a CASE without ELSE as NOT NULL, and sends no view's SQL
+        // that would tell. Only a result widens, as a parameter that may be None would compare with NULL and match
+        // nothing.
+        let optional = !column.not_null || (parameter.is_none() && column_rule.is_some_and(|rule| rule.nullable));
+        let rule = match column_rule.filter(|rule| rule.python_type.is_some()) {
             Some(rule) => Some(rule),
-            None => match sqlc_typing::allows_type_override(self.engine, column, facts, parameter, what) {
-                Ok(_) if parameter.is_none() && self.engine.casts_to_number(column) => {
-                    let problem = format!(
-                        "{what} is cast to \"{data_type}\", which on SQLite makes a number of text that starts as one"
-                    );
-                    return self.unknown(column, Problem::new(problem, "cast it to TEXT, INTEGER, REAL or BLOB"));
+            None => {
+                match sqlc_typing::allows_type_override(self.engine, self.catalog, column, facts, parameter, what) {
+                    Ok(_) if parameter.is_none() && self.engine.casts_to_number(column) => {
+                        let problem = format!(
+                            "{what} is cast to \"{data_type}\", which on SQLite makes a number of text that starts as one"
+                        );
+                        return self.unknown(column, Problem::new(problem, "cast it to TEXT, INTEGER, REAL or BLOB"));
+                    }
+                    Ok(true) => self.first_override(|rule| {
+                        rule.db_type
+                            .as_deref()
+                            .is_some_and(|ty| self.names_type(ty, &data_type))
+                    }),
+                    Ok(false) => None,
+                    Err(problem) => return self.unknown(column, problem),
                 }
-                Ok(true) => self.first_override(|rule| {
-                    rule.db_type
-                        .as_deref()
-                        .is_some_and(|ty| self.names_type(ty, &data_type))
-                }),
-                Ok(false) => None,
-                Err(problem) => return self.unknown(column, problem),
-            },
+            }
         };
 
         // An override replaces the element's type, while the array around it is still the one the driver returns
@@ -291,7 +298,10 @@ impl<'a> Resolver<'a> {
                     )),
                 };
                 Type::Override {
-                    annotation: rule.python_type.expr.clone(),
+                    annotation: (rule.python_type.as_ref())
+                        .expect("a python_type, which only a nullable column may leave out")
+                        .expr
+                        .clone(),
                     wire: Box::new(wire),
                     converters: rule.to_db.as_ref().zip(rule.from_db.as_ref()).map(|(to, from)| {
                         Box::new(crate::python::Converters {
@@ -357,7 +367,7 @@ impl<'a> Resolver<'a> {
             registered_type: (array_dims > 0 && self.engine.is_registered(&data_type)).then_some(data_type),
             element,
             array_dims,
-            optional: !column.not_null,
+            optional,
         })
     }
 

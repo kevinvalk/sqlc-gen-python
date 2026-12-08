@@ -90,11 +90,15 @@ pub(super) struct Shape {
     /// An override's type that admits `None` itself, as one of a JSON document may, which the user chose for a column
     /// of either nullability.
     pub(super) override_admits_none: bool,
+    /// Optional where an override made the column `nullable`, which only widens what sqlc reports.
+    pub(super) widened: bool,
 }
 
 impl PartialEq for Shape {
     fn eq(&self, other: &Self) -> bool {
-        let nullable = self.override_admits_none || other.override_admits_none || self.optional == other.optional;
+        let widened = (self.widened && !other.optional) || (other.widened && !self.optional);
+        let nullable =
+            self.override_admits_none || other.override_admits_none || widened || self.optional == other.optional;
         nullable && (self.unknown || other.unknown || self.depth == other.depth)
     }
 }
@@ -106,6 +110,7 @@ impl From<&plugin::Column> for Shape {
             depth: column.array_dims as usize,
             unknown: false,
             override_admits_none: false,
+            widened: false,
         }
     }
 }
@@ -115,7 +120,10 @@ impl Shape {
     /// ([`overrides_of`]) is the user's, so we read nothing inside it.
     pub(super) fn of(annotation: &Expr, overrides: &[&Override]) -> Self {
         let is_override = |expr: &Expr| {
-            (overrides.iter()).any(|rule| ComparableExpr::from(&rule.python_type.expr) == ComparableExpr::from(expr))
+            (overrides.iter()).any(|rule| {
+                (rule.python_type.as_ref())
+                    .is_some_and(|ty| ComparableExpr::from(&ty.expr) == ComparableExpr::from(expr))
+            })
         };
         fn union<'a>(expr: &'a Expr, is_leaf: &dyn Fn(&Expr) -> bool) -> Vec<&'a Expr> {
             match expr {
@@ -140,6 +148,7 @@ impl Shape {
             depth,
             unknown: matches!(others[..], [Expr::Name(name)] if ["Any", "object"].contains(&name.id.as_str())),
             override_admits_none: others.iter().any(|member| is_override(member) && admits_none(member)),
+            widened: !nones.is_empty() && overrides.iter().any(|rule| rule.nullable),
         }
     }
 }

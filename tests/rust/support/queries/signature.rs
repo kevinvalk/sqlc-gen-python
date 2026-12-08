@@ -78,6 +78,7 @@ pub(super) fn function_follows_sqlc(
             depth: column.array_dims as usize + usize::from(column.is_sqlc_slice),
             unknown: false,
             override_admits_none: false,
+            widened: false,
         };
         if Shape::of(annotation, &overrides_of(config, engine, &column)) != expected {
             problems.push(format!(

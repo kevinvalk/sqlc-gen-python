@@ -91,6 +91,28 @@ fn an_override_names_exactly_one_of_a_type_and_a_column() {
 }
 
 #[test]
+fn an_override_without_a_python_type_only_makes_a_column_nullable() {
+    for (rule, problem) in [
+        (r#"{"column": "t.c"}"#, "set python_type, or nullable: true"),
+        (
+            r#"{"column": "t.c", "nullable": false}"#,
+            "set python_type, or nullable: true",
+        ),
+        (r#"{"db_type": "numeric", "nullable": true}"#, "nullable needs a column"),
+        (
+            r#"{"column": "t.c", "nullable": true, "to_db": "app.encode", "from_db": "app.decode"}"#,
+            "convert to and from a python_type",
+        ),
+    ] {
+        let options = format!(r#"{{"backend": "sqlalchemy", "async": false, "overrides": [{rule}]}}"#);
+        let error = format!("{:#}", parse(&options).unwrap_err());
+        assert!(error.contains(problem), "{rule}: {error}");
+    }
+    let options = r#"{"backend": "sqlalchemy", "async": false, "overrides": [{"column": "t.c", "nullable": true}]}"#;
+    assert!(parse(options).is_ok());
+}
+
+#[test]
 fn rejects_unknown_keys() {
     // Neither the old plugins' `emit_*` flags nor options we removed may be quietly ignored
     for stale in [

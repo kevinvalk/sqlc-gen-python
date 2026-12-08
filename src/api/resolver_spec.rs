@@ -87,10 +87,45 @@ fn a_rename_names_a_class_or_a_field() {
 }
 
 #[test]
+fn a_nullable_override_widens_a_column_and_keeps_its_type() {
+    // sqlc reports a view's column of an outer join as NOT NULL, as it does `balance` here
+    let of_view = |name: &str, data_type: &str| plugin::Column {
+        table: Some(plugin::Identifier {
+            name: "invoice_overview".into(),
+            ..plugin::Identifier::default()
+        }),
+        ..column(name, data_type, true)
+    };
+    let schemas = || {
+        public(vec![table(
+            "invoice_overview",
+            vec![
+                of_view("balance", "pg_catalog.numeric"),
+                of_view("paid", "pg_catalog.numeric"),
+            ],
+        )])
+    };
+    let config = options(r#""overrides": [{"column": "invoice_overview.balance", "nullable": true}]"#);
+    let api = resolve_options(schemas(), &config).unwrap();
+    assert_eq!(
+        annotations(&api),
+        [
+            ("balance".into(), "Decimal | None".into()),
+            ("paid".into(), "Decimal".into())
+        ]
+    );
+
+    // It says nothing of a type sqlc guessed, which still needs its cast
+    let guessed = public(vec![table("invoice_overview", vec![of_view("balance", "bigint")])]);
+    let error = format!("{:#}", resolve_options(guessed, &config).unwrap_err());
+    assert!(error.contains("could not infer"), "{error}");
+}
+
+#[test]
 fn an_override_is_written_as_ruff_writes_it() {
     // A comment would otherwise swallow the ` | None` written after it.
     let config = options(r#""overrides": [{"db_type": "vector", "python_type": "app.T  # note"}]"#);
-    let written = crate::python::unparse(&config.overrides[0].python_type.expr);
+    let written = crate::python::unparse(&config.overrides[0].python_type.as_ref().unwrap().expr);
     assert_eq!(written, "app.T");
     let nullable = plugin::Column {
         not_null: false,

@@ -169,6 +169,14 @@ impl Import {
     }
 }
 
+/// The module generated code imports `name` from, as `from <module> import <name>`.
+pub fn imported_from(name: &str) -> Option<&'static str> {
+    (VOCABULARY.iter().copied().flatten()).find_map(|import| match import {
+        Import::From(module, symbol) if symbol.0 == name => Some(*module),
+        _ => None,
+    })
+}
+
 /// Nothing generated may define a name that is imported.
 pub fn is_imported(name: &str) -> bool {
     (VOCABULARY.iter().copied().flatten()).any(|import| import.binding() == name)

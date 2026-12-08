@@ -53,7 +53,7 @@ These generate without an error and can still surprise you. [The type map](typem
 
 On PostgreSQL:
 
-- A view's column from the outer side of a join is reported as required, like the computed one the README names.
+- A view's column from the outer side of a join is reported as required, like the computed one the README names. Name it in an override with `nullable: true`.
 - In a row compared with `IN`, as `(a, b) IN ((@a, @b))`, sqlc types every parameter by the first column. We refuse that for `=` and `<`, but do not read it here, so cast each parameter.
 - A JSON parameter takes the document and never its `json.dumps` text. `None` stores JSON `null` in a required parameter and SQL NULL in a nullable one or in an array. Both read back as `None`.
 - On psycopg, cast an array parameter that you compare, as `tag_ids @> @ids::int[]`. psycopg sends a list of small integers as `smallint[]`, and PostgreSQL has no operator between arrays of two types. An insert or update needs no cast.

@@ -310,6 +310,25 @@ fn a_view_column_sqlc_typed_by_a_guessed_overload_asks_for_a_cast() {
 }
 
 #[test]
+fn a_view_column_sqlc_guessed_points_at_what_pg_dump_drops() {
+    // pg_dump writes `sum(amount)::numeric` as `sum(amount)`, which sqlc types as `bigint`, and a CASE as `any`
+    for guess in ["bigint", "any"] {
+        let total = plugin::Column {
+            table: Some(plugin::Identifier {
+                name: "v_totals".into(),
+                ..plugin::Identifier::default()
+            }),
+            ..column("total", guess, true)
+        };
+        let error = try_resolve(public(vec![table("v_totals", vec![total])])).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("if your schema is a pg_dump"),
+            "{guess}: {error:#}"
+        );
+    }
+}
+
+#[test]
 fn a_composite_type_column_is_an_error_until_composites_get_classes() {
     // Annotating it with a class that is never generated would make importing
     // the module raise `NameError`.

@@ -4,9 +4,9 @@
 # ruff: noqa: S105
 import dataclasses
 import enum
-import ipaddress
 from collections.abc import Sequence
 from decimal import Decimal
+from ipaddress import IPv4Address
 from typing import Any
 
 
@@ -26,7 +26,7 @@ class SignIn(enum.StrEnum):
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Machine:
     id: int
-    address: ipaddress.IPv4Address
+    address: IPv4Address
     location: str | None
     budget: Decimal
     sign_in: SignIn

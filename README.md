@@ -77,7 +77,7 @@ Set these under `sql[].codegen[].options` in `sqlc.yaml`. Put the four `models.*
 | `raise_on_none`            | `false`     | Raise when a `:one` query returns no row.                                                                                                       |
 | `max_params`               | Unset       | Queries with more than this many parameters take one `params: <Query>Params` record.                                                            |
 | `rename`                   | `{}`        | Map SQL names to Python names for tables, enums, columns, parameters or enum members.                                                           |
-| `overrides`                | `[]`        | Each rule sets a `python_type` for exactly one `db_type` or `column`. Pair `to_db` and `from_db` to convert values on writes and reads.         |
+| `overrides`                | `[]`        | Each rule sets a `python_type` for exactly one `db_type` or `column`. Pair `to_db` and `from_db` to convert values on writes and reads. Give a `column` `nullable: true` to allow `None` in its results and keep its type. |
 | `unknown_type`             | Unset       | Set `object` or `Any` to accept a type the plugin cannot verify. By default, generation fails.                                                  |
 | `models.module`            | Unset       | Write only query modules. Import models from the module another entry generates for the same schema and backend, e.g. `app.models`.             |
 | `models.only`              | `false`     | Write only `models.py`. Give sqlc a placeholder query such as `SELECT 1`.                                                                       |
@@ -108,7 +108,7 @@ A query selecting one column returns that column’s value per row. Selecting al
 ## Known limitations
 
 - **Ambiguous SQL types.** By default, generation fails on an ambiguous expression or an unverified database type. Cast the expression in SQL, e.g. `coalesce(sum(total), 0)::numeric`. For an unmapped database type, supply a type override.
-- **PostgreSQL nullability.** With `CREATE TABLE AS`, inheritance or a computed view, sqlc can describe a nullable column exactly like a required one. Python can receive `None` in that field. Use `coalesce` in the query if the caller needs a value.
+- **PostgreSQL nullability.** With `CREATE TABLE AS`, inheritance or a computed view, sqlc can describe a nullable column exactly like a required one. Python can receive `None` in that field. Use `coalesce` in the query if the caller needs a value, or an override with `nullable: true` if it does not.
 - **SQLite query text and storage.** Keep query files ASCII, including comments. sqlc can truncate statements after a non-ASCII character. Use `STRICT` tables for enforced storage types. Columns such as `DATETIME` and `DECIMAL` need a concrete storage type or an override.
 
 [Engine-specific limitations and workarounds](docs/reference.md#what-generation-cannot-see) · [Types returned by each driver](docs/typemap.md)

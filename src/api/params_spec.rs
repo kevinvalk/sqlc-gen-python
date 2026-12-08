@@ -375,3 +375,35 @@ fn uses_of_one_type_are_one_parameter_whether_an_override_or_the_type_map_names_
     assert_eq!(params.len(), 1);
     assert_eq!(params[0].ty.describe(crate::python::Scope::Queries), "str | None");
 }
+
+#[test]
+fn a_nullable_override_leaves_a_parameter_of_its_column_required() {
+    // `name = None` would compare with NULL and match no row
+    let config = Config {
+        overrides: serde_json::from_str(r#"[{"column": "authors.name", "nullable": true}]"#).unwrap(),
+        ..Config::of(Backend::SqlAlchemy)
+    };
+    let name = plugin::Column {
+        table: Some(plugin::Identifier {
+            name: "authors".into(),
+            ..plugin::Identifier::default()
+        }),
+        ..column("name", "text", true)
+    };
+    let modules = try_resolve_with(
+        "postgresql",
+        vec![plugin::Query {
+            params: vec![param(1, name.clone())],
+            columns: vec![name],
+            ..query(":many", "SELECT name FROM authors WHERE name = $1")
+        }],
+        &config,
+    )
+    .unwrap();
+    let query = &modules[0].queries[0];
+    assert_eq!(query.params[0].ty.describe(crate::python::Scope::Queries), "str");
+    let crate::api::queries::Command::Many(shape) = &query.command else {
+        panic!("{:?}", query.command)
+    };
+    assert_eq!(crate::python::unparse(&shape.annotation(false)), "str | None");
+}

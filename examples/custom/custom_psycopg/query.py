@@ -3,9 +3,9 @@
 #   sqlc v1.31.1
 # ruff: noqa: S105
 import contextlib
-import ipaddress
 from collections.abc import Generator, Iterator
 from decimal import Decimal
+from ipaddress import IPv4Address
 from typing import Any, Final
 
 import psycopg
@@ -20,7 +20,7 @@ _ADD_DEVICE: Final = "INSERT INTO devices (ip, location, budget) VALUES ($1, $2,
 def add_device(
     connection: psycopg.Connection[Any],
     *,
-    address: ipaddress.IPv4Address,
+    address: IPv4Address,
     location: str | None = None,
     budget: Decimal,
 ) -> models.Machine | None:
