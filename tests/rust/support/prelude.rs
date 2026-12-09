@@ -39,8 +39,7 @@ def _register_types(connection: sqlalchemy.Connection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.Connection[Any]", connection.connection.driver_connection)
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = TypeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
@@ -51,8 +50,7 @@ def _register_composites(connection: sqlalchemy.Connection, *names: str) -> None
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.Connection[Any]", connection.connection.driver_connection)
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
@@ -65,8 +63,7 @@ async def _register_types(connection: AsyncConnection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.AsyncConnection[Any]", (await connection.get_raw_connection()).driver_connection)
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = await TypeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
@@ -77,8 +74,7 @@ async def _register_composites(connection: AsyncConnection, *names: str) -> None
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.AsyncConnection[Any]", (await connection.get_raw_connection()).driver_connection)
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = await CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
@@ -89,8 +85,7 @@ async def _register_composites(connection: AsyncConnection, *names: str) -> None
 const PSYCOPG: &str = r#"
 def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
@@ -99,8 +94,7 @@ def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
 
 def _register_composites(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
@@ -111,8 +105,7 @@ def _register_composites(connection: psycopg.Connection[Any], *names: str) -> No
 const PSYCOPG_ASYNC: &str = r#"
 async def _register_types(connection: psycopg.AsyncConnection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = await TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
@@ -121,8 +114,7 @@ async def _register_types(connection: psycopg.AsyncConnection[Any], *names: str)
 
 async def _register_composites(connection: psycopg.AsyncConnection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = await CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)

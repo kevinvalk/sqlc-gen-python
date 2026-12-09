@@ -34,8 +34,7 @@ def _checked_array(
 
 def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = TypeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
@@ -45,8 +44,7 @@ def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
 
 def _register_composites(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        registered = connection.adapters.types.get(name)
-        if registered is None or registered.regtype != name:
+        if connection.adapters.types.get(name) is None:
             info = CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)

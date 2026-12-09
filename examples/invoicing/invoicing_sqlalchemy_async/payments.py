@@ -42,8 +42,7 @@ async def _register_types(connection: AsyncConnection, *names: str) -> None:
             (await connection.get_raw_connection()).driver_connection,
         )
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = await TypeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)

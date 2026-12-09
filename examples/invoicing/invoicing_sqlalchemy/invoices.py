@@ -41,8 +41,7 @@ def _register_types(connection: sqlalchemy.Connection, *names: str) -> None:
             "psycopg.Connection[Any]", connection.connection.driver_connection
         )
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = TypeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
@@ -56,8 +55,7 @@ def _register_composites(connection: sqlalchemy.Connection, *names: str) -> None
             "psycopg.Connection[Any]", connection.connection.driver_connection
         )
         for name in names:
-            registered = driver.adapters.types.get(name)
-            if registered is None or registered.regtype != name:
+            if driver.adapters.types.get(name) is None:
                 info = CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)

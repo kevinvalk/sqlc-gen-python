@@ -376,18 +376,18 @@ MUTANTS = {
         scenario("invoicing_psycopg-psycopg-postgresql"),
         "PostgreSQL returned an array with a different number of dimensions than declared",
         "customers.py",
-        '    _register_types(connection, "billing.payment_method")\n',
+        '    _register_types(connection, \'"billing"."payment_method"\')\n',
         "",
         case="invoicing_psycopg",
         everywhere=True,
     ),
     # psycopg also keys a type by its bare name, so the legacy schema's `invoice_status` would pass for ours.
-    "a type of another schema taken for ours by its bare name": Mutant(
+    "a type looked up by its bare name": Mutant(
         scenario("invoicing_psycopg-psycopg-postgresql"),
         "PostgreSQL returned an array with a different number of dimensions than declared",
         "invoices.py",
-        "if registered is None or registered.regtype != name:",
-        "if registered is None:",
+        "_register_types(connection, '\"invoice_status\"')",
+        "_register_types(connection, 'invoice_status')",
         case="invoicing_psycopg",
     ),
     # A statement's backslashes are Python escapes unless doubled: a `\n` would reach PostgreSQL as a line break.

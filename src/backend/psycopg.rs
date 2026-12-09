@@ -4,7 +4,7 @@ use super::dbapi::{Driver, Flavor};
 use crate::api::models::Field;
 use crate::python::vocabulary::{
     ANY, COMPOSITE_INFO, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, REGISTER_COMPOSITE,
-    REGISTER_COMPOSITES, REGISTER_TYPES, REGISTERED, Symbol, TUPLE, TUPLE_ROW, TYPE_INFO, VALUES,
+    REGISTER_COMPOSITES, REGISTER_TYPES, Symbol, TUPLE, TUPLE_ROW, TYPE_INFO, VALUES,
 };
 use crate::python::{
     Expression, Json, Type, assign, assign_to, each, ellipsis, expression, for_, if_, keyword, lambda, raise, string,
@@ -125,8 +125,8 @@ impl Registration {
 /// yet, as `registration` says. We fetch it from the catalog first.
 ///
 /// psycopg keys a registered type by its bare name, which a type of the same name in another schema may hold, and by
-/// its `regtype`, the name PostgreSQL shows it by, which leaves out a schema on the search path. So we set `regtype` to
-/// the quoted `name` PostgreSQL just resolved, and take a registered type as ours only where its `regtype` is that name.
+/// its `regtype`, the name PostgreSQL shows it by. So we look a type up by its quoted, schema-qualified `name`, which
+/// only we register it under, by setting `regtype` to it.
 ///
 /// NOTE: A connection keeps a type as it was registered, so after `ALTER TABLE` changes a table read as a row type,
 /// a connection that read one before reads it with the old columns until it reconnects (`docs/reference.md`).
@@ -148,20 +148,16 @@ pub fn register_types(driver: ast::Expr, registration: Registration, asynchronou
         ),
     };
     let fetched = info.attr("fetch").call([driver, NAME.into()]).awaited(asynchronous);
-    let unregistered = (REGISTERED.absent()).or(REGISTERED.attr("regtype").compare(ast::CmpOp::NotEq, NAME));
     for_(
         each(NAME, NAMES),
-        vec![
-            assign(REGISTERED, registered),
-            if_(
-                unregistered,
-                vec![
-                    assign(INFO, fetched),
-                    if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
-                    assign_to(INFO.attr("regtype"), NAME),
-                    expression(register),
-                ],
-            ),
-        ],
+        vec![if_(
+            registered.absent(),
+            vec![
+                assign(INFO, fetched),
+                if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
+                assign_to(INFO.attr("regtype"), NAME),
+                expression(register),
+            ],
+        )],
     )
 }

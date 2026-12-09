@@ -245,7 +245,6 @@ pub const REGISTER_TYPES: Symbol = Symbol("_register_types");
 pub const REGISTER_COMPOSITES: Symbol = Symbol("_register_composites");
 pub const NAMES: Symbol = Symbol("names");
 pub const NAME: Symbol = Symbol("name");
-pub const REGISTERED: Symbol = Symbol("registered");
 pub const INFO: Symbol = Symbol("info");
 pub const DRIVER: Symbol = Symbol("driver");
 

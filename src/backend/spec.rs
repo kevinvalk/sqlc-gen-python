@@ -111,14 +111,12 @@ fn sqlalchemy_streams_on_a_server_side_cursor_sync_and_async() {
 }
 
 #[test]
-fn a_type_psycopg_holds_under_our_name_is_ours_only_when_it_shows_that_name() {
-    // psycopg keys a type by its bare name too, so `other.mood` registered first would hide the default schema's
-    // `mood`, and by the name PostgreSQL shows, which on a search path holding `other` would never be `other.mood`
+fn a_type_is_looked_up_and_registered_under_its_quoted_name_alone() {
+    // psycopg keys a type by its bare name too, so a lookup by `mood` would find `other.mood` registered first
     for (backend, driver) in [(Backend::Psycopg, "connection"), (Backend::SqlAlchemy, "driver")] {
         let register = crate::python::unparse_stmt(&backend.register_types(super::Registration::Array, false));
         for line in [
-            &format!("registered = {driver}.adapters.types.get(name)"),
-            "if registered is None or registered.regtype != name:",
+            &format!("if {driver}.adapters.types.get(name) is None:"),
             "info.regtype = name",
         ] {
             assert!(register.contains(line), "{line}: {register}");
