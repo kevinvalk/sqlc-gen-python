@@ -1227,8 +1227,8 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "ruff_annotate_snippets"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "anstyle",
  "memchr",
@@ -1237,8 +1237,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_cache"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "char_str",
  "filetime",
@@ -1251,8 +1251,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_db"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "anstyle",
  "arc-swap",
@@ -1287,8 +1287,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_diagnostics"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "get-size2",
  "is-macro",
@@ -1297,8 +1297,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_formatter"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "drop_bomb",
  "ruff_cache",
@@ -1313,8 +1313,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_macros"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "heck",
  "itertools",
@@ -1327,16 +1327,16 @@ dependencies = [
 
 [[package]]
 name = "ruff_memory_usage"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "get-size2",
 ]
 
 [[package]]
 name = "ruff_notebook"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "anyhow",
  "rand",
@@ -1351,8 +1351,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_ast"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "aho-corasick",
  "arrayvec",
@@ -1374,8 +1374,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_codegen"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "ruff_python_ast",
  "ruff_python_literal",
@@ -1386,8 +1386,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_formatter"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "anyhow",
  "clap",
@@ -1415,8 +1415,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_literal"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "bitflags",
  "icu_normalizer",
@@ -1427,8 +1427,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_parser"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "bitflags",
  "bstr",
@@ -1449,8 +1449,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_stdlib"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "bitflags",
  "unicode-ident",
@@ -1458,9 +1458,10 @@ dependencies = [
 
 [[package]]
 name = "ruff_python_trivia"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
+ "bstr",
  "itertools",
  "memchr",
  "ruff_source_file",
@@ -1472,8 +1473,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_source_file"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "get-size2",
  "memchr",
@@ -1483,8 +1484,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_text_size"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "get-size2",
  "serde",
@@ -1492,8 +1493,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_unicode_names2"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "phf",
  "ruff_unicode_names2_generator",
@@ -1501,8 +1502,8 @@ dependencies = [
 
 [[package]]
 name = "ruff_unicode_names2_generator"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "phf_codegen",
  "rand",
@@ -1953,8 +1954,8 @@ dependencies = [
 
 [[package]]
 name = "ty_static"
-version = "0.0.21"
-source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.4#05cdc36a45a29e078c2af9358969d0f576408bef"
+version = "0.0.23"
+source = "git+https://github.com/astral-sh/ruff.git?tag=0.17.6#a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
 dependencies = [
  "ruff_macros",
 ]
