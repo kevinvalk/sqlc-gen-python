@@ -1,48 +1,50 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: [
-    "config:recommended",
-    ":preserveSemverRanges", // A range stays a range, replaced only by a version outside it
-    ":automergeAll", // Majors too: CI, the whole proof, decides
-    ":automergeBranch", // As commits on main, without a pull request
-  ],
-  // IMPORTANT: This needs to match GitHub Actions schedule which run in UTC (renovate without timezone also runs UTC)
+  // Once a week, every update in one branch, merged onto main as soon as CI (ci.yml runs on `renovate/**`), the whole
+  // proof, passes on it: majors too. One that fails becomes a pull request, to finish by hand (docs/development.md).
+  extends: ["config:recommended", "group:all", "schedule:weekly"],
+  separateMajorMinor: false,
+  automerge: true,
+  automergeType: "branch",
+  // IMPORTANT: Within the cron of .github/workflows/renovate.yaml, in UTC as Renovate is without a timezone. Every
+  // day, so a branch whose CI finished after the run that made it still merges.
   automergeSchedule: ["* 0-6 * * *"],
   // A week before a release is proposed, so a compromised one can be caught and yanked first.
   minimumReleaseAge: "7 days",
-  // Every update waits for CI on its branch (ci.yml runs on `renovate/**`): a new driver, ruff, sqlc or database can
-  // change what is generated or proven. One that fails becomes a pull request, to finish by hand: for sqlc,
-  // `cargo xtask capture`; for a database, `cargo xtask verify` (docs/development.md).
+  // What Cargo.lock and uv.lock hold beyond the versions we name.
+  lockFileMaintenance: { enabled: true },
   enabledManagers: ["cargo", "pep621", "github-actions", "custom.regex"],
+  // Not config:recommended's, which skip `tests/`, where the Python side of the proof and its databases live.
+  ignorePaths: [],
   packageRules: [
     {
-      groupName: "github-actions",
-      matchManagers: ["github-actions"],
-    },
-    {
-      // The plugin and xtask share the root Cargo.lock. Cargo.toml names the release each crate was last proven
-      // at, a caret range every later one is inside: bumped, or Cargo.lock would never move.
-      groupName: "cargo",
+      // Cargo.toml names the release each crate was last proven at, a caret range every later one is inside.
       matchManagers: ["cargo"],
       rangeStrategy: "bump",
     },
     {
-      // The Python side of the proof (tests/python), with its uv.lock.
-      groupName: "python",
-      matchManagers: ["pep621"],
+      // A new sqlc fails CI until `cargo xtask capture` has captured what it sends, so on its own, not to hold up the
+      // rest.
+      groupName: "sqlc",
+      matchPackageNames: ["sqlc-dev/sqlc"],
     },
     {
       // The plugin formats with ruff's crates, and the gate checks with ruff itself: one version, moved together
-      // (tests/rust/golden.rs fails otherwise). Always a pull request: Renovate moves the crates' tag in Cargo.toml
-      // but not Cargo.lock, which `cargo update` then does by hand.
+      // (tests/rust/golden.rs fails otherwise). On its own, as a release that formats differently needs a bless.
       groupName: "ruff",
-      matchPackageNames: ["ruff", "astral-sh/ruff"],
+      matchDepNames: ["ruff", "/^ruff_/"],
     },
     {
       // pglast 7 is PostgreSQL 17's scanner, the one the pinned sqlc parses with: its major moves with sqlc's, by
       // hand.
       matchPackageNames: ["pglast"],
       allowedVersions: "<8",
+    },
+    {
+      // Generated code must work with SQLAlchemy 2.0 too, which tests/python/pyproject.toml pins for the oldest Python.
+      matchPackageNames: ["sqlalchemy"],
+      matchCurrentValue: "/^==2\\.0\\./",
+      allowedVersions: "<2.1",
     },
     {
       // MySQL's long-term release. A 9.x is an innovation release, supported only until the next.
@@ -61,14 +63,6 @@
       datasourceTemplate: "github-releases",
     },
     {
-      // ruff's crates, a git tag the cargo manager leaves alone.
-      customType: "regex",
-      managerFilePatterns: ["/^Cargo\\.toml$/"],
-      matchStrings: ["git = \"https://github\\.com/astral-sh/ruff\\.git\", tag = \"(?<currentValue>[0-9.]+)\""],
-      depNameTemplate: "astral-sh/ruff",
-      datasourceTemplate: "github-releases",
-    },
-    {
       // The uv CI runs. A new minor is outside the range tests/python/pyproject.toml requires, which then fails:
       // widened by hand, with uv's changelog read.
       customType: "regex",
@@ -78,8 +72,7 @@
       datasourceTemplate: "github-releases",
     },
     {
-      // sqlc, a plugin's tool, which Renovate's proto manager skips. CI fails on a new one until
-      // `cargo xtask capture` has captured what it sends.
+      // sqlc, a plugin's tool, which Renovate's proto manager skips.
       customType: "regex",
       managerFilePatterns: ["/^\\.prototools$/"],
       matchStrings: ["sqlc = \"(?<currentValue>[0-9.]+)\""],
