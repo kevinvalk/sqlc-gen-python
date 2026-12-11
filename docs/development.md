@@ -59,7 +59,7 @@ A version is only its tag, on a commit of `main`. CI then publishes the WASM wit
 git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z
 ```
 
-Renovate merges an update once its release is a week old and CI passes on it. One that fails becomes a pull request, to finish by hand:
+Each Monday Renovate puts every update whose release is a week old in one branch, and merges it once CI passes on it; sqlc and ruff each get one of their own, as they always need the step below. A branch that fails becomes a pull request, to finish by hand:
 
 - sqlc: `cargo xtask capture`, with `POSTGRES` in `tests/python/capture.py` at the version sqlc's own tests run;
 - ruff: the crates' tag and the Python pin move together, then `cargo update`, and `cargo xtask bless` if the formatter writes anything differently;
