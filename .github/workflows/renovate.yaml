@@ -35,7 +35,9 @@ on:
 jobs:
   renovate:
     uses: omniasoft/images/.github/workflows/renovate.yaml@main
-    secrets: inherit
+    secrets:
+      OMNIASOFT_RENOVATE_GITHUB_PAT: ${{ secrets.OMNIASOFT_RENOVATE_GITHUB_PAT }}
+      OMNIASOFT_RENOVATE_DOCKER_TOKEN: ${{ secrets.OMNIASOFT_RENOVATE_DOCKER_TOKEN }}
     with:
       logLevel: ${{ inputs.logLevel || 'warn' }}
       overrideSchedule: ${{ inputs.overrideSchedule || false }}
