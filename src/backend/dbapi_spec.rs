@@ -1,5 +1,5 @@
 use super::*;
-use crate::api::models::{Field, FieldType, Registered};
+use crate::api::models::{Field, FieldType};
 use crate::api::queries::{Command, Takes};
 use crate::backend::Backend;
 use crate::engine::{Piece, Sql};
@@ -376,7 +376,7 @@ fn a_stream_reads_each_row_from_the_connection_as_it_is_iterated() {
 #[test]
 fn a_function_registers_each_extension_type_it_reads_an_array_of_before_its_cursor() {
     let mut emails = field("emails", Type::STR);
-    (emails.ty.array_dims, emails.ty.registered) = (1, vec![Registered::Type("public.citext".into())]);
+    (emails.ty.array_dims, emails.ty.registered) = (1, vec!["public.citext".into()]);
     let shape = Shape::Scalar(emails.ty.clone());
     let mut many = query(Command::Many(shape.clone()), Vec::new());
     many.columns = vec![emails];

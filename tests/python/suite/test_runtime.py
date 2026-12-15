@@ -28,7 +28,8 @@ from uuid import uuid4
 import pytest
 import sqlalchemy
 from examples import Target, targets
-from servers import database, tables_with_rows
+from psycopg.types.composite import CompositeInfo, register_composite
+from servers import aw, database, tables_with_rows
 from suite.api import bind_api, calls_every_function, connect
 
 EXAMPLES = sorted(path.stem.removeprefix("scenario_") for path in Path(__file__).parent.glob("scenario_*.py"))
@@ -50,6 +51,43 @@ def test_scenario(target: Target, server: Callable[[str], sqlalchemy.URL]) -> No
         assert proven == {"no row", "two rows"}, f"the scenario proved only {sorted(proven)} of a `:one`"
         kept = tables_with_rows(url)
         assert kept == {}, f"a generated function committed: {kept} kept rows after the caller rolled back"
+
+
+@pytest.mark.parametrize("target", targets("invoicing"), ids=lambda target: target.id)
+def test_a_row_type_with_two_text_columns_swapped_fails_before_building_the_model(
+    target: Target,
+    server: Callable[[str], sqlalchemy.URL],
+) -> None:
+    # Both fields hold text, so even a model that validates every field would accept the wrong values.
+    schema = target.case.schema_sql.read_text()
+    schema += """
+        ALTER TABLE customers RENAME name TO old_name;
+        ALTER TABLE customers RENAME email TO name;
+        ALTER TABLE customers RENAME old_name TO email;
+    """
+
+    async def run(url: sqlalchemy.URL) -> None:
+        async with connect(target, url) as session:
+            api = bind_api(target, session, set())
+            await session.run("INSERT INTO customers (name, email) VALUES ('Ada', 'ada@example.org')")
+            [(invoice_id,)] = await session.run(
+                "INSERT INTO invoices (customer_id, number) SELECT id, 'one' FROM customers RETURNING id"
+            )
+            mismatch = "customers.*email.*name.*expected.*name.*email.*migrations"
+            with pytest.raises(ValueError, match=mismatch):
+                await api.invoices.get_invoice_document(id=invoice_id)
+
+            if target.case.backend == "psycopg":
+                # Another module generated against the old schema may already have registered its type.
+                name = '"customers"'
+                info = await aw(CompositeInfo.fetch(session.connection, name))
+                info.regtype = name
+                register_composite(info, session.connection, tuple)
+                with pytest.raises(ValueError, match=mismatch):
+                    await api.invoices.get_invoice_document(id=invoice_id)
+
+    with database(server(target.server), schema) as url:
+        asyncio.run(run(url))
 
 
 def test_asyncpg_copyfrom_respects_insert_rules_and_the_callers_savepoint(

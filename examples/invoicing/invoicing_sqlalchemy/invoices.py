@@ -35,6 +35,13 @@ def _checked_array(
     raise TypeError(message)
 
 
+def _check_columns(name: str, actual: tuple[str, ...]) -> None:
+    expected = _ROW_COLUMNS[name]
+    if actual != expected:
+        message = f"PostgreSQL row {name} has columns {actual}, expected {expected}. Check your migrations."
+        raise ValueError(message)
+
+
 def _register_types(connection: sqlalchemy.Connection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast(
@@ -55,14 +62,49 @@ def _register_composites(connection: sqlalchemy.Connection, *names: str) -> None
             "psycopg.Connection[Any]", connection.connection.driver_connection
         )
         for name in names:
-            if driver.adapters.types.get(name) is None:
+            cached = driver.adapters.types.get(name)
+            info = cached
+            if info is None:
                 info = CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
+            if not isinstance(info, CompositeInfo):
+                raise TypeError(name)
+            _check_columns(name, info.field_names)
+            if cached is None:
                 info.regtype = name
                 register_composite(info, driver, lambda *values: values)
 
 
+_ROW_COLUMNS: Final[dict[str, tuple[str, ...]]] = {
+    '"billing"."payments"': (
+        "id",
+        "invoice_id",
+        "method",
+        "amount",
+        "from",
+        "received_at",
+    ),
+    '"customers"': (
+        "id",
+        "name",
+        "email",
+        "tags",
+        "preferred_method",
+        "accepted_methods",
+        "metadata",
+        "created_at",
+    ),
+    '"line_items"': (
+        "id",
+        "invoice_id",
+        "position",
+        "description",
+        "quantity",
+        "unit_price",
+        "vat_rate",
+    ),
+}
 _CREATE_INVOICE: Final = sqlalchemy.text("""INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
 VALUES (:customer_id, :number, :currency, :issued_on, :due_on, :notes)
 RETURNING id, customer_id, number, status, currency, issued_on, due_on, notes, created_at, paid_at""")

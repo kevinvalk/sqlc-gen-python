@@ -3,79 +3,89 @@
 
 use ruff_python_ast as ast;
 
+use super::psycopg;
 use crate::api::models::Field;
 use crate::api::queries::{Command, CopyInto, Query, Shape};
 use crate::engine::Piece;
 use crate::python::vocabulary::{
-    BASE_EXCEPTION, CONNECTION, COPY, CUR, LEN, MODELS, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, R, RESULT, ROW, ROWS,
-    Symbol, TYPED, VALUE, VALUES,
+    AIOSQLITE, ANY, ASYNCMY, BASE_EXCEPTION, CONNECTION, CONNECTION_TYPE, CONTEXTLIB, COPY, CUR, LEN, MODELS,
+    MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, PSYCOPG, PYMYSQL, R, RESULT, ROW, ROWS, SQLITE3, Symbol, TUPLE, TUPLE_ROW,
+    TYPED, VALUE, VALUES,
 };
 use crate::python::{
-    Each, Expression, Scope, ann_assign, assign, each, expression, for_, generator_of, int, keyword, list, list_of,
-    match_, name, none, on_error, pattern, raise, return_, starred, stmts, string, true_, tuple, with, yield_,
+    Each, Expression, Scope, ann_assign, assign, assign_to, each, ellipsis, expression, for_, generator_of, int,
+    keyword, list, list_of, match_, name, none, on_error, pattern, raise, return_, starred, stmts, string, true_,
+    tuple, with, yield_,
 };
 
 #[cfg(test)]
 #[path = "dbapi_spec.rs"]
 mod spec;
 
-pub struct Driver {
-    pub sync: Flavor,
-    pub asynchronous: Flavor,
-    /// The driver's own placeholders, if it does not take sqlc's numbered ones.
-    pub placeholders: Option<Placeholders>,
-    /// Whether `execute` returns the count of rows it affected, which we prefer as the cursor's `rowcount` is not typed
-    /// as one.
-    pub execute_counts: bool,
-    /// Whether a count must be read in a pipeline of its own, as psycopg only counts a statement in a pipeline once the
-    /// pipeline syncs.
-    pub pipelines: bool,
-    /// A parameter's value, from the expression holding it.
-    pub bind: fn(&Field, ast::Expr) -> ast::Expr,
-    /// Whether a `:copyfrom` runs PostgreSQL's `COPY` through the cursor's `copy()` rather than one `INSERT` per row.
-    pub copies: bool,
-    /// What makes the cursor's rows tuples, for a driver where making the cursor does not.
-    pub plain_rows: Option<fn() -> ast::Stmt>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Driver {
+    Psycopg,
+    Sqlite3,
+    Pymysql,
 }
 
-/// One placeholder per value, in the text's order.
-pub struct Placeholders {
-    pub text: &'static str,
-    /// Whether the driver formats a statement that has parameters with `%`, so every other `%` must be doubled.
-    pub formats: bool,
-    /// A subquery of no rows for a `sqlc.slice` of none, so `x IN (...)` is false and `x NOT IN (...)` true, as of an
-    /// empty list.
-    pub no_rows: &'static str,
-}
-
-/// A driver's blocking functions, or its coroutines.
-pub struct Flavor {
-    pub connection: fn() -> ast::Expr,
-    /// The cursor a statement runs on, as `with` enters it to close it after, as an `:execresult` returns it (open),
-    /// and its type.
-    pub closing: fn() -> ast::Expr,
-    pub cursor: fn() -> ast::Expr,
-    pub cursor_type: fn() -> ast::Expr,
-    /// The cursor a stream iterates, as `with` enters it, of the name it is given: one that reads each row from the
-    /// connection as it is iterated rather than all of them on `execute`.
-    pub streaming: fn(&str) -> ast::Expr,
-    /// Whether the library's stubs leave `execute`, `executemany` and `fetchmany` untyped, so strict pyright rejects a
-    /// call of them and generated code calls them through `_typed` ([`super::pymysql::prelude`]). asyncmy's do, see
-    /// "Workarounds" in AGENTS.md.
-    pub untyped: bool,
+enum Cursor<'a> {
+    Statement,
+    Result,
+    Stream(&'a str),
 }
 
 impl Driver {
-    pub fn flavor(&self, asynchronous: bool) -> &Flavor {
-        match asynchronous {
-            false => &self.sync,
-            true => &self.asynchronous,
+    pub fn connection(self, asynchronous: bool) -> ast::Expr {
+        match (self, asynchronous) {
+            (Self::Psycopg, false) => PSYCOPG.attr("Connection").index(ANY),
+            (Self::Psycopg, true) => PSYCOPG.attr("AsyncConnection").index(ANY),
+            (Self::Sqlite3, false) => SQLITE3.attr("Connection"),
+            (Self::Sqlite3, true) => AIOSQLITE.attr("Connection"),
+            (Self::Pymysql, false) => CONNECTION_TYPE.into(),
+            (Self::Pymysql, true) => ASYNCMY.attr("Connection"),
+        }
+    }
+
+    fn cursor_class(self, asynchronous: bool, streaming: bool) -> ast::Expr {
+        match self {
+            Self::Psycopg => PSYCOPG.attr(match (asynchronous, streaming) {
+                (false, false) => "RawCursor",
+                (true, false) => "AsyncRawCursor",
+                (false, true) => "RawServerCursor",
+                (true, true) => "AsyncRawServerCursor",
+            }),
+            Self::Sqlite3 => (if asynchronous { AIOSQLITE } else { SQLITE3 }).attr("Cursor"),
+            Self::Pymysql => {
+                let library = if asynchronous { ASYNCMY } else { PYMYSQL };
+                library
+                    .attr("cursors")
+                    .attr(if streaming { "SSCursor" } else { "Cursor" })
+            }
+        }
+    }
+
+    pub fn cursor_type(self, asynchronous: bool) -> ast::Expr {
+        let class = self.cursor_class(asynchronous, false);
+        match self {
+            Self::Psycopg => class.index(TUPLE.index_each(vec![ANY.into(), ellipsis()])),
+            Self::Sqlite3 | Self::Pymysql => class,
+        }
+    }
+
+    // We write one placeholder per value, even on SQLite, as ?N would not mix with a slice's items.
+    // The subquery of no rows keeps IN and NOT IN correct on an empty slice.
+    fn placeholders(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::Psycopg => None,
+            Self::Sqlite3 => Some(("?", "SELECT NULL WHERE 0")),
+            Self::Pymysql => Some(("%s", "SELECT NULL FROM DUAL WHERE FALSE")),
         }
     }
 
     /// The parameter of each value a statement binds, in order: one per placeholder in the text's order for a driver
     /// with its own placeholders, or else one per `$N`, by `N`.
-    fn binds<'q>(&self, query: &'q Query) -> Vec<&'q Field> {
+    fn binds(self, query: &Query) -> Vec<&Field> {
         let mut binds: Vec<_> = query
             .sql
             .0
@@ -87,7 +97,7 @@ impl Driver {
                 Piece::Text(_) => None,
             })
             .collect();
-        if self.placeholders.is_none() {
+        if self == Driver::Psycopg {
             binds.sort_by_key(|&(number, _)| number);
             binds.dedup_by_key(|bind| bind.0);
         }
@@ -96,23 +106,23 @@ impl Driver {
 }
 
 /// sqlc's statement as written, or with the driver's own placeholders and each `%` doubled if it formats with `%`.
-pub fn statement(driver: &Driver, query: &Query) -> ast::Expr {
-    if driver.copies
+pub fn statement(driver: Driver, query: &Query) -> ast::Expr {
+    if driver == Driver::Psycopg
         && let Some(into) = &query.copy_into
     {
         return string(&copy(into));
     }
-    let Some(placeholders) = &driver.placeholders else {
+    let Some((placeholder, _)) = driver.placeholders() else {
         return string(&query.sql.text());
     };
-    let formats = placeholders.formats && !query.params.is_empty(); // Without parameters a driver formats nothing
+    let formats = driver == Driver::Pymysql && !query.params.is_empty(); // Without parameters a driver formats nothing
     let text: String = (query.sql.0.iter())
         .map(|piece| match piece {
             Piece::Text(text) if formats => text.replace('%', "%%"),
             Piece::Text(text) => text.clone(),
-            Piece::Param { .. } => placeholders.text.into(),
+            Piece::Param { .. } => placeholder.into(),
             // A slice keeps its marker, which the function replaces
-            Piece::Slice { marker, .. } => format!("{marker}{}", placeholders.text),
+            Piece::Slice { marker, .. } => format!("{marker}{placeholder}"),
         })
         .collect();
     string(&text)
@@ -130,19 +140,23 @@ fn copy(into: &CopyInto) -> String {
 }
 
 /// One execution of the statement on a cursor of its own, which is closed after, with the result shaped by the command.
-pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt> {
-    let body = Body::new(driver, query, asynchronous);
+pub fn body(driver: Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt> {
+    let body = Body {
+        driver,
+        query,
+        asynchronous,
+    };
     let returning = || [keyword("returning", true_())];
     let on_cursor = match (&query.command, query.takes.rows()) {
-        (Command::CopyFrom, _) if driver.copies && query.copy_into.is_some() => return body.copy(),
+        (Command::CopyFrom, _) if driver == Driver::Psycopg && query.copy_into.is_some() => return body.copy(),
         // A MySQL driver counts what `executemany` wrote, but returns `None` for no rows
-        (Command::CopyFrom, _) if driver.execute_counts => vec![return_(body.execute_many([]).or(int(0)))],
+        (Command::CopyFrom, _) if driver == Driver::Pymysql => vec![return_(body.execute_many([]).or(int(0)))],
         (Command::CopyFrom, _) => stmts![body.counted(body.execute_many([])), return_(CUR.attr("rowcount"))],
         // The cursor is the result, so it stays open. Unless the statement fails, when nobody is left to close it: a
         // cancelled coroutine too, which is why we catch more than an `Exception`.
         (Command::ExecResult, _) => {
             return stmts![
-                assign(CUR, (body.flavor.cursor)()),
+                assign(CUR, body.cursor(Cursor::Result)),
                 on_error(
                     stmts![body.plain_rows(), body.counted(body.execute())],
                     BASE_EXCEPTION,
@@ -155,7 +169,11 @@ pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt
         // We send every row's statement at once (psycopg pipelines `executemany`), then read each one's result in turn
         (Command::One(shape), true) => stmts![
             expression(body.execute_many(returning())),
-            ann_assign(VALUES, super::returns(query, body.flavor.cursor_type), list(vec![]),),
+            ann_assign(
+                VALUES,
+                super::returns(query, || driver.cursor_type(asynchronous)),
+                list(vec![]),
+            ),
             for_(
                 body.results(),
                 vec![body.one(shape, RESULT, |value| {
@@ -169,7 +187,7 @@ pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt
             return_(list_of(body.many(shape, RESULT), body.results())),
         ],
         (Command::Exec, false) => vec![expression(body.execute())],
-        (Command::ExecRows, _) if driver.execute_counts => vec![return_(body.execute())],
+        (Command::ExecRows, _) if driver == Driver::Pymysql => vec![return_(body.execute())],
         (Command::ExecRows, _) => stmts![body.counted(body.execute()), return_(CUR.attr("rowcount"))],
         (Command::ExecLastId, _) => {
             stmts![expression(body.execute()), return_(CUR.attr("lastrowid")),]
@@ -181,7 +199,7 @@ pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt
             stmts![expression(body.execute()), return_(body.many(shape, CUR)),]
         }
     };
-    let cursor = (body.flavor.closing)().entered_as(CUR);
+    let cursor = body.cursor(Cursor::Statement).entered_as(CUR);
     vec![with(asynchronous, vec![cursor], stmts![body.plain_rows(), on_cursor])]
 }
 
@@ -193,10 +211,14 @@ pub fn body(driver: &Driver, query: &Query, asynchronous: bool) -> Vec<ast::Stmt
 ///     cur.execute(_LIST_AUTHORS, (name,))
 ///     yield (models.Author.from_row(row) for row in cur)
 /// ```
-pub fn stream(driver: &Driver, query: &Query, (name, shape): (&str, &Shape), asynchronous: bool) -> Vec<ast::Stmt> {
-    let body = Body::new(driver, query, asynchronous);
+pub fn stream(driver: Driver, query: &Query, (name, shape): (&str, &Shape), asynchronous: bool) -> Vec<ast::Stmt> {
+    let body = Body {
+        driver,
+        query,
+        asynchronous,
+    };
     let rows = generator_of(shape.read(ROW), each(ROW, body.typed(CUR)).asynchronous(asynchronous));
-    let cursor = (body.flavor.streaming)(name).entered_as(CUR);
+    let cursor = body.cursor(Cursor::Stream(name)).entered_as(CUR);
     vec![with(
         asynchronous,
         vec![cursor],
@@ -205,19 +227,39 @@ pub fn stream(driver: &Driver, query: &Query, (name, shape): (&str, &Shape), asy
 }
 
 struct Body<'a> {
-    driver: &'a Driver,
-    flavor: &'a Flavor,
+    driver: Driver,
     query: &'a Query,
     asynchronous: bool,
 }
 
-impl<'a> Body<'a> {
-    fn new(driver: &'a Driver, query: &'a Query, asynchronous: bool) -> Self {
-        Self {
-            driver,
-            flavor: driver.flavor(asynchronous),
-            query,
-            asynchronous,
+impl Body<'_> {
+    fn cursor(&self, mode: Cursor) -> ast::Expr {
+        let class = || {
+            self.driver
+                .cursor_class(self.asynchronous, matches!(mode, Cursor::Stream(_)))
+        };
+        match self.driver {
+            Driver::Psycopg => {
+                // Raw cursors take sqlc's $N placeholders. We ask for tuples whatever the connection's row factory.
+                let name = match mode {
+                    Cursor::Stream(name) => Some(string(&psycopg::cursor_name(name))),
+                    _ => None,
+                };
+                class().call_with(
+                    std::iter::once(CONNECTION.into()).chain(name),
+                    [keyword("row_factory", TUPLE_ROW)],
+                )
+            }
+            Driver::Sqlite3 => {
+                let cursor = CONNECTION.attr("cursor").call([]);
+                match mode {
+                    Cursor::Result => cursor.awaited(self.asynchronous),
+                    _ if self.asynchronous => cursor,
+                    _ => CONTEXTLIB.attr("closing").call([cursor]),
+                }
+            }
+            // The default cursor reads the whole result on execute. SSCursor reads as we iterate.
+            Driver::Pymysql => CONNECTION.attr("cursor").call([class()]),
         }
     }
 
@@ -227,12 +269,12 @@ impl<'a> Body<'a> {
             self.query.command,
             Command::One(_) | Command::Many(_) | Command::ExecResult
         );
-        self.driver.plain_rows.filter(|_| read).map(|rows| rows())
+        (self.driver == Driver::Sqlite3 && read).then(|| assign_to(CUR.attr("row_factory"), none()))
     }
 
     /// The cursor viewed as typed, where the library's stubs are not.
     fn typed(&self, cur: Symbol) -> ast::Expr {
-        match self.flavor.untyped {
+        match self.driver == Driver::Pymysql && self.asynchronous {
             true => TYPED.call([cur.into()]),
             false => cur.into(),
         }
@@ -259,7 +301,7 @@ impl<'a> Body<'a> {
     /// `execute`, in a pipeline of its own if the driver only counts a statement of a pipeline once it syncs.
     fn counted(&self, execute: ast::Expr) -> ast::Stmt {
         let execute = expression(execute);
-        match self.driver.pipelines {
+        match self.driver == Driver::Psycopg {
             true => {
                 let pipeline = CONNECTION.attr("pipeline").call([]).entered();
                 with(self.asynchronous, vec![pipeline], vec![execute])
@@ -282,7 +324,7 @@ impl<'a> Body<'a> {
         );
         vec![with(
             self.asynchronous,
-            vec![(self.flavor.closing)().entered_as(CUR)],
+            vec![self.cursor(Cursor::Statement).entered_as(CUR)],
             vec![copied, return_(CUR.attr("rowcount"))],
         )]
     }
@@ -292,7 +334,7 @@ impl<'a> Body<'a> {
     fn statement(&self) -> ast::Expr {
         let mut statement = name(&self.query.constant);
         // Only an engine whose driver has its own placeholders has slices
-        let Some(placeholders) = &self.driver.placeholders else {
+        let Some((placeholder, no_rows)) = self.driver.placeholders() else {
             return statement;
         };
         let mut sliced: Vec<&str> = Vec::new();
@@ -303,9 +345,9 @@ impl<'a> Body<'a> {
                 sliced.push(name);
                 let count = LEN.call([super::value(self.query, name)]);
                 let places = (string(", ").attr("join"))
-                    .call([list(vec![string(placeholders.text)]).times(count)])
-                    .or(string(placeholders.no_rows));
-                let marker = string(&format!("{marker}{}", placeholders.text));
+                    .call([list(vec![string(placeholder)]).times(count)])
+                    .or(string(no_rows));
+                let marker = string(&format!("{marker}{placeholder}"));
                 statement = statement.attr("replace").call([marker, places]);
             }
         }
@@ -317,7 +359,10 @@ impl<'a> Body<'a> {
         let values = (parameters.iter())
             .map(|parameter| {
                 let value = super::value(self.query, &parameter.name);
-                let bound = (self.driver.bind)(parameter, value);
+                let bound = match self.driver {
+                    Driver::Psycopg => psycopg::bind(parameter, value),
+                    Driver::Pymysql | Driver::Sqlite3 => parameter.ty.bind(value, None),
+                };
                 match self.query.sql.is_slice(&parameter.name) {
                     true => starred(bound),
                     false => bound,

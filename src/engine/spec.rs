@@ -197,21 +197,21 @@ fn a_merge_is_found_as_code() {
         "MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE",
         "WITH s AS (SELECT 1) merge /* c */ into t USING s ON true WHEN MATCHED THEN DELETE",
     ] {
-        assert!(Engine::PostgreSql.merges(sql), "{sql}");
+        assert!(Engine::PostgreSql.scan(sql).merges(), "{sql}");
     }
     for sql in [
         "SELECT 'MERGE INTO'",
         "SELECT merge FROM t -- merge into\n",
         r#"SELECT "merge" into"#,
     ] {
-        assert!(!Engine::PostgreSql.merges(sql), "{sql}");
+        assert!(!Engine::PostgreSql.scan(sql).merges(), "{sql}");
     }
 }
 
 #[test]
 fn a_placeholder_binds_its_number_or_one_past_the_largest_before_it() {
     let numbers = |engine: Engine, sql: &str| {
-        (placeholders(&engine.code(sql)).into_iter())
+        (engine.scan(sql).placeholders.into_iter())
             .map(|(_, number)| number)
             .collect::<Vec<_>>()
     };
@@ -225,8 +225,8 @@ fn a_placeholder_binds_its_number_or_one_past_the_largest_before_it() {
 #[test]
 fn a_name_is_spelled_as_sqlcs_catalog_spells_it() {
     let texts = |engine: Engine, sql: &str| {
-        (engine.tokens(sql).into_iter())
-            .map(|token| token.text)
+        (engine.scan(sql).tokens().iter())
+            .map(|token| token.text.clone())
             .collect::<Vec<_>>()
     };
     for engine in [Engine::PostgreSql, Engine::Sqlite] {

@@ -10,10 +10,9 @@ use ruff_python_stdlib::keyword::is_keyword;
 use super::models::{Field, FieldType, Model};
 use super::resolver::Resolver;
 use super::{Problems, params, results};
-use crate::config::Config;
 use crate::engine::{Piece, Sql};
 use crate::problem::Problem;
-use crate::python::vocabulary::{FROM_ROW, MODELS};
+use crate::python::vocabulary::{FROM_ROW, MODELS, ROW_COLUMNS};
 use crate::python::{self, Expression, Scope, int, name};
 use crate::{plugin, sqlc_typing};
 
@@ -175,21 +174,21 @@ impl Shape {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RowField {
-    Column(Field),
-    /// `sqlc.embed(t)`, the model of `t` built from the next `width` columns. When an outer join may leave `t` without
+    Column(usize),
+    /// `sqlc.embed(t)`, the model of `t` built from its range in the result. When an outer join may leave `t` without
     /// a row, `missing` is the model's first NOT NULL column, which is NULL only then, and the field is then `None`.
     Embed {
         name: String,
         model: String,
-        width: usize,
+        columns: std::ops::Range<usize>,
         missing: Option<usize>,
     },
 }
 
 impl RowField {
-    pub fn name(&self) -> &str {
+    pub fn name<'a>(&'a self, columns: &'a [Field]) -> &'a str {
         match self {
-            Self::Column(field) => &field.name,
+            Self::Column(index) => &columns[*index].name,
             Self::Embed { name, .. } => name,
         }
     }
@@ -200,7 +199,6 @@ pub fn modules(
     queries: &[plugin::Query],
     resolver: &Resolver,
     models: &[Model],
-    config: &Config,
     problems: &mut Problems,
 ) -> Vec<Module> {
     let mut modules: Vec<Module> = Vec::new();
@@ -227,7 +225,7 @@ pub fn modules(
             }
         };
         let what = format!("{file}: query \"{}\"", query.name);
-        let resolved = problems.take(&what, resolve(query, resolver, models, config));
+        let resolved = problems.take(&what, resolve(query, resolver, models));
         let (Some(name), Some(resolved)) = (name, resolved) else {
             continue;
         };
@@ -281,7 +279,8 @@ fn module_name(file: &str) -> Result<String> {
     Ok(stem)
 }
 
-fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model], config: &Config) -> Result<Query> {
+fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model]) -> Result<Query> {
+    let config = resolver.config;
     let cmd = query.cmd.as_str();
     let class = query.name.to_upper_camel_case();
     // A batch runs a command once per row
@@ -301,9 +300,39 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model], config:
         _ => (cmd, cmd == ":copyfrom"),
     };
     let params_class = format!("{class}Params");
-    let result = sqlc_typing::QueryResult::read(resolver.engine, query, resolver.catalog)?;
-    let (command, columns) = command(query, cmd, &class, resolver, models, &result)?;
-    let (params, sql) = params::resolve(query, resolver)?;
+    let statement = resolver.engine.scan(&query.text);
+    let result = sqlc_typing::QueryResult::read(&statement, query, resolver.catalog)?;
+    let (command, columns) = match cmd {
+        ":exec" => (Command::Exec, Vec::new()),
+        ":execrows" if statement.counts_as_it_returns() => bail!(Problem::new(
+            ":execrows reads the row count before SQLite has counted the rows a RETURNING returns",
+            "leave the RETURNING out, or use :many"
+        )),
+        ":execrows" => (Command::ExecRows, Vec::new()),
+        ":execresult" => (Command::ExecResult, Vec::new()),
+        ":copyfrom" => (Command::CopyFrom, Vec::new()),
+        ":one" | ":many" => {
+            if query.columns.is_empty() {
+                bail!(Problem::new(
+                    format!("{cmd} has no result columns in sqlc's report"),
+                    "if the query returns rows, list them with casts (SELECT n::int, s::text FROM ...), otherwise \
+                     use :exec"
+                ));
+            }
+            let (shape, columns) = results::shape(query, resolver, models, &result, &class)?;
+            match cmd {
+                ":one" => (Command::One(shape), columns),
+                _ => (Command::Many(shape), columns),
+            }
+        }
+        ":execlastid" if resolver.engine.has_last_insert_id() => (Command::ExecLastId, Vec::new()),
+        ":execlastid" => bail!(Problem::new(
+            format!(":execlastid is not supported on {}", resolver.engine.name()),
+            "use INSERT ... RETURNING with :one"
+        )),
+        _ => bail!("{cmd} is not a command sqlc-gen-python knows"),
+    };
+    let (params, sql) = params::resolve(query, resolver, &statement)?;
 
     // A batch runs one statement for every row, while a slice makes it another statement for each number of items
     if batch && (sql.0.iter()).any(|piece| matches!(piece, Piece::Slice { .. })) {
@@ -316,7 +345,7 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model], config:
         ))
     }
 
-    let placeholders = (sql.0.iter()).filter(|piece| !matches!(piece, Piece::Text(_))).count();
+    let placeholders = statement.placeholders.len();
     // A module-level function takes PEP 8's trailing `_` for a keyword, and for an import or a builtin it would hide
     // (`Any` is `any_`, ruff A001). It keeps the name of a local of a body (`row`), as no body calls it.
     let function = query.name.to_snake_case();
@@ -340,9 +369,13 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model], config:
     let stream = (matches!(command, Command::Many(_)) && !batch && result.read_only)
         .then(|| format!("stream_{}", query.name.to_snake_case()));
     let raises = config.raise_on_none || result.single_row;
+    let mut constant = format!("_{}", function.to_uppercase());
+    if constant == ROW_COLUMNS.as_ref() {
+        constant.push('_');
+    }
     let resolved = Query {
         stream,
-        constant: format!("_{}", function.to_uppercase()),
+        constant,
         function,
         comment: (query.comments.iter())
             .map(|line| line.strip_prefix(' ').unwrap_or(line))
@@ -351,58 +384,15 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model], config:
         sql,
         params,
         copy_into: copy_into(query)
-            .filter(|into| placeholders == into.columns.len() && !resolver.engine.overrides_user_value(&query.text)),
+            .filter(|into| placeholders == into.columns.len() && !statement.overrides_user_value()),
         columns,
         raises,
         takes,
         command,
     };
 
-    config.backend.check(resolver.engine, &resolved)?;
+    config.backend.check(&statement, &resolved)?;
     Ok(resolved)
-}
-
-/// The command `cmd` runs, with the columns of its result.
-fn command(
-    query: &plugin::Query,
-    cmd: &str,
-    class: &str,
-    resolver: &Resolver,
-    models: &[Model],
-    result: &sqlc_typing::QueryResult,
-) -> Result<(Command, Vec<Field>)> {
-    Ok(match cmd {
-        ":exec" => (Command::Exec, Vec::new()),
-        ":execrows" if resolver.engine.counts_as_it_returns(&query.text) => bail!(Problem::new(
-            ":execrows reads the row count before SQLite has counted the rows a RETURNING returns",
-            "leave the RETURNING out, or use :many"
-        )),
-        ":execrows" => (Command::ExecRows, Vec::new()),
-        ":execresult" => (Command::ExecResult, Vec::new()),
-        ":copyfrom" => (Command::CopyFrom, Vec::new()),
-        ":one" | ":many" => {
-            let (fields, columns) = results::columns(query, resolver, models, result)?;
-            let shape = match fields.as_slice() {
-                [] => bail!(Problem::new(
-                    format!("{cmd} has no result columns in sqlc's report"),
-                    "if the query returns rows, list them with casts (SELECT n::int, s::text FROM ...), otherwise \
-                     use :exec"
-                )),
-                [RowField::Column(field)] => Shape::Scalar(field.ty.clone()),
-                _ => results::row_shape(models, &query.columns, fields, resolver.catalog, format!("{class}Row")),
-            };
-            match cmd {
-                ":one" => (Command::One(shape), columns),
-                _ => (Command::Many(shape), columns),
-            }
-        }
-        ":execlastid" if resolver.engine.has_last_insert_id() => (Command::ExecLastId, Vec::new()),
-        ":execlastid" => bail!(Problem::new(
-            format!(":execlastid is not supported on {}", resolver.engine.name()),
-            "use INSERT ... RETURNING with :one"
-        )),
-        _ => bail!("{cmd} is not a command sqlc-gen-python knows"),
-    })
 }
 
 /// The table sqlc reports a `:copyfrom` inserts into, and each parameter's column of it.

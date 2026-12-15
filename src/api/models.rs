@@ -9,7 +9,7 @@ use super::resolver::Resolver;
 use crate::plugin;
 use crate::problem::Problem;
 use crate::python::vocabulary::{
-    CHECKED_ARRAY, FROM_ROW, LIST, LIST_LEAVES, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, Symbol, TYPING, V,
+    CHECKED_ARRAY, CHECKED_COMPOSITE, FROM_ROW, LIST, LIST_LEAVES, MULTIPLE_ROWS_ERROR, NO_ROW_ERROR, Symbol, TYPING, V,
 };
 use crate::python::{self, Expression, Scope, Type, each, forward, list_of, name, unless_none};
 
@@ -57,17 +57,8 @@ pub struct FieldType {
     pub optional: bool,
     /// PostgreSQL allows NULL leaves unless a SELECT expression proves every element present.
     pub collects_nulls: bool,
-    /// What a function registers on the connection before it reads this column, as psycopg returns its text until then.
-    pub registered: Vec<Registered>,
-}
-
-/// A type as sqlc names it, which psycopg loads once it is registered on the connection.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Registered {
-    /// The element type of an array ([`crate::engine::Engine::is_registered`]).
-    Type(String),
-    /// A table's or view's row type, which psycopg loads as a tuple of its columns.
-    Composite(String),
+    /// Array element types psycopg needs registered to read this column, including arrays inside a row.
+    pub registered: Vec<String>,
 }
 
 /// The classes of the models module, or those of them `used` names. A table with a problem still becomes a model,
@@ -218,8 +209,8 @@ impl FieldType {
         self.array_dims > 0 && (self.collects_nulls || self.element.converters().is_some())
     }
 
-    /// The scalar or each array element, preserving SQL NULL around the column and at a converted leaf.
-    fn map_elements(&self, value: ast::Expr, convert: impl FnOnce(ast::Expr) -> ast::Expr) -> ast::Expr {
+    /// The scalar or each array element, preserving SQL NULL at a converted leaf.
+    fn map_elements(&self, value: &ast::Expr, convert: impl FnOnce(ast::Expr) -> ast::Expr) -> ast::Expr {
         let item = |depth: usize| format!("_{}{depth}", V.as_ref());
         let at = |depth| if depth == 0 { value.clone() } else { name(item(depth)) };
         let leaf = at(self.array_dims);
@@ -230,11 +221,7 @@ impl FieldType {
         for depth in (1..=self.array_dims).rev() {
             mapped = list_of(mapped, each(item(depth), at(depth - 1)));
         }
-        if self.optional {
-            unless_none(value, mapped)
-        } else {
-            mapped
-        }
+        mapped
     }
 
     /// A driver's JSON wrapper takes the document after the user's conversion.
@@ -243,7 +230,7 @@ impl FieldType {
         if converters.is_none() && wrapper.is_none() {
             return value;
         }
-        self.map_elements(value, |element| {
+        let bound = self.map_elements(&value, |element| {
             let encoded = match converters {
                 Some(pair) => pair.to_db.clone().call([element]),
                 None => element,
@@ -252,13 +239,18 @@ impl FieldType {
                 Some(wrapper) => wrapper.call([encoded]),
                 None => encoded,
             }
-        })
+        });
+        if self.optional {
+            unless_none(value, bound)
+        } else {
+            bound
+        }
     }
 
     /// Whether [`Self::read`] converts a value.
     pub fn converts(&self) -> bool {
         self.array_dims > 0
-            || matches!(self.element, Type::Enum(_) | Type::Converted(_) | Type::Record(_))
+            || matches!(self.element, Type::Enum(_) | Type::Converted(_) | Type::Record { .. })
             || self.element.converters().is_some()
     }
 
@@ -279,12 +271,8 @@ impl FieldType {
         } else {
             value.clone()
         };
-        let required = Self {
-            optional: false,
-            ..self.clone()
-        };
         let read = if let Some(converters) = self.element.converters() {
-            required.map_elements(raw, |element| {
+            self.map_elements(&raw, |element| {
                 let raw = match self.element.wire() {
                     Type::Converted(builtin) => builtin.call([element]),
                     wire => TYPING.attr("cast").call([forward(wire.annotation(scope)), element]),
@@ -292,9 +280,15 @@ impl FieldType {
                 converters.from_db.clone().call([raw])
             })
         } else if matches!(self.element, Type::Enum(_) | Type::Converted(_)) {
-            required.map_elements(raw, |leaf| self.element.annotation(scope).call([leaf]))
-        } else if let Type::Record(_) = self.element {
-            required.map_elements(raw, |leaf| self.element.annotation(scope).attr(FROM_ROW).call([leaf]))
+            self.map_elements(&raw, |leaf| self.element.annotation(scope).call([leaf]))
+        } else if let Type::Record { composite, .. } = &self.element {
+            self.map_elements(&raw, |leaf| {
+                let row = match composite.check_keys {
+                    true => CHECKED_COMPOSITE.call([leaf, python::string(&composite.name)]),
+                    false => leaf,
+                };
+                self.element.annotation(scope).attr(FROM_ROW).call([row])
+            })
         } else {
             raw
         };

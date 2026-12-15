@@ -2,6 +2,7 @@ use super::*;
 use crate::api::fixtures::authors::{resolve, *};
 use crate::api::fixtures::*;
 use crate::backend::Backend;
+use crate::config::Config;
 
 #[test]
 fn each_query_file_is_a_module_named_after_its_stem_in_sqlc_order() {
@@ -203,6 +204,15 @@ fn a_copyfrom_copies_no_statement_that_discards_the_values_of_identity_columns()
     // As `COPY` does by itself
     assert!(copy("OVERRIDING SYSTEM VALUE").copy_into.is_some());
     assert!(copy("").copy_into.is_some());
+}
+
+#[test]
+fn a_statement_cannot_hide_the_columns_of_row_types() {
+    let query = resolve(plugin::Query {
+        name: "RowColumns".into(),
+        ..query(":exec", "SELECT 1")
+    });
+    assert_eq!(query.constant, "_ROW_COLUMNS_");
 }
 
 #[test]

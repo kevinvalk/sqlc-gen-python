@@ -43,15 +43,43 @@ struct Scope<'s> {
     grouping: Grouping,
 }
 
-pub(super) fn read(tokens: &[Leveled], engine: Engine, catalog: &plugin::Catalog, columns: usize) -> Option<Vec<Item>> {
-    let read = Read {
-        engine,
-        aggregates: aggregates(engine),
-        catalog,
-        columns,
-    };
-    let fields = read.query(tokens, &Relations::new(), 0)?;
-    (fields.len() == columns).then(|| fields.into_iter().map(|field| field.item).collect())
+impl Projection {
+    /// We read the top-level branches once for the expressions, cardinality and embedded tables. A WITH needs
+    /// its own scope for the expressions, since a CTE can hide the table sqlc embedded.
+    pub fn read(tokens: &[Token], engine: Engine, catalog: &plugin::Catalog, columns: usize) -> Self {
+        let read = Read {
+            engine,
+            aggregates: aggregates(engine),
+            catalog,
+            columns,
+        };
+        let tokens = leveled(tokens);
+        let parts = branches(&tokens);
+        let mut result = Self {
+            set_operation: parts.len() > 1,
+            ..Self::default()
+        };
+        let single = match parts.as_slice() {
+            [part] => Branch::read(part, &read.aggregates),
+            _ => None,
+        };
+        let relations = Relations::new();
+        let fields = match &single {
+            _ if tokens.first().is_some_and(|t| is(t.2, &["with"])) => read.query(&tokens, &relations, 0),
+            Some(branch) => read.fields(branch, &relations, 0),
+            None if result.set_operation => read.project(&parts, &relations, 0),
+            None => None,
+        };
+        if let Some(branch) = single {
+            result.single_row = branch.single_row(&tokens, &read.aggregates);
+            result.may_omit_keys = branch.grouping == Grouping::Sets || branch.empty_aggregate;
+            result.sources = branch.sources;
+        }
+        result.items = fields
+            .filter(|fields| fields.len() == columns)
+            .map(|fields| fields.into_iter().map(|field| field.item).collect());
+        result
+    }
 }
 
 impl Read<'_> {
@@ -109,140 +137,14 @@ impl Read<'_> {
             }
         }
 
+        self.project(&branches(rest), &relations, depth)
+    }
+
+    fn project(&self, parts: &[Vec<Leveled>], relations: &Relations, depth: usize) -> Option<Vec<Field>> {
         let mut output: Option<Vec<Field>> = None;
-        for tokens in branches(rest) {
-            let branch = Branch::read(&tokens, &self.aggregates)?;
-            if depth == 0 && branch.expressions().count() != self.columns {
-                return None;
-            }
-            let mut local = relations.clone();
-            // Derived tables expose the names of their own SELECT at the alias in the surrounding FROM.
-            for (at, &(level, _, token)) in branch.tail.iter().enumerate() {
-                if level != 0
-                    || token != "("
-                    || !at
-                        .checked_sub(1)
-                        .is_some_and(|i| is(branch.tail[i].2, &["from", "join", "lateral", ","]))
-                {
-                    continue;
-                }
-                if let Some((body, after)) = parenthesised(&branch.tail[at..])
-                    && is_statement(body)
-                    && let Some(alias) = leading_alias(after)
-                {
-                    let skip = if is(after[0].2, &["as"]) { 2 } else { 1 };
-                    let names = after.get(skip..).and_then(parenthesised).map(|(names, _)| names);
-                    let fields = self.query(&lowered(body), &local, depth + 1);
-                    local.insert(alias, renamed(fields, names).map(Rc::new));
-                }
-            }
-            let sources = branch.sources.as_ref().map(|(_, sources)| sources.as_slice());
-            // A column we cannot place among derived rows, in a `FROM` we did not read, or of a qualifier no source
-            // spells (of a `FROM` we did not read as it is written), may be any of theirs, an outer join's among them.
-            // So may one of rows we did not read (a subquery in a join's parentheses, a function), and one of a table
-            // we do not know (`pg_class`) where an outer join may leave that without a row.
-            let unplaced = |parts: &[&str], sources: &[Source]| {
-                let qualifier = parts.iter().rev().nth(1).map(|qualifier| unquoted(qualifier));
-                let spelled = |source: &Source| {
-                    qualifier.is_none() || source.alias.as_ref().or(source.table.as_ref()) == qualifier.as_ref()
-                };
-                let unknown = |source: &Source| {
-                    spelled(source) && self.table(source).is_none() && (source.outer || source.table.is_none())
-                };
-                sources
-                    .iter()
-                    .any(|source| self.derived(source, &local).is_some() || unknown(source))
-                    || (qualifier.is_some() && !sources.iter().any(spelled))
-            };
-            // A name of no column that a table of the FROM goes by is its whole row, on PostgreSQL, which an outer join
-            // alone leaves NULL (https://www.postgresql.org/docs/current/rowtypes.html#ROWTYPES-USAGE)
-            let row = |tokens: &[Leveled]| {
-                let [(_, Kind::Word, name)] = tokens else { return None };
-                let name = unquoted(name);
-                let source = sources?
-                    .iter()
-                    .find(|source| source.alias.as_ref().or(source.table.as_ref()) == Some(&name))?;
-                (self.engine == Engine::PostgreSql && self.table(source).is_some()).then(|| Field {
-                    ty: source.table.clone(),
-                    item: Item::nullable(source.outer),
-                    name,
-                })
-            };
-            let lookup = |tokens: &[Leveled]| {
-                self.field(tokens, sources, &local).or_else(|| row(tokens)).or_else(|| {
-                    let parts = column(tokens)?;
-                    let name = unquoted(parts.last()?);
-                    sources.is_none_or(|sources| unplaced(&parts, sources)).then(|| Field {
-                        name,
-                        item: Item::nullable(true),
-                        ..Field::default()
-                    })
-                })
-            };
-            let scope = Scope {
-                lookup: &lookup,
-                relations: &local,
-                grouping: branch.grouping,
-            };
-            let mut fields = Vec::new();
-            for tokens in branch.expressions() {
-                if tokens.is_empty() {
-                    return None;
-                }
-                let (expression, alias) = aliased(tokens);
-                if let [(_, _, "*")] | [(_, _, _), (_, _, "."), (_, _, "*")] = expression {
-                    let qualifier = (expression.len() == 3).then(|| unquoted(expression[0].2));
-                    // PostgreSQL lists a merged column once, before the rest of each side, which we do not model
-                    if qualifier.is_none() && sources?.iter().any(|source| source.merged) {
-                        return None;
-                    }
-                    for source in sources? {
-                        let exposed = source.alias.as_ref().or(source.table.as_ref());
-                        if qualifier.is_some() && qualifier.as_ref() != exposed {
-                            continue;
-                        }
-                        fields.extend(self.all(source, &local)?);
-                    }
-                    continue;
-                }
-                let mut field = self.expression(expression, scope, depth);
-                if let Some(name) = alias {
-                    field.name = unquoted(name);
-                }
-                // The rows of a grouping set that leaves a key out hold NULL in it, and we do not tell which items are
-                // keys. An aggregate is none, and a coalesce that ends in a default fills the NULL unless it is a key
-                // itself. Only keys that are each a column of the rows we know, which a name finds before an alias,
-                // prove it is not: any other may be its alias (which we do not read after a cast's type), its
-                // expression, or a position, which may name another item of the same expression, NULL there too.
-                if branch.grouping == Grouping::Sets {
-                    let alone = uncast(expression);
-                    let aggregate =
-                        call(alone).is_some_and(|(name, windowed)| !windowed && self.aggregates.is_aggregate(&name));
-                    let mut keys = branch.keys.split(|&(_, _, token)| {
-                        matches!(token, "(" | ")" | ",") || is(token, &["rollup", "cube", "grouping", "sets", "with"])
-                    });
-                    // A relation we could not read gives any name a column, of no type
-                    let defaulted = is_defaulted(alone)
-                        && keys.all(|key| {
-                            key.is_empty()
-                                || self
-                                    .field(key, sources, &local)
-                                    .is_some_and(|column| column.ty.is_some())
-                        });
-                    field.item.nullable |= !aggregate && !defaulted;
-                }
-                let form = form(tokens, &self.aggregates);
-                field.item = Item {
-                    nullable: field.item.nullable,
-                    required_elements: field.item.required_elements,
-                    problem: field.item.problem.or(form.problem),
-                    ..form
-                };
-                if depth > 0 && field.ty.is_none() {
-                    field.item.problem = field.item.problem.or(Some(DERIVED));
-                }
-                fields.push(field);
-            }
+        for tokens in parts {
+            let branch = Branch::read(tokens, &self.aggregates)?;
+            let fields = self.fields(&branch, relations, depth)?;
             match &mut output {
                 None => output = Some(fields),
                 Some(first) if first.len() == fields.len() => {
@@ -260,12 +162,147 @@ impl Read<'_> {
         output
     }
 
+    fn fields(&self, branch: &Branch, relations: &Relations, depth: usize) -> Option<Vec<Field>> {
+        if depth == 0 && branch.expressions().count() != self.columns {
+            return None;
+        }
+        let mut local = relations.clone();
+        // Derived tables expose the names of their own SELECT at the alias in the surrounding FROM.
+        for (at, &(level, _, token)) in branch.tail.iter().enumerate() {
+            if level != 0
+                || token != "("
+                || !at
+                    .checked_sub(1)
+                    .is_some_and(|i| is(branch.tail[i].2, &["from", "join", "lateral", ","]))
+            {
+                continue;
+            }
+            if let Some((body, after)) = parenthesised(&branch.tail[at..])
+                && is_statement(body)
+                && let Some(alias) = leading_alias(after)
+            {
+                let skip = if is(after[0].2, &["as"]) { 2 } else { 1 };
+                let names = after.get(skip..).and_then(parenthesised).map(|(names, _)| names);
+                let fields = self.query(&lowered(body), &local, depth + 1);
+                local.insert(alias, renamed(fields, names).map(Rc::new));
+            }
+        }
+        let sources = branch.rows();
+        // A column we cannot place among derived rows, in a `FROM` we did not read, or of a qualifier no source
+        // spells (of a `FROM` we did not read as it is written), may be any of theirs, an outer join's among them.
+        // So may one of rows we did not read (a subquery in a join's parentheses, a function), and one of a table
+        // we do not know (`pg_class`) where an outer join may leave that without a row.
+        let unplaced = |parts: &[&str], sources: &[Source]| {
+            let qualifier = parts.iter().rev().nth(1).map(|qualifier| unquoted(qualifier));
+            let spelled = |source: &Source| {
+                qualifier.is_none() || source.alias.as_ref().or(source.table.as_ref()) == qualifier.as_ref()
+            };
+            let unknown = |source: &Source| {
+                spelled(source) && self.table(source).is_none() && (source.outer || source.table.is_none())
+            };
+            sources
+                .iter()
+                .any(|source| self.derived(source, &local).is_some() || unknown(source))
+                || (qualifier.is_some() && !sources.iter().any(spelled))
+        };
+        // A name of no column that a table of the FROM goes by is its whole row, on PostgreSQL, which an outer join
+        // alone leaves NULL (https://www.postgresql.org/docs/current/rowtypes.html#ROWTYPES-USAGE)
+        let row = |tokens: &[Leveled]| {
+            let [(_, Kind::Word, name)] = tokens else { return None };
+            let name = unquoted(name);
+            let source = sources?
+                .iter()
+                .find(|source| source.alias.as_ref().or(source.table.as_ref()) == Some(&name))?;
+            (self.engine == Engine::PostgreSql && self.table(source).is_some()).then(|| Field {
+                ty: source.table.clone(),
+                item: Item::nullable(source.outer),
+                name,
+            })
+        };
+        let lookup = |tokens: &[Leveled]| {
+            self.field(tokens, sources, &local).or_else(|| row(tokens)).or_else(|| {
+                let parts = column(tokens)?;
+                let name = unquoted(parts.last()?);
+                sources.is_none_or(|sources| unplaced(&parts, sources)).then(|| Field {
+                    name,
+                    item: Item::nullable(true),
+                    ..Field::default()
+                })
+            })
+        };
+        let scope = Scope {
+            lookup: &lookup,
+            relations: &local,
+            grouping: branch.grouping,
+        };
+        let mut fields = Vec::new();
+        for tokens in branch.expressions() {
+            if tokens.is_empty() {
+                return None;
+            }
+            let (expression, alias) = aliased(tokens);
+            if let [(_, _, "*")] | [(_, _, _), (_, _, "."), (_, _, "*")] = expression {
+                let qualifier = (expression.len() == 3).then(|| unquoted(expression[0].2));
+                // PostgreSQL lists a merged column once, before the rest of each side, which we do not model
+                if qualifier.is_none() && sources?.iter().any(|source| source.merged) {
+                    return None;
+                }
+                for source in sources? {
+                    let exposed = source.alias.as_ref().or(source.table.as_ref());
+                    if qualifier.is_some() && qualifier.as_ref() != exposed {
+                        continue;
+                    }
+                    fields.extend(self.all(source, &local)?);
+                }
+                continue;
+            }
+            let mut field = self.expression(expression, scope, depth);
+            if let Some(name) = alias {
+                field.name = unquoted(name);
+            }
+            // The rows of a grouping set that leaves a key out hold NULL in it, and we do not tell which items are
+            // keys. An aggregate is none, and a coalesce that ends in a default fills the NULL unless it is a key
+            // itself. Only keys that are each a column of the rows we know, which a name finds before an alias,
+            // prove it is not: any other may be its alias (which we do not read after a cast's type), its
+            // expression, or a position, which may name another item of the same expression, NULL there too.
+            if branch.grouping == Grouping::Sets {
+                let alone = uncast(expression);
+                let aggregate =
+                    call(alone).is_some_and(|(name, windowed)| !windowed && self.aggregates.is_aggregate(&name));
+                let mut keys = branch.keys.split(|&(_, _, token)| {
+                    matches!(token, "(" | ")" | ",") || is(token, &["rollup", "cube", "grouping", "sets", "with"])
+                });
+                // A relation we could not read gives any name a column, of no type
+                let defaulted = is_defaulted(alone)
+                    && keys.all(|key| {
+                        key.is_empty()
+                            || self
+                                .field(key, sources, &local)
+                                .is_some_and(|column| column.ty.is_some())
+                    });
+                field.item.nullable |= !aggregate && !defaulted;
+            }
+            let form = form(tokens, &self.aggregates);
+            field.item = Item {
+                nullable: field.item.nullable,
+                required_elements: field.item.required_elements,
+                problem: field.item.problem.or(form.problem),
+                ..form
+            };
+            if depth > 0 && field.ty.is_none() {
+                field.item.problem = field.item.problem.or(Some(DERIVED));
+            }
+            fields.push(field);
+        }
+        Some(fields)
+    }
+
     /// The fields of a recursive CTE, read off its nonrecursive term `anchor`, in parentheses as it may be. `None`
     /// where we cannot read it, as for a `VALUES`.
     fn anchored(&self, anchor: &[Leveled], relations: &Relations, depth: usize) -> Option<Vec<Field>> {
         let [anchor] = <[_; 1]>::try_from(branches(anchor)).ok()?;
         let mut fields = self.query(&anchor, relations, depth + 1)?;
-        let items = &anchor[list(&anchor)?];
+        let items = &anchor[list(&anchor, verb(&anchor)?)?];
         let expressions = items.split(|&(d, _, t)| d == 0 && t == ",");
         if expressions.clone().count() != fields.len() {
             return None;
@@ -295,8 +332,9 @@ impl Read<'_> {
         if top(rhs, SET_OPERATIONS).is_some() || !rhs.first().is_some_and(|t| is(t.2, &["select"])) {
             return None;
         }
-        let (_, sources) = Branch::read(rhs, &self.aggregates)?.sources?;
-        sources
+        let branch = Branch::read(rhs, &self.aggregates)?;
+        branch
+            .rows()?
             .iter()
             .any(|s| s.schema.is_none() && s.table.as_deref() == Some(name))
             .then_some(&tokens[..at])

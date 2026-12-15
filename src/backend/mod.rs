@@ -6,7 +6,6 @@ mod dbapi;
 mod psycopg;
 mod pymysql;
 pub mod sqlalchemy;
-mod sqlite3;
 
 #[cfg(test)]
 mod spec;
@@ -17,9 +16,8 @@ use anyhow::{Result, bail};
 use ruff_python_ast as ast;
 use serde::Deserialize;
 
-use crate::api::models::Registered;
 use crate::api::queries::{Command, Query, Shape, Takes};
-use crate::engine::{Engine, regtype};
+use crate::engine::{Engine, Statement, regtype};
 use crate::python::vocabulary::{CONNECTION, DATE, DATETIME, DECIMAL, INT, LIST, NAMES, PARAMS, R, STR, Symbol};
 use crate::python::{Expression, Function, Type, expression, name, none, parameter, string};
 use dbapi::Driver;
@@ -67,22 +65,22 @@ impl Backend {
         }
     }
 
-    fn driver(self) -> Option<&'static Driver> {
+    fn driver(self) -> Option<Driver> {
         match self {
             Self::SqlAlchemy => None,
-            Self::Psycopg => Some(&psycopg::DRIVER),
-            Self::Sqlite3 => Some(&sqlite3::DRIVER),
-            Self::Pymysql => Some(&pymysql::DRIVER),
+            Self::Psycopg => Some(Driver::Psycopg),
+            Self::Sqlite3 => Some(Driver::Sqlite3),
+            Self::Pymysql => Some(Driver::Pymysql),
         }
     }
 
     /// Fails generation for what the backend cannot represent or run faithfully.
-    pub fn check(self, engine: Engine, query: &Query) -> Result<()> {
+    pub fn check(self, statement: &Statement, query: &Query) -> Result<()> {
         // A MySQL driver's `executemany` rewrites an `INSERT` into one statement of many rows, and only some versions
         // format what follows its `VALUES` list (PyMySQL from 1.2.4, not mysqlclient). So a `%` there, doubled for the
         // driver, could reach MySQL doubled, in a string too! And none binds a parameter there: each raises a TypeError
         // for the values the list does not take.
-        if engine == Engine::MySql && query.takes.rows() {
+        if statement.engine == Engine::MySql && query.takes.rows() {
             let text = query.sql.text();
             if text.contains('%') {
                 bail!(
@@ -90,7 +88,7 @@ impl Backend {
                      or not by its version; write it without one, as MOD(a, b) for a % b"
                 )
             }
-            if engine.binds_on_duplicate(&text) {
+            if statement.binds_on_duplicate() {
                 bail!(
                     ":copyfrom binds a parameter after ON DUPLICATE KEY UPDATE, where a MySQL driver's \
                      executemany formats none and raises; write the row's own value as VALUES(column), \
@@ -99,7 +97,7 @@ impl Backend {
             }
         }
         match self.driver() {
-            None => sqlalchemy::check(engine, query),
+            None => sqlalchemy::check(statement, query),
             Some(_) => Ok(()),
         }
     }
@@ -121,14 +119,14 @@ impl Backend {
     pub fn connection(self, asynchronous: bool) -> ast::Expr {
         match self.driver() {
             None => sqlalchemy::connection(asynchronous),
-            Some(driver) => (driver.flavor(asynchronous).connection)(),
+            Some(driver) => driver.connection(asynchronous),
         }
     }
 
     pub fn returns(self, query: &Query, asynchronous: bool) -> ast::Expr {
         match self.driver() {
             None => returns(query, sqlalchemy::result),
-            Some(driver) => returns(query, driver.flavor(asynchronous).cursor_type),
+            Some(driver) => returns(query, || driver.cursor_type(asynchronous)),
         }
     }
 
@@ -153,9 +151,12 @@ impl Backend {
     /// `_register_composites` on a backend of PostgreSQL, and what its library's stubs need.
     pub fn prelude(self, asynchronous: bool) -> Vec<ast::Stmt> {
         match self {
-            Self::SqlAlchemy | Self::Psycopg => [Registration::Array, Registration::Row]
-                .map(|registration| self.register_types(registration, asynchronous))
-                .into(),
+            Self::SqlAlchemy | Self::Psycopg => vec![
+                psycopg::check_columns(),
+                psycopg::checked_composite(),
+                self.register_types(Registration::Array, asynchronous),
+                self.register_types(Registration::Row, asynchronous),
+            ],
             Self::Sqlite3 => Vec::new(),
             Self::Pymysql => pymysql::prelude(asynchronous),
         }
@@ -182,27 +183,27 @@ impl Backend {
 /// `body`, after it registers the types whose arrays or rows the query reads. That has to come first, as a cursor
 /// keeps the types its connection had when it was made.
 fn registering(query: &Query, asynchronous: bool, body: Vec<ast::Stmt>) -> Vec<ast::Stmt> {
-    let registered: BTreeSet<&Registered> = (query.columns.iter())
-        .flat_map(|column| &column.ty.registered)
-        .collect();
-    let calls = [Registration::Array, Registration::Row].map(|registration| {
-        let names: Vec<ast::Expr> = (registered.iter())
-            .filter_map(|registered| match (registered, registration) {
-                (Registered::Type(name), Registration::Array) | (Registered::Composite(name), Registration::Row) => {
-                    Some(string(&regtype(name)))
-                }
-                _ => None,
-            })
-            .collect();
-        let arguments = std::iter::once(CONNECTION.into()).chain(names.iter().cloned());
-        (!names.is_empty()).then(|| expression(registration.function().call(arguments).awaited(asynchronous)))
-    });
+    let mut arrays = BTreeSet::new();
+    let mut rows = BTreeSet::new();
+    for column in &query.columns {
+        arrays.extend(column.ty.registered.iter().map(|name| regtype(name)));
+        if let Type::Record { composite, .. } = &column.ty.element {
+            rows.insert(composite.name.clone());
+        }
+    }
+    let register = |registration: Registration, names: BTreeSet<String>| {
+        (!names.is_empty()).then(|| {
+            let arguments = std::iter::once(CONNECTION.into()).chain(names.iter().map(|name| string(name)));
+            expression(registration.function().call(arguments).awaited(asynchronous))
+        })
+    };
+    let calls = [register(Registration::Array, arrays), register(Registration::Row, rows)];
     calls.into_iter().flatten().chain(body).collect()
 }
 
 /// What one run of the query's command returns, or a list of that for a batch of rows. sqlc decides it, except for an
 /// `:execresult`, which returns the library's own `result`.
-fn returns(query: &Query, result: fn() -> ast::Expr) -> ast::Expr {
+fn returns(query: &Query, result: impl FnOnce() -> ast::Expr) -> ast::Expr {
     let run = match &query.command {
         Command::Exec => return none(),
         Command::CopyFrom => return INT.into(),

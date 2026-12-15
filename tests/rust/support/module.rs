@@ -98,6 +98,22 @@ fn only_defines(body: &[Stmt], problems: &mut Vec<String>) {
             }
             Stmt::FunctionDef(function) => (function.decorator_list.iter())
                 .all(|decorator| unparse(&decorator.expression).starts_with("contextlib.")),
+            Stmt::AnnAssign(constant) if unparse(&constant.target) == "_ROW_COLUMNS" => {
+                unparse(&constant.annotation) == "Final[dict[str, tuple[str, ...]]]"
+                    && constant
+                        .value
+                        .as_deref()
+                        .and_then(Expr::as_dict_expr)
+                        .is_some_and(|rows| {
+                            rows.items.iter().all(|row| {
+                                row.key.as_ref().is_some_and(Expr::is_string_literal_expr)
+                                    && row
+                                        .value
+                                        .as_tuple_expr()
+                                        .is_some_and(|columns| columns.elts.iter().all(Expr::is_string_literal_expr))
+                            })
+                        })
+            }
             Stmt::AnnAssign(constant) => constant.value.as_deref().is_some_and(is_statement),
             _ => false,
         };

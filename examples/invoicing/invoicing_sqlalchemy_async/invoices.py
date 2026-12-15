@@ -36,6 +36,19 @@ def _checked_array(
     raise TypeError(message)
 
 
+def _check_columns(name: str, actual: tuple[str, ...]) -> None:
+    expected = _ROW_COLUMNS[name]
+    if actual != expected:
+        message = f"PostgreSQL row {name} has columns {actual}, expected {expected}. Check your migrations."
+        raise ValueError(message)
+
+
+def _checked_composite(value: Any, name: str) -> Sequence[Any]:
+    if not isinstance(value, tuple):
+        _check_columns(name, tuple(value.keys()))
+    return typing.cast("Sequence[Any]", value)
+
+
 async def _register_types(connection: AsyncConnection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast(
@@ -58,14 +71,49 @@ async def _register_composites(connection: AsyncConnection, *names: str) -> None
             (await connection.get_raw_connection()).driver_connection,
         )
         for name in names:
-            if driver.adapters.types.get(name) is None:
+            cached = driver.adapters.types.get(name)
+            info = cached
+            if info is None:
                 info = await CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
+            if not isinstance(info, CompositeInfo):
+                raise TypeError(name)
+            _check_columns(name, info.field_names)
+            if cached is None:
                 info.regtype = name
                 register_composite(info, driver, lambda *values: values)
 
 
+_ROW_COLUMNS: Final[dict[str, tuple[str, ...]]] = {
+    '"billing"."payments"': (
+        "id",
+        "invoice_id",
+        "method",
+        "amount",
+        "from",
+        "received_at",
+    ),
+    '"customers"': (
+        "id",
+        "name",
+        "email",
+        "tags",
+        "preferred_method",
+        "accepted_methods",
+        "metadata",
+        "created_at",
+    ),
+    '"line_items"': (
+        "id",
+        "invoice_id",
+        "position",
+        "description",
+        "quantity",
+        "unit_price",
+        "vat_rate",
+    ),
+}
 _CREATE_INVOICE: Final = sqlalchemy.text("""INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
 VALUES (:customer_id, :number, :currency, :issued_on, :due_on, :notes)
 RETURNING id, customer_id, number, status, currency, issued_on, due_on, notes, created_at, paid_at""")
@@ -196,12 +244,19 @@ class GetInvoiceDocumentRow:
     def from_row(cls, row: Sequence[Any]) -> "GetInvoiceDocumentRow":
         return cls(
             number=row[0],
-            lines=[models.LineItem.from_row(_v1) for _v1 in _checked_array(row[1], 1)],
+            lines=[
+                models.LineItem.from_row(_checked_composite(_v1, '"line_items"'))
+                for _v1 in _checked_array(row[1], 1)
+            ],
             payments=[
-                models.BillingPayment.from_row(_v1) for _v1 in _checked_array(row[2], 1)
+                models.BillingPayment.from_row(
+                    _checked_composite(_v1, '"billing"."payments"')
+                )
+                for _v1 in _checked_array(row[2], 1)
             ],
             customers=[
-                models.Customer.from_row(_v1) for _v1 in _checked_array(row[3], 1)
+                models.Customer.from_row(_checked_composite(_v1, '"customers"'))
+                for _v1 in _checked_array(row[3], 1)
             ],
         )
 

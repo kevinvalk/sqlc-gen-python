@@ -42,6 +42,7 @@ pub const LOOKUP_ERROR: Symbol = Symbol("LookupError");
 pub const OBJECT: Symbol = Symbol("object");
 pub const STR: Symbol = Symbol("str");
 pub const TUPLE: Symbol = Symbol("tuple");
+pub const VALUE_ERROR: Symbol = Symbol("ValueError");
 pub const TYPE_ERROR: Symbol = Symbol("TypeError");
 
 pub const CONTEXTLIB: Symbol = Symbol("contextlib");
@@ -245,6 +246,12 @@ pub const REGISTER_TYPES: Symbol = Symbol("_register_types");
 pub const REGISTER_COMPOSITES: Symbol = Symbol("_register_composites");
 pub const NAMES: Symbol = Symbol("names");
 pub const NAME: Symbol = Symbol("name");
+pub const ROW_COLUMNS: Symbol = Symbol("_ROW_COLUMNS");
+pub const ACTUAL: Symbol = Symbol("actual");
+pub const CHECK_COLUMNS: Symbol = Symbol("_check_columns");
+pub const CHECKED_COMPOSITE: Symbol = Symbol("_checked_composite");
+pub const EXPECTED: Symbol = Symbol("expected");
+pub const CACHED: Symbol = Symbol("cached");
 pub const INFO: Symbol = Symbol("info");
 pub const DRIVER: Symbol = Symbol("driver");
 

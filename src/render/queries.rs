@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use ruff_python_ast as ast;
 
 use super::{Attribute, documentation, record};
@@ -6,10 +8,13 @@ use crate::api::queries::{Command, Module, Query, RowField, Takes};
 use crate::config::{Config, Records};
 use crate::python::Type;
 use crate::python::vocabulary::{
-    ASYNC_GENERATOR, ASYNC_ITERATOR, CONNECTION, CONTEXTLIB, FINAL, FROM_ROW, GENERATOR, ITERABLE, ITERATOR, MODELS,
-    PARAMS, PYDANTIC, ROW, ROWS, Symbol,
+    ASYNC_GENERATOR, ASYNC_ITERATOR, CONNECTION, CONTEXTLIB, DICT, FINAL, FROM_ROW, GENERATOR, ITERABLE, ITERATOR,
+    MODELS, PARAMS, PYDANTIC, ROW, ROW_COLUMNS, ROWS, STR, Symbol, TUPLE,
 };
-use crate::python::{Expression, Function, Scope, ann_assign, int, name, none, parameter, stmts, unless_none};
+use crate::python::{
+    Expression, Function, Scope, ann_assign, dict, ellipsis, int, name, none, parameter, stmts, string, tuple,
+    unless_none,
+};
 
 /// For each query its statement, its class if it has one, and its function.
 pub fn module(module: &Module, config: &Config) -> Vec<ast::Stmt> {
@@ -17,48 +22,62 @@ pub fn module(module: &Module, config: &Config) -> Vec<ast::Stmt> {
         let parameters = (query.takes.class()).map(|class| params_class(class, &query.params, config.records));
         let row = query
             .row()
-            .map(|(class, fields)| row_class(class, fields, config.records));
+            .map(|(class, fields)| row_class(class, fields, &query.columns, config.records));
         // `Final` keeps the statement a literal, which psycopg's `execute` asks for (`LiteralString`)
         let statement = ann_assign(&query.constant, FINAL, config.backend.statement(query));
         let functions = functions(query, config);
         std::iter::once(statement).chain(parameters).chain(row).chain(functions)
     });
-    queries.collect()
+    // A row type can occur in several queries and in both the registration and the read.
+    let rows: BTreeMap<_, _> = (module.queries.iter())
+        .flat_map(|query| &query.columns)
+        .filter_map(|column| match &column.ty.element {
+            Type::Record { composite, .. } => Some((&composite.name, &composite.columns)),
+            _ => None,
+        })
+        .collect();
+    let columns = (!rows.is_empty()).then(|| {
+        let names = TUPLE.index_each(vec![STR.into(), ellipsis()]);
+        let annotation = FINAL.index(DICT.index_each(vec![STR.into(), names]));
+        let items = rows
+            .into_iter()
+            .map(|(name, columns)| {
+                (
+                    string(name),
+                    tuple(columns.iter().map(|column| string(column)).collect()),
+                )
+            })
+            .collect();
+        ann_assign(ROW_COLUMNS, annotation, dict(items))
+    });
+    columns.into_iter().chain(queries).collect()
 }
 
 /// `<Query>Row`, where an embed takes its model's columns.
-fn row_class(class: &str, fields: &[RowField], records: Records) -> ast::Stmt {
-    let mut offset = 0;
+fn row_class(class: &str, fields: &[RowField], flat: &[Field], records: Records) -> ast::Stmt {
     let attributes: Vec<Attribute> = (fields.iter())
-        .map(|field| {
-            let start = offset;
-            match field {
-                RowField::Column(field) => {
-                    offset += 1;
-                    Attribute::column(field, start, Scope::Queries)
-                }
-                RowField::Embed {
-                    name,
-                    model,
-                    width,
-                    missing,
-                } => {
-                    offset += width;
-                    let model = MODELS.attr(model);
-                    let columns = ROW.slice(int(start), int(offset));
-                    let read = model.clone().attr(FROM_ROW).call([columns]);
-                    let (annotation, read) = match missing {
-                        None => (model, read),
-                        // Its first NOT NULL column is only NULL when an outer join left the table without a row
-                        Some(column) => (model.or_none(), unless_none(ROW.index(int(start + column)), read)),
-                    };
-                    Attribute {
-                        name: name.clone(),
-                        annotation,
-                        comment: String::new(),
-                        read: Some(read),
-                        default: None,
-                    }
+        .map(|field| match field {
+            RowField::Column(index) => Attribute::column(&flat[*index], *index, Scope::Queries),
+            RowField::Embed {
+                name,
+                model,
+                columns,
+                missing,
+            } => {
+                let model = MODELS.attr(model);
+                let columns = ROW.slice(int(columns.start), int(columns.end));
+                let read = model.clone().attr(FROM_ROW).call([columns]);
+                let (annotation, read) = match missing {
+                    None => (model, read),
+                    // Its first NOT NULL column is only NULL when an outer join left the table without a row
+                    Some(column) => (model.or_none(), unless_none(ROW.index(int(*column)), read)),
+                };
+                Attribute {
+                    name: name.clone(),
+                    annotation,
+                    comment: String::new(),
+                    read: Some(read),
+                    default: None,
                 }
             }
         })

@@ -27,11 +27,21 @@ pub enum Engine {
     MySql,
 }
 
-/// A token of a statement outside its comments, as the engine's lexer reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A token outside comments. Its text matches the catalog and its range keeps the original spelling.
+#[derive(Debug)]
 pub struct Token {
     pub kind: Kind,
     pub text: String,
+    range: Range<usize>,
+}
+
+/// We bind the SQL exactly as sqlc wrote it, even where we fold its names to match the catalog.
+pub struct Statement {
+    pub engine: Engine,
+    chars: Vec<char>,
+    pub(crate) code: Vec<Token>,
+    pub(crate) placeholders: Vec<(usize, i32)>,
+    executable_comment: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,41 +230,32 @@ impl Engine {
     /// statement is an error: the function would lack the parameter, and the database be sent the call as written!
     /// Without its `(` it is a column of a table named `sqlc`, which sqlc sends as written.
     pub fn sql(self, text: &str, params: &[Bind]) -> Result<Sql> {
-        bindings::check_macros(self, &self.code(text))?;
-        match self {
-            Self::PostgreSql => postgresql::sql(text, params),
-            Self::Sqlite => sqlite::sql(text, params),
-            Self::MySql => mysql::sql(text, params),
-        }
+        self.scan(text).sql(params)
     }
 
-    /// Whether `sql` is a `MERGE`, as not every driver reports the row count of one.
-    pub fn merges(self, sql: &str) -> bool {
-        match self {
-            Self::PostgreSql => Self::after(self.tokens(sql), &["merge", "into"]).is_some(),
-            // Neither has `MERGE`.
-            Self::Sqlite | Self::MySql => false,
-        }
-    }
-
-    /// Whether an `INSERT` takes the sequence's value for an identity column and discards the one it is given. A
-    /// `COPY` is no such statement: it "will always write the column values provided in the input data, like the
-    /// INSERT option OVERRIDING SYSTEM VALUE" (https://www.postgresql.org/docs/current/sql-copy.html).
-    pub fn overrides_user_value(self, sql: &str) -> bool {
-        match self {
-            Self::PostgreSql => Self::after(self.tokens(sql), &["overriding", "user", "value"]).is_some(),
-            // Neither has the clause.
-            Self::Sqlite | Self::MySql => false,
-        }
-    }
-
-    /// Whether a driver reads the row count of `sql` before the engine has it. SQLite counts the rows a statement
-    /// writes as it returns them, so the count is 0 until every row of a `RETURNING` is read.
-    pub fn counts_as_it_returns(self, sql: &str) -> bool {
-        match self {
-            Self::Sqlite => Self::after(self.tokens(sql), &["returning"]).is_some(),
-            // Both count the rows before they return the first.
-            Self::PostgreSql | Self::MySql => false,
+    pub fn scan(self, text: &str) -> Statement {
+        let chars: Vec<char> = text.chars().collect();
+        let (scanned, executable_comment) = match self {
+            Self::PostgreSql => (postgresql::scan(&chars), false),
+            Self::Sqlite => (sqlite::scan(&chars), false),
+            Self::MySql => mysql::scan(&chars),
+        };
+        // sqlc folds unquoted names to lowercase, and on MySQL quoted ones too.
+        let code: Vec<_> = (scanned.into_iter())
+            .map(|(range, kind)| {
+                let mut text: String = chars[range.clone()].iter().collect();
+                if kind == Kind::Word || (self == Self::MySql && kind == Kind::Quoted) {
+                    text.make_ascii_lowercase();
+                }
+                Token { kind, text, range }
+            })
+            .collect();
+        Statement {
+            engine: self,
+            chars,
+            placeholders: placeholders(&code),
+            code,
+            executable_comment,
         }
     }
 
@@ -268,49 +269,6 @@ impl Engine {
             }
             // Both cast to the type they name.
             Self::PostgreSql | Self::MySql => false,
-        }
-    }
-
-    /// Whether `sql`, a MySQL statement, binds a parameter after its `ON DUPLICATE KEY UPDATE`.
-    pub fn binds_on_duplicate(self, sql: &str) -> bool {
-        Self::after(self.code(sql), &["on", "duplicate"])
-            .is_some_and(|tokens| tokens.iter().any(|token| token.kind == Kind::Placeholder))
-    }
-
-    /// What follows the first `phrase` among `tokens`, ignoring case.
-    fn after(mut tokens: Vec<Token>, phrase: &[&str]) -> Option<Vec<Token>> {
-        let is_phrase = |found: &[Token]| {
-            std::iter::zip(found, phrase)
-                .all(|(token, part)| token.kind == Kind::Word && token.text.eq_ignore_ascii_case(part))
-        };
-        let start = tokens.windows(phrase.len()).position(is_phrase)?;
-        Some(tokens.split_off(start + phrase.len()))
-    }
-
-    /// The tokens of `text` whose meaning we may rely on, each name spelled as sqlc's catalog spells it.
-    pub(crate) fn tokens(self, text: &str) -> Vec<Token> {
-        let mut tokens = match self {
-            // Executable comments can change a join or projection. Only trust the tokens when the lexer found none.
-            Self::MySql => mysql::tokens(&text.chars().collect::<Vec<_>>(), false),
-            Self::PostgreSql | Self::Sqlite => self.code(text),
-        };
-        // sqlc folds an unquoted name to lowercase, as PostgreSQL does, and on MySQL a quoted one too, both in its
-        // catalog and where a query names it
-        let folds = |kind: Kind| kind == Kind::Word || (self == Self::MySql && kind == Kind::Quoted);
-        for token in tokens.iter_mut().filter(|token| folds(token.kind)) {
-            token.text.make_ascii_lowercase();
-        }
-        tokens
-    }
-
-    /// Every token of `text` outside its comments, executable ones too: what we look in for something to refuse, as
-    /// what stands outside a comment is code whatever an executable comment adds to it.
-    pub(crate) fn code(self, text: &str) -> Vec<Token> {
-        let chars: Vec<char> = text.chars().collect();
-        match self {
-            Self::PostgreSql => postgresql::tokens(&chars),
-            Self::Sqlite => sqlite::tokens(&chars),
-            Self::MySql => mysql::tokens(&chars, true),
         }
     }
 
@@ -340,20 +298,10 @@ impl Engine {
     }
 }
 
-/// The tokens a lexer scanned of `chars`, each a range of them and its kind.
-fn tokens(chars: &[char], scanned: &[(Range<usize>, Kind)]) -> Vec<Token> {
-    (scanned.iter())
-        .map(|(range, kind)| Token {
-            kind: *kind,
-            text: chars[range.clone()].iter().collect(),
-        })
-        .collect()
-}
-
 /// Where each placeholder among `tokens` stands, and the number of the parameter it binds: `$n` and `?n` bind `n`, and
 /// a bare `?` one past the largest number before it, which on MySQL, where every placeholder is bare, is the next.
-/// sqlc numbers parameters from 1, so a number too large for an `i32` binds none of its, which [`cut`] reports.
-pub(crate) fn placeholders(tokens: &[Token]) -> Vec<(usize, i32)> {
+/// sqlc numbers parameters from 1, so a number too large for an `i32` binds none of its, which [`Statement::sql`] reports.
+fn placeholders(tokens: &[Token]) -> Vec<(usize, i32)> {
     let mut largest = 0i32;
     (tokens.iter().enumerate())
         .filter(|(_, token)| token.kind == Kind::Placeholder)
@@ -368,101 +316,162 @@ pub(crate) fn placeholders(tokens: &[Token]) -> Vec<(usize, i32)> {
         .collect()
 }
 
-/// `chars` cut at the placeholders among the tokens a lexer `scanned`, named after `params`.
-///
-/// We fail when the placeholders are not exactly the parameters sqlc reported, as had a lexer taken a placeholder for
-/// text, the driver would still bind there: silently with another parameter's value!
-fn cut(chars: &[char], scanned: &[(Range<usize>, Kind)], params: &[Bind], engine: Engine) -> Result<Sql> {
-    let placeholders: Vec<(Range<usize>, i32)> = (placeholders(&tokens(chars, scanned)).into_iter())
-        .map(|(at, number)| (scanned[at].0.clone(), number))
-        .collect();
-
-    if let Some(bind) = (params.iter()).find(|bind| !placeholders.iter().any(|(_, found)| *found == bind.number)) {
-        bail!(Problem::new(
-            format!(
-                "sqlc reported parameter {} (\"{}\"), but the SQL has no placeholder for it outside \
-             strings and comments",
-                engine.placeholder(bind.number),
-                bind.name
-            ),
-            bindings::misnumbered(engine)
-        ));
+impl Statement {
+    pub(crate) fn original(&self, token: &Token) -> String {
+        self.chars[token.range.clone()].iter().collect()
     }
 
-    let text = |range: Range<usize>| chars[range].iter().collect::<String>();
-    let mut pieces = Vec::new();
-    let mut from = 0;
-    for (range, number) in placeholders {
-        let placeholder = text(range.clone());
-        let Some(bind) = params.iter().find(|bind| bind.number == number) else {
+    /// An executable MySQL comment can change the projection or a join. We can still reject what we see
+    /// outside comments, but we cannot rely on it to prove anything about a result.
+    pub(crate) fn tokens(&self) -> &[Token] {
+        if self.executable_comment { &[] } else { &self.code }
+    }
+
+    /// Some drivers cannot read the row count of a MERGE.
+    pub fn merges(&self) -> bool {
+        match self.engine {
+            Engine::PostgreSql => self.after(&["merge", "into"]).is_some(),
+            // Neither has `MERGE`.
+            Engine::Sqlite | Engine::MySql => false,
+        }
+    }
+
+    /// Whether an `INSERT` takes the sequence's value for an identity column and discards the one it is given. A
+    /// `COPY` is no such statement: it "will always write the column values provided in the input data, like the
+    /// INSERT option OVERRIDING SYSTEM VALUE" (https://www.postgresql.org/docs/current/sql-copy.html).
+    pub fn overrides_user_value(&self) -> bool {
+        match self.engine {
+            Engine::PostgreSql => self.after(&["overriding", "user", "value"]).is_some(),
+            // Neither has the clause.
+            Engine::Sqlite | Engine::MySql => false,
+        }
+    }
+
+    /// SQLite counts rows as it returns them, so we must read every row of a `RETURNING` before using the count.
+    pub fn counts_as_it_returns(&self) -> bool {
+        match self.engine {
+            Engine::Sqlite => self.after(&["returning"]).is_some(),
+            // Both count the rows before they return the first.
+            Engine::PostgreSql | Engine::MySql => false,
+        }
+    }
+
+    /// Whether a MySQL statement binds a parameter after its `ON DUPLICATE KEY UPDATE`.
+    pub fn binds_on_duplicate(&self) -> bool {
+        self.after(&["on", "duplicate"])
+            .is_some_and(|tokens| tokens.iter().any(|token| token.kind == Kind::Placeholder))
+    }
+
+    /// What follows the first `phrase` in the statement, ignoring case.
+    fn after(&self, phrase: &[&str]) -> Option<&[Token]> {
+        let is_phrase = |found: &[Token]| {
+            std::iter::zip(found, phrase).all(|(token, part)| token.kind == Kind::Word && token.text == *part)
+        };
+        let start = self.code.windows(phrase.len()).position(is_phrase)?;
+        Some(&self.code[start + phrase.len()..])
+    }
+
+    /// We require exactly the parameters sqlc reported. A placeholder mistaken for text could silently
+    /// bind the next parameter's value.
+    pub fn sql(&self, params: &[Bind]) -> Result<Sql> {
+        let engine = self.engine;
+        let chars = &self.chars;
+        bindings::check_macros(self)?;
+        match engine {
+            Engine::PostgreSql => postgresql::check(self)?,
+            Engine::Sqlite => sqlite::check(&self.code)?,
+            Engine::MySql => (),
+        }
+        let placeholders = &self.placeholders;
+        if let Some(bind) = (params.iter()).find(|bind| !placeholders.iter().any(|(_, found)| *found == bind.number)) {
             bail!(Problem::new(
-                format!("the SQL uses {placeholder}, which sqlc reported no parameter for"),
+                format!(
+                    "sqlc reported parameter {} (\"{}\"), but the SQL has no placeholder for it outside \
+                     strings and comments",
+                    engine.placeholder(bind.number),
+                    bind.name
+                ),
                 bindings::misnumbered(engine)
             ));
-        };
-        let mut before = text(from..range.start);
-        from = range.end;
-        let name = bind.name.to_string();
-        let piece = match bind.slice {
-            None => Piece::Param {
-                placeholder,
-                number,
-                argument: bind.argument,
-                name,
-            },
-            Some(slice) => {
-                let marker = format!("/*SLICE:{slice}*/");
-                let Some(kept) = before.strip_suffix(&marker) else {
-                    bail!("sqlc.slice({slice}) has no marker {marker} before its placeholder");
-                };
-                before = kept.to_string();
-                Piece::Slice {
-                    marker,
+        }
+
+        let text = |range: Range<usize>| chars[range].iter().collect::<String>();
+        let mut pieces = Vec::new();
+        let mut from = 0;
+        for &(at, number) in placeholders {
+            let range = &self.code[at].range;
+            let placeholder = self.code[at].text.clone();
+            let Some(bind) = params.iter().find(|bind| bind.number == number) else {
+                bail!(Problem::new(
+                    format!("the SQL uses {placeholder}, which sqlc reported no parameter for"),
+                    bindings::misnumbered(engine)
+                ));
+            };
+            let mut before = text(from..range.start);
+            from = range.end;
+            let name = bind.name.to_string();
+            let piece = match bind.slice {
+                None => Piece::Param {
                     placeholder,
                     number,
                     argument: bind.argument,
                     name,
+                },
+                Some(slice) => {
+                    let marker = format!("/*SLICE:{slice}*/");
+                    let Some(kept) = before.strip_suffix(&marker) else {
+                        bail!("sqlc.slice({slice}) has no marker {marker} before its placeholder");
+                    };
+                    before = kept.to_string();
+                    Piece::Slice {
+                        marker,
+                        placeholder,
+                        number,
+                        argument: bind.argument,
+                        name,
+                    }
                 }
+            };
+            if !before.is_empty() {
+                pieces.push(Piece::Text(before));
             }
-        };
-        if !before.is_empty() {
-            pieces.push(Piece::Text(before));
+            pieces.push(piece);
         }
-        pieces.push(piece);
-    }
 
-    if from < chars.len() {
-        pieces.push(Piece::Text(text(from..chars.len())));
-    }
+        if from < chars.len() {
+            pieces.push(Piece::Text(text(from..chars.len())));
+        }
 
-    // Generated code writes a slice as one placeholder per item, and as a subquery of no rows for an empty list, which
-    // is no item of a list: `IN (SELECT ..., ?)` is a syntax error.
-    let alone = |at: usize| {
-        let opens = |piece: &Piece| matches!(piece, Piece::Text(text) if text.trim_end().ends_with('('));
-        let closes = |piece: &Piece| matches!(piece, Piece::Text(text) if text.trim_start().starts_with(')'));
-        at.checked_sub(1).is_some_and(|before| opens(&pieces[before])) && pieces.get(at + 1).is_some_and(closes)
-    };
-    if let Some(name) = pieces.iter().enumerate().find_map(|(at, piece)| match piece {
-        Piece::Slice { name, .. } if !alone(at) => Some(name),
-        _ => None,
-    }) {
-        bail!(Problem::new(
-            format!("sqlc.slice({name}) shares its parentheses, where an empty list leaves a subquery of no rows"),
-            "write it alone, as IN (sqlc.slice(name)), with anything else in an OR beside it"
-        ));
-    }
+        // Generated code writes a slice as one placeholder per item, and as a subquery of no rows for an empty list, which
+        // is no item of a list: `IN (SELECT ..., ?)` is a syntax error.
+        let alone = |at: usize| {
+            let opens = |piece: &Piece| matches!(piece, Piece::Text(text) if text.trim_end().ends_with('('));
+            let closes = |piece: &Piece| matches!(piece, Piece::Text(text) if text.trim_start().starts_with(')'));
+            at.checked_sub(1).is_some_and(|before| opens(&pieces[before])) && pieces.get(at + 1).is_some_and(closes)
+        };
+        if let Some(name) = pieces.iter().enumerate().find_map(|(at, piece)| match piece {
+            Piece::Slice { name, .. } if !alone(at) => Some(name),
+            _ => None,
+        }) {
+            bail!(Problem::new(
+                format!("sqlc.slice({name}) shares its parentheses, where an empty list leaves a subquery of no rows"),
+                "write it alone, as IN (sqlc.slice(name)), with anything else in an OR beside it"
+            ));
+        }
 
-    // Generated code expands a slice by replacing its marker anywhere in the statement, so a string or a comment that
-    // spells it would expand too. And so would the marker of a placeholder sqlc reported as another parameter.
-    let spelt = |marker: &str| (pieces.iter()).any(|piece| matches!(piece, Piece::Text(text) if text.contains(marker)));
-    if let Some(marker) = (pieces.iter()).find_map(|piece| match piece {
-        Piece::Slice { marker, .. } if spelt(marker) => Some(marker),
-        _ => None,
-    }) {
-        bail!(Problem::new(
-            format!("the SQL spells {marker} where sqlc reported no sqlc.slice, as in a string or a comment"),
-            bindings::misnumbered(engine)
-        ));
+        // Generated code expands a slice by replacing its marker anywhere in the statement, so a string or a comment that
+        // spells it would expand too. And so would the marker of a placeholder sqlc reported as another parameter.
+        let spelt =
+            |marker: &str| (pieces.iter()).any(|piece| matches!(piece, Piece::Text(text) if text.contains(marker)));
+        if let Some(marker) = (pieces.iter()).find_map(|piece| match piece {
+            Piece::Slice { marker, .. } if spelt(marker) => Some(marker),
+            _ => None,
+        }) {
+            bail!(Problem::new(
+                format!("the SQL spells {marker} where sqlc reported no sqlc.slice, as in a string or a comment"),
+                bindings::misnumbered(engine)
+            ));
+        }
+        Ok(Sql(pieces))
     }
-    Ok(Sql(pieces))
 }

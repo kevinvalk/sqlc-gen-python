@@ -93,7 +93,13 @@ Choose at most one of `models.module`, `models.only: true` and `models.omit_unus
 
 A query selecting one column returns that column’s value per row. Selecting all of a table’s columns in order can return its model. Other multi-column results get a `<Query>Row`. Nullable parameters default to `None`.
 
-On PostgreSQL, a column can hold rows of a table or view, each its model: cast an array of its rows to the row type, as in `ARRAY(SELECT line_items FROM line_items WHERE invoice_id = invoices.id)::line_items[] AS lines`, a `list[models.LineItem]`. So one query reads an invoice with its lines, and each line's amounts stay `Decimal`. A `:one` of such arrays alone, without a `FROM`, always has its row, so it returns that row and never `None`. We refuse a row type whose columns a driver reads otherwise inside a row than alone: a domain, a range or `hstore` on SQLAlchemy, a type asyncpg cannot decode there (such as `citext` or `money`) on async SQLAlchemy, a table of one nullable column, or a column that itself holds rows; select those columns themselves.
+We read result columns by position. sqlc expands `*` and `sqlc.embed` into explicit column lists, so a join can return two columns named `id` and we keep both.
+
+On PostgreSQL, a column can hold rows of a table or view. Cast an array of rows to the table’s row type, as in `ARRAY(SELECT line_items FROM line_items WHERE invoice_id = invoices.id)::line_items[] AS lines`. You get a `list[models.LineItem]` with the amounts still `Decimal`. A `:one` of such arrays alone, without a `FROM`, always has a row.
+
+For these nested rows we compare the names and order of the columns the driver reports with those in the schema used to generate the code. A mismatch raises `ValueError` with both lists. A change of type alone can go undetected. [Reconnect after a migration](docs/reference.md#connections-and-drivers) so the driver sees the new columns.
+
+We reject row types with a single nullable column, a domain or a column that itself holds rows. SQLAlchemy also rules out ranges and `hstore` inside rows. Async SQLAlchemy rules out types asyncpg cannot decode there, including `citext` and `money`. Select those columns directly.
 
 | sqlc command                          | Python result                                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |

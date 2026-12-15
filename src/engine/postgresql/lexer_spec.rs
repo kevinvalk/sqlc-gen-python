@@ -1,16 +1,15 @@
 use super::*;
-use crate::engine::{Piece, binds, placeholders};
+use crate::engine::{Piece, binds};
 
 /// The numbers of the placeholders `sql` holds as code, in order.
 fn found(sql: &str) -> Vec<i32> {
-    let chars: Vec<char> = sql.chars().collect();
-    (placeholders(&tokens(&chars)).into_iter())
+    (Engine::PostgreSql.scan(sql).placeholders.into_iter())
         .map(|(_, number)| number)
         .collect()
 }
 
 fn error(sql: &str, params: &[(i32, &str)]) -> String {
-    format!("{:#}", super::sql(sql, &binds(params)).unwrap_err())
+    format!("{:#}", Engine::PostgreSql.sql(sql, &binds(params)).unwrap_err())
 }
 
 #[test]
@@ -38,7 +37,7 @@ fn a_placeholder_is_only_code_never_text_postgresql_would_not_read_as_code() {
 #[test]
 fn a_statement_is_cut_at_its_placeholders_each_named_and_back_to_sqlcs_text() {
     let text = "SELECT 'é', $12 WHERE $12 = $1";
-    let cut = sql(text, &binds(&[(12, "p"), (1, "q")])).unwrap();
+    let cut = Engine::PostgreSql.sql(text, &binds(&[(12, "p"), (1, "q")])).unwrap();
     let param = |number: i32, argument: usize, name: &str| Piece::Param {
         argument,
         placeholder: format!("${number}"),
@@ -102,6 +101,7 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
         ("UPDATE SET amount = b.amount - @amount", "@amount"),
         (r#"SELECT @"Amount""#, r#"@"Amount""#),
         ("SELECT /* c */@a", "@a"),
+        ("SELECT @MixedCase", "@MixedCase"),
     ] {
         let error = error(sql, &[]);
         assert!(

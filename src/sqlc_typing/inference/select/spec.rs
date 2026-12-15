@@ -2,7 +2,7 @@
 //! reporting each column as a NOT NULL `int` that a function returns, of tables whose columns are all NOT NULL but
 //! `note` and `at` ([`catalog`]).
 
-use super::present_tables;
+use super::Projection;
 use crate::api::fixtures::{column, sql_schema, table};
 use crate::engine::Engine;
 use crate::plugin;
@@ -25,7 +25,7 @@ fn facts(engine: Engine, sql: &str, columns: usize) -> String {
         ],
         ..Default::default()
     };
-    let Ok(result) = QueryResult::read(engine, &query, &catalog()) else {
+    let Ok(result) = QueryResult::read(&engine.scan(&query.text), &query, &catalog()) else {
         return "refused".into();
     };
     let mut facts: Vec<String> = (result.columns.iter())
@@ -1389,7 +1389,10 @@ fn an_into_before_the_from_leaves_a_from_we_do_not_read() {
 
 /// The tables that each row of `sql`'s result has a row of.
 fn present(engine: Engine, sql: &str) -> Vec<String> {
-    present_tables(&engine.tokens(sql), engine)
+    Projection::read(engine.scan(sql).tokens(), engine, &catalog(), 0)
+        .present_tables()
+        .map(str::to_string)
+        .collect()
 }
 
 /// Each of `cases` is a PostgreSQL statement and the tables [`present`] in it.
@@ -1537,7 +1540,8 @@ fn the_name_of_a_table_that_is_no_column_is_its_whole_row_null_only_beside_an_ou
 #[test]
 fn an_embedded_table_is_renamed_where_the_statement_gives_its_name_to_another_relation() {
     // What sqlc sends for `sqlc.embed(users)`: the columns of what `users` is in the statement
-    let renames = |engine: Engine, sql: &str| super::renames(&engine.tokens(sql), engine, "users");
+    let renames =
+        |engine: Engine, sql: &str| Projection::read(engine.scan(sql).tokens(), engine, &catalog(), 0).renames("users");
     for sql in [
         "SELECT users.total, users.label FROM overview AS users",
         "SELECT users.total, users.label FROM overview AS Users",

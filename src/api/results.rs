@@ -12,12 +12,13 @@ use crate::problem::Problem;
 mod spec;
 
 /// The fields of a result, and its columns as the database returns them, every embed expanded.
-pub(super) fn columns(
+pub(super) fn shape(
     query: &plugin::Query,
     resolver: &Resolver,
     models: &[Model],
     result: &crate::sqlc_typing::QueryResult,
-) -> Result<(Vec<RowField>, Vec<Field>)> {
+    class: &str,
+) -> Result<(Shape, Vec<Field>)> {
     let embeds: Vec<Option<&Model>> = (query.columns.iter())
         .map(|column| {
             let Some(table) = column.embed_table.as_ref().filter(|t| !t.name.is_empty()) else {
@@ -40,6 +41,7 @@ pub(super) fn columns(
         .zip(embeds)
         .zip(query.columns.iter().zip(&result.columns))
     {
+        let start = flat.len();
         match embed {
             Some(model) => {
                 // sqlc reports every embed nullable, as its table may be missing unless the statement proves each row
@@ -66,50 +68,41 @@ pub(super) fn columns(
                     field
                 }));
                 fields.push(RowField::Embed {
-                    missing,
+                    missing: missing.map(|index| start + index),
                     name,
                     model: model.name.clone(),
-                    width: model.fields.len(),
+                    columns: start..flat.len(),
                 });
             }
             None => {
-                let field = resolver.field(name, reported, facts)?;
-                flat.push(field.clone());
-                fields.push(RowField::Column(field));
+                flat.push(resolver.field(name, reported, facts)?);
+                fields.push(RowField::Column(start));
             }
         }
     }
-    Ok((fields, flat))
-}
 
-/// The shape of a row of several columns: the model of a table when they are exactly its columns (all of that table,
-/// with its names, order, types and nullability), as sqlc-gen-go reuses one, or else a `<Query>Row`.
-pub(super) fn row_shape(
-    models: &[Model],
-    columns: &[plugin::Column],
-    fields: Vec<RowField>,
-    catalog: &plugin::Catalog,
-    class: String,
-) -> Shape {
-    // A model lacks the fields of a table's columns that have a problem, so we count the table's own columns: a row of
-    // the others is not the table's.
-    let columns_of = |model: &Model| {
-        (catalog.schema(&model.table.schema)?.tables.iter())
-            .find(|table| table.rel.as_ref().is_some_and(|rel| rel.name == model.table.name))
-            .map(|table| table.columns.len())
-    };
-    // Fewer than two columns never get here, as one column is a scalar and a lone embed is no column of the table
+    // sqlc-gen-go reuses a model for a list of exactly its columns, in order, of the same names, types and
+    // nullability. A model omits the columns with problems, so we count the columns of the table itself.
+    let catalog = resolver.catalog;
     let is_model = |model: &&Model| {
-        (columns.iter()).all(|c| (c.table.as_ref()).is_some_and(|t| t.is(&model.table, catalog)))
-            && model.fields.len() == fields.len()
-            && columns_of(model) == Some(fields.len())
-            && (model.fields.iter().zip(&fields)).all(|(field, row_field)| match row_field {
-                RowField::Column(column) => field.name == column.name && field.ty == column.ty,
+        let table = &model.table;
+        model.fields.len() == fields.len()
+            && query
+                .columns
+                .iter()
+                .all(|c| c.table.as_ref().is_some_and(|t| t.is(table, catalog)))
+            && catalog
+                .table(&table.schema, &table.name)
+                .is_some_and(|t| t.columns.len() == fields.len())
+            && (model.fields.iter().zip(&fields)).all(|(field, column)| match column {
+                RowField::Column(index) => field.name == flat[*index].name && field.ty == flat[*index].ty,
                 RowField::Embed { .. } => false,
             })
     };
-    match models.iter().find(is_model) {
-        Some(model) => Shape::Model(model.name.clone()),
-        None => Shape::Row(class, fields),
-    }
+    let shape = match fields.as_slice() {
+        [RowField::Column(index)] => Shape::Scalar(flat[*index].ty.clone()),
+        _ if let Some(model) = models.iter().find(is_model) => Shape::Model(model.name.clone()),
+        _ => Shape::Row(format!("{class}Row"), fields),
+    };
+    Ok((shape, flat))
 }

@@ -53,6 +53,31 @@ pub fn string(value: &str) -> ast::Expr {
     .into()
 }
 
+pub fn f_string(parts: impl IntoIterator<Item = (&'static str, ast::Expr)>, end: &str) -> ast::Expr {
+    let literal = |text: &str| {
+        ast::InterpolatedStringElement::Literal(node!(ast::InterpolatedStringLiteralElement { value: text.into() }))
+    };
+    let mut elements = Vec::new();
+    for (text, value) in parts {
+        elements.push(literal(text));
+        elements.push(
+            node!(ast::InterpolatedElement {
+                expression: Box::new(value),
+                debug_text: None,
+                conversion: ast::ConversionFlag::None,
+                format_spec: None,
+            })
+            .into(),
+        );
+    }
+    elements.push(literal(end));
+    node!(ast::FString {
+        elements: elements.into(),
+        flags: ast::FStringFlags::empty().with_quote_style(ast::str::Quote::Double),
+    })
+    .into()
+}
+
 /// A forward reference, as a string, for a class that is still being defined.
 pub fn forward(annotation: impl Into<ast::Expr>) -> ast::Expr {
     string(&unparse(&annotation.into()))

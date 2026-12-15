@@ -7,13 +7,13 @@ use heck::ToUpperCamelCase;
 
 use super::Problems;
 use super::inflection::singular;
-use super::models::{Field, FieldType, Registered};
+use super::models::{Field, FieldType};
 use super::names::{Binding, Repeats, names};
 use crate::config::{Config, Override, UnknownType};
 use crate::engine::Engine;
 use crate::plugin;
 use crate::problem::Problem;
-use crate::python::Type;
+use crate::python::{Composite, Type};
 use crate::sqlc_typing;
 
 #[cfg(test)]
@@ -207,7 +207,7 @@ impl<'a> Resolver<'a> {
         let field = |name, column| {
             let field = self.field(name, column, &sqlc_typing::Column::default())?;
             // TODO: We might want a model of rows of another, which needs the other defined first or named as a string.
-            if let Type::Record(_) = field.ty.element {
+            if let Type::Record { .. } = field.ty.element {
                 bail!(Problem::new(
                     format!("column \"{}\" holds rows of a table", field.name),
                     "select them in a query, with a cast to the table's row type"
@@ -298,6 +298,7 @@ impl<'a> Resolver<'a> {
                 self.config.backend.scalar_type(self.engine, &name)
             })
         };
+        let mut registered = Vec::new();
         let element = match (rule, sql_enum) {
             (Some(_), Some(_)) if array_dims > 0 => {
                 bail!(Problem::new(
@@ -356,7 +357,21 @@ impl<'a> Resolver<'a> {
                     return self.unknown(column, Problem::new(problem, "select the columns themselves"));
                 }
                 let name = table.rel.as_ref().map_or("", |relation| relation.name.as_str());
-                Type::Record(self.model_name(schema, name))
+                // psycopg loads the columns of a row by their own types, so an array in it needs its type registered too.
+                for column in &table.columns {
+                    let ty = column.data_type();
+                    if column.array_dims > 0 && self.engine.is_registered(&ty) {
+                        registered.push(ty);
+                    }
+                }
+                Type::Record {
+                    class: self.model_name(schema, name),
+                    composite: Composite {
+                        name: crate::engine::regtype(&data_type),
+                        columns: table.columns.iter().map(|column| column.name.clone()).collect(),
+                        check_keys: self.config.may_run_asyncpg(),
+                    },
+                }
             }
             (None, None) => {
                 // Composites have no verified mapping, even when their name matches a builtin or extension type.
@@ -399,18 +414,9 @@ impl<'a> Resolver<'a> {
             return self.unknown(column, Problem::new(problem, ""));
         }
 
-        let registered = match (&element, self.row_type(&data_type)) {
-            // psycopg loads each column of a row by its own type, so an array in it needs its type registered too
-            (Type::Record(_), Some((_, table))) => std::iter::once(Registered::Composite(data_type.clone()))
-                .chain(table.columns.iter().filter_map(|column| {
-                    let data_type = column.data_type();
-                    (column.array_dims > 0 && self.engine.is_registered(&data_type))
-                        .then_some(Registered::Type(data_type))
-                }))
-                .collect(),
-            _ if array_dims > 0 && self.engine.is_registered(&data_type) => vec![Registered::Type(data_type)],
-            _ => Vec::new(),
-        };
+        if array_dims > 0 && !matches!(element, Type::Record { .. }) && self.engine.is_registered(&data_type) {
+            registered.push(data_type);
+        }
         Ok(FieldType {
             collects_nulls: facts.nullable_elements(self.engine, array_dims),
             registered,

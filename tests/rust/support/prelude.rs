@@ -15,7 +15,11 @@ pub(super) fn definitions(backend: Backend, asynchronous: bool) -> Vec<Stmt> {
         (Backend::Pymysql, false) => PYMYSQL,
         (Backend::Pymysql, true) => ASYNCMY,
     };
-    let parsed = parse_module(&format!("{CHECKED_ARRAY}\n{own}")).expect("pinned Python");
+    let columns = match backend {
+        Backend::SqlAlchemy | Backend::Psycopg => CHECK_COLUMNS,
+        Backend::Pymysql | Backend::Sqlite3 => "",
+    };
+    let parsed = parse_module(&format!("{CHECKED_ARRAY}\n{columns}\n{own}")).expect("pinned Python");
     parsed.into_syntax().body.into_iter().collect()
 }
 
@@ -34,6 +38,14 @@ def _checked_array(value: object, dimensions: int, *, list_leaves: bool = False)
     raise TypeError(message)
 "#;
 
+const CHECK_COLUMNS: &str = r#"
+def _check_columns(name: str, actual: tuple[str, ...]) -> None:
+    expected = _ROW_COLUMNS[name]
+    if actual != expected:
+        message = f"PostgreSQL row {name} has columns {actual}, expected {expected}. Check your migrations."
+        raise ValueError(message)
+"#;
+
 const SQLALCHEMY: &str = r#"
 def _register_types(connection: sqlalchemy.Connection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
@@ -50,15 +62,26 @@ def _register_composites(connection: sqlalchemy.Connection, *names: str) -> None
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.Connection[Any]", connection.connection.driver_connection)
         for name in names:
-            if driver.adapters.types.get(name) is None:
+            cached = driver.adapters.types.get(name)
+            info = cached
+            if info is None:
                 info = CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
+            if not isinstance(info, CompositeInfo):
+                raise TypeError(name)
+            _check_columns(name, info.field_names)
+            if cached is None:
                 info.regtype = name
                 register_composite(info, driver, lambda *values: values)
 "#;
 
 const SQLALCHEMY_ASYNC: &str = r#"
+def _checked_composite(value: Any, name: str) -> Sequence[Any]:
+    if not isinstance(value, tuple):
+        _check_columns(name, tuple(value.keys()))
+    return typing.cast("Sequence[Any]", value)
+
 async def _register_types(connection: AsyncConnection, *names: str) -> None:
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.AsyncConnection[Any]", (await connection.get_raw_connection()).driver_connection)
@@ -74,10 +97,16 @@ async def _register_composites(connection: AsyncConnection, *names: str) -> None
     if connection.dialect.driver == "psycopg":
         driver = typing.cast("psycopg.AsyncConnection[Any]", (await connection.get_raw_connection()).driver_connection)
         for name in names:
-            if driver.adapters.types.get(name) is None:
+            cached = driver.adapters.types.get(name)
+            info = cached
+            if info is None:
                 info = await CompositeInfo.fetch(driver, name)
                 if info is None:
                     raise LookupError(name)
+            if not isinstance(info, CompositeInfo):
+                raise TypeError(name)
+            _check_columns(name, info.field_names)
+            if cached is None:
                 info.regtype = name
                 register_composite(info, driver, lambda *values: values)
 "#;
@@ -94,10 +123,16 @@ def _register_types(connection: psycopg.Connection[Any], *names: str) -> None:
 
 def _register_composites(connection: psycopg.Connection[Any], *names: str) -> None:
     for name in names:
-        if connection.adapters.types.get(name) is None:
+        cached = connection.adapters.types.get(name)
+        info = cached
+        if info is None:
             info = CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+        if not isinstance(info, CompositeInfo):
+            raise TypeError(name)
+        _check_columns(name, info.field_names)
+        if cached is None:
             info.regtype = name
             register_composite(info, connection, lambda *values: values)
 "#;
@@ -114,10 +149,16 @@ async def _register_types(connection: psycopg.AsyncConnection[Any], *names: str)
 
 async def _register_composites(connection: psycopg.AsyncConnection[Any], *names: str) -> None:
     for name in names:
-        if connection.adapters.types.get(name) is None:
+        cached = connection.adapters.types.get(name)
+        info = cached
+        if info is None:
             info = await CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+        if not isinstance(info, CompositeInfo):
+            raise TypeError(name)
+        _check_columns(name, info.field_names)
+        if cached is None:
             info.regtype = name
             register_composite(info, connection, lambda *values: values)
 "#;

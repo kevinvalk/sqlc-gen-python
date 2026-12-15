@@ -22,7 +22,7 @@ pub enum Type {
     Enum(String),
     /// The model of a table or view, read from a row of its row type, which a driver returns as a sequence of its
     /// columns in their order.
-    Record(String),
+    Record { class: String, composite: Composite },
     /// We keep the driver's type under an override, as JSON still needs its wrapper and a range its result processor.
     Override {
         annotation: ast::Expr,
@@ -38,6 +38,13 @@ pub enum Type {
     /// Decoded JSON is annotated `object`, as the decoder is configurable and nothing narrower holds under every
     /// configuration. We keep which JSON type it came from, as a backend may bind each through its own type.
     Json(Json),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Composite {
+    pub name: String,
+    pub columns: Vec<String>,
+    pub check_keys: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,8 +115,8 @@ impl Type {
             (Self::Converted(builtin), _) => (*builtin).into(),
             (Self::Json(_), _) => names::OBJECT.into(),
             (Self::Override { annotation, .. } | Self::Library { annotation, .. }, _) => annotation.clone(),
-            (Self::Enum(class) | Self::Record(class), Scope::Models) => name(class),
-            (Self::Enum(class) | Self::Record(class), Scope::Queries) => names::MODELS.attr(class),
+            (Self::Enum(class) | Self::Record { class, .. }, Scope::Models) => name(class),
+            (Self::Enum(class) | Self::Record { class, .. }, Scope::Queries) => names::MODELS.attr(class),
         }
     }
 

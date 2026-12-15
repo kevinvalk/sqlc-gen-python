@@ -5,7 +5,7 @@ use ruff_python_ast as ast;
 
 use crate::api::models::{Field, FieldType};
 use crate::api::queries::{Command, Query, Shape};
-use crate::engine::Engine;
+use crate::engine::Statement;
 use crate::problem::Problem;
 use crate::python::vocabulary::{
     ANY, ASYNC_CONNECTION, CONNECTION, COUNT, CUR, DICT, DRIVER, LIST, PARAMS, POSTGRESQL, PSYCOPG, R, ROW, ROWS,
@@ -16,7 +16,7 @@ use crate::python::{
     if_, int, keyword, list, list_of, name, return_, stmts, string, true_, unless_none, with, yield_,
 };
 
-pub fn check(engine: Engine, query: &Query) -> Result<()> {
+pub fn check(statement: &Statement, query: &Query) -> Result<()> {
     text::check(&query.sql)?;
 
     // SQLAlchemy reads asyncpg's row count off the command tag, with an expression that knows no `MERGE n`. So a count
@@ -26,7 +26,7 @@ pub fn check(engine: Engine, query: &Query) -> Result<()> {
         Command::ExecResult => ":execresult",
         _ => return Ok(()),
     };
-    if engine.merges(&query.sql.text()) {
+    if statement.merges() {
         bail!(Problem::new(
             format!(
                 "{command} counts -1 rows for a MERGE on asyncpg, whose row count SQLAlchemy cannot read, and the \

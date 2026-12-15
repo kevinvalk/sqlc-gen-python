@@ -9,7 +9,7 @@ pub mod vocabulary;
 
 pub use render::{render, trips_s105};
 pub use syntax::*;
-pub use types::{Annotation, Converters, Json, Scope, Type};
+pub use types::{Annotation, Composite, Converters, Json, Scope, Type};
 pub use vocabulary::{hides_local, is_imported, is_local};
 
 use ruff_python_ast as ast;

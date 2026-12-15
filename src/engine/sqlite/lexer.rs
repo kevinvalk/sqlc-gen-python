@@ -2,7 +2,7 @@ use anyhow::Result;
 
 use std::ops::Range;
 
-use crate::engine::{Bind, Engine, Kind, Sql, Token, cut};
+use crate::engine::{Engine, Kind, Token};
 use crate::sqlc_typing::bindings;
 
 #[cfg(test)]
@@ -11,16 +11,14 @@ mod spec;
 
 /// sqlc writes a parameter as `?`, or as `?N` where one is used again. A named parameter (`:name`, `@name`, `$name`)
 /// is an error, as sqlc rewrites each one it reads and a driver binds positions.
-pub fn sql(text: &str, params: &[Bind]) -> Result<Sql> {
-    let chars: Vec<char> = text.chars().collect();
-    let scanned = scan(&chars);
-    if let Some((range, _)) =
-        (scanned.iter()).find(|(range, kind)| *kind == Kind::Placeholder && chars[range.start] != '?')
+pub fn check(tokens: &[Token]) -> Result<()> {
+    if let Some(token) = tokens
+        .iter()
+        .find(|t| t.kind == Kind::Placeholder && !t.text.starts_with('?'))
     {
-        let name: String = chars[range.clone()].iter().collect();
-        return Err(bindings::named_placeholder(Engine::Sqlite, &name));
+        return Err(bindings::named_placeholder(Engine::Sqlite, &token.text));
     }
-    cut(&chars, &scanned, params, Engine::Sqlite)
+    Ok(())
 }
 
 fn starts_identifier(c: char) -> bool {
@@ -37,10 +35,6 @@ pub fn is_identifier(name: &str) -> bool {
     chars.next().is_some_and(starts_identifier) && chars.all(continues_identifier)
 }
 
-pub fn tokens(sql: &[char]) -> Vec<Token> {
-    crate::engine::tokens(sql, &scan(sql))
-}
-
 /// The tokens of `sql` and their kinds, as SQLite's tokenizer (`tokenize.c`) scans them, without whitespace and
 /// comments. We only need enough of it to tell code from strings, quoted identifiers and comments.
 ///
@@ -48,7 +42,7 @@ pub fn tokens(sql: &[char]) -> Vec<Token> {
 /// identifier (`"..."`, `` `...` ``, `[...]`) are one token, a quote doubled inside continuing one. A word or a number
 /// is read whole, and so is a placeholder or a variable: `?` and its digits, or `:`, `@` or `$` and an identifier's
 /// characters.
-fn scan(sql: &[char]) -> Vec<(Range<usize>, Kind)> {
+pub fn scan(sql: &[char]) -> Vec<(Range<usize>, Kind)> {
     let run =
         |from: usize, continues: fn(char) -> bool| from + sql[from..].iter().take_while(|&&c| continues(c)).count();
     // Just past the quote that closes the one at `i`, a doubled one continuing (but never a doubled `]`)

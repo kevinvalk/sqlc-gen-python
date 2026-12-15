@@ -1,19 +1,19 @@
 use anyhow::{Error, Result};
 
-use crate::engine::{Engine, Kind, Token};
+use crate::engine::{Engine, Kind, Statement, Token};
 use crate::problem::Problem;
 
-pub(crate) fn check_macros(engine: Engine, tokens: &[Token]) -> Result<()> {
+pub(crate) fn check_macros(statement: &Statement) -> Result<()> {
     let is_call = |call: &&[Token]| {
         call[0].kind == Kind::Word
-            && call[0].text.eq_ignore_ascii_case("sqlc")
+            && call[0].text == "sqlc"
             && call[1].text == "."
-            && (["arg", "narg", "slice", "embed"].iter()).any(|name| call[2].text.eq_ignore_ascii_case(name))
+            && matches!(call[2].text.as_str(), "arg" | "narg" | "slice" | "embed")
             && call[3].text == "("
     };
-    if let Some(call) = tokens.windows(4).find(is_call) {
-        let name: String = call[..3].iter().map(|token| token.text.as_str()).collect();
-        return Err(unrewritten(engine, &name));
+    if let Some(call) = statement.code.windows(4).find(is_call) {
+        let name = format!("{}.{}", statement.original(&call[0]), statement.original(&call[2]));
+        return Err(unrewritten(statement.engine, &name));
     }
     Ok(())
 }

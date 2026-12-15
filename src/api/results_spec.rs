@@ -70,22 +70,16 @@ fn a_result_that_differs_from_the_table_in_any_way_gets_its_own_row() {
 
 #[test]
 fn repeated_result_columns_are_numbered_and_unnamed_ones_named_by_position() {
-    let Command::Many(Shape::Row(_, fields)) = returning(
-        ":many",
-        vec![
+    let query = resolve(plugin::Query {
+        columns: vec![
             column("id", "int8", true),
             column("id", "int8", true),
             column("", "text", true),
         ],
-    ) else {
-        panic!("not a row");
-    };
-    let names: Vec<&str> = (fields.iter())
-        .map(|field| match field {
-            RowField::Column(field) => field.name.as_str(),
-            RowField::Embed { name, .. } => name.as_str(),
-        })
-        .collect();
+        ..query(":many", "SELECT id, id, bio FROM authors")
+    });
+    let (_, fields) = query.row().unwrap();
+    let names: Vec<&str> = fields.iter().map(|field| field.name(&query.columns)).collect();
     assert_eq!(names, ["id", "id_2", "column_3"]);
 }
 
@@ -114,7 +108,7 @@ fn an_embed_is_a_field_of_its_model_over_the_tables_columns() {
         RowField::Embed {
             name: "author".into(),
             model: "Author".into(),
-            width: 3,
+            columns: 0..3,
             missing: None,
         }
     );
@@ -149,14 +143,14 @@ fn an_embed_an_outer_join_may_leave_without_a_row_is_none_then() {
     let inner = "SELECT b.id, authors.id, authors.name, authors.bio FROM books b JOIN authors ON true";
     assert_eq!(embedded(inner), None);
     let left = "SELECT b.id, authors.id, authors.name, authors.bio FROM books b LEFT JOIN authors ON true";
-    assert_eq!(embedded(left), Some(0));
+    assert_eq!(embedded(left), Some(1));
     // Nor is a row of it proven by what is not read: a join in parentheses.
     for unproven in [
         "SELECT b.id, authors.id, authors.name, authors.bio FROM authors RIGHT JOIN books b ON true",
         "SELECT b.id, authors.id, authors.name, authors.bio FROM books b \
          LEFT JOIN (authors JOIN publishers p ON true) ON true",
     ] {
-        assert_eq!(embedded(unproven), Some(0), "{unproven}");
+        assert_eq!(embedded(unproven), Some(1), "{unproven}");
     }
 }
 
@@ -228,7 +222,7 @@ fn a_list_that_is_not_read_leaves_every_column_optional() {
     };
     let optional: Vec<bool> = (fields.iter())
         .map(|field| match field {
-            RowField::Column(field) => field.ty.optional,
+            RowField::Column(index) => query.columns[*index].ty.optional,
             RowField::Embed { .. } => panic!("an embed"),
         })
         .collect();
@@ -382,7 +376,7 @@ fn a_count_is_an_int_on_every_engine_and_any_other_call_asks_for_a_cast() {
         };
         let annotations: Vec<String> = (fields.iter())
             .map(|field| match field {
-                RowField::Column(field) => field.ty.describe(crate::python::Scope::Queries),
+                RowField::Column(index) => counted.columns[*index].ty.describe(crate::python::Scope::Queries),
                 RowField::Embed { .. } => "embed".into(),
             })
             .collect();
@@ -481,14 +475,12 @@ fn an_array_cast_to_a_tables_row_type_is_a_list_of_its_model() {
     let Command::One(Shape::Scalar(ty)) = query.command else {
         panic!("{:?}", query.command)
     };
-    assert_eq!(ty.element, Type::Record("Author".into()));
     assert_eq!(ty.describe(crate::python::Scope::Queries), "list[models.Author]");
-    // psycopg loads such a row only once its type is registered as a composite
-    assert_eq!(
-        ty.registered,
-        [crate::api::models::Registered::Composite("authors".into())]
-    );
-
+    let Type::Record { composite, .. } = ty.element else {
+        panic!("not a composite")
+    };
+    assert_eq!(composite.name, r#""authors""#);
+    assert_eq!(composite.columns, ["id", "name", "bio"]);
     // A driver reads one but binds none
     let error = try_resolve(plugin::Query {
         params: vec![param(1, rows)],

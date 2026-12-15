@@ -32,6 +32,13 @@ def _checked_array(
     raise TypeError(message)
 
 
+def _check_columns(name: str, actual: tuple[str, ...]) -> None:
+    expected = _ROW_COLUMNS[name]
+    if actual != expected:
+        message = f"PostgreSQL row {name} has columns {actual}, expected {expected}. Check your migrations."
+        raise ValueError(message)
+
+
 async def _register_types(
     connection: psycopg.AsyncConnection[Any], *names: str
 ) -> None:
@@ -48,14 +55,49 @@ async def _register_composites(
     connection: psycopg.AsyncConnection[Any], *names: str
 ) -> None:
     for name in names:
-        if connection.adapters.types.get(name) is None:
+        cached = connection.adapters.types.get(name)
+        info = cached
+        if info is None:
             info = await CompositeInfo.fetch(connection, name)
             if info is None:
                 raise LookupError(name)
+        if not isinstance(info, CompositeInfo):
+            raise TypeError(name)
+        _check_columns(name, info.field_names)
+        if cached is None:
             info.regtype = name
             register_composite(info, connection, lambda *values: values)
 
 
+_ROW_COLUMNS: Final[dict[str, tuple[str, ...]]] = {
+    '"billing"."payments"': (
+        "id",
+        "invoice_id",
+        "method",
+        "amount",
+        "from",
+        "received_at",
+    ),
+    '"customers"': (
+        "id",
+        "name",
+        "email",
+        "tags",
+        "preferred_method",
+        "accepted_methods",
+        "metadata",
+        "created_at",
+    ),
+    '"line_items"': (
+        "id",
+        "invoice_id",
+        "position",
+        "description",
+        "quantity",
+        "unit_price",
+        "vat_rate",
+    ),
+}
 _CREATE_INVOICE: Final = """INSERT INTO invoices (customer_id, number, currency, issued_on, due_on, notes)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, customer_id, number, status, currency, issued_on, due_on, notes, created_at, paid_at"""

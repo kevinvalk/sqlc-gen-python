@@ -5,7 +5,7 @@ use crate::engine::{Piece, binds};
 fn cut(sql: &str, params: &[i32]) -> Result<Vec<Piece>> {
     let names: Vec<String> = params.iter().map(|n| format!("p{n}")).collect();
     let params: Vec<(i32, &str)> = (params.iter().copied()).zip(names.iter().map(String::as_str)).collect();
-    super::sql(sql, &binds(&params)).map(|sql| sql.0)
+    Engine::Sqlite.sql(sql, &binds(&params)).map(|sql| sql.0)
 }
 
 /// The names of the parameters `sql` binds, in order.
@@ -31,7 +31,7 @@ fn a_bare_placeholder_takes_the_number_after_the_largest_before_it() {
 #[test]
 fn a_statement_is_cut_back_to_sqlcs_text() {
     let text = "SELECT 'é', ?2 WHERE x = ?1";
-    let sql = super::sql(text, &binds(&[(1, "a"), (2, "b")])).unwrap();
+    let sql = Engine::Sqlite.sql(text, &binds(&[(1, "a"), (2, "b")])).unwrap();
     assert_eq!(sql.text(), text);
 }
 

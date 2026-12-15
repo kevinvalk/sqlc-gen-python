@@ -1,18 +1,10 @@
-use anyhow::Result;
-
 use std::ops::Range;
 
-use crate::engine::{Bind, Engine, Kind, Sql, Token, cut};
+use crate::engine::Kind;
 
 #[cfg(test)]
 #[path = "lexer_spec.rs"]
 mod spec;
-
-/// sqlc writes every parameter as `?`, numbered by its position, so a parameter used twice is two.
-pub fn sql(text: &str, params: &[Bind]) -> Result<Sql> {
-    let chars: Vec<char> = text.chars().collect();
-    cut(&chars, &scan(&chars).tokens, params, Engine::MySql)
-}
 
 /// Unlike PostgreSQL, MySQL lets an identifier start with a `$`.
 pub fn is_identifier(name: &str) -> bool {
@@ -25,19 +17,6 @@ fn continues_identifier(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '$' || !c.is_ascii()
 }
 
-pub fn tokens(sql: &[char], allow_executable_comments: bool) -> Vec<Token> {
-    let scanned = scan(sql);
-    if scanned.executable_comment && !allow_executable_comments {
-        return Vec::new();
-    }
-    crate::engine::tokens(sql, &scanned.tokens)
-}
-
-struct Scanned {
-    tokens: Vec<(Range<usize>, Kind)>,
-    executable_comment: bool,
-}
-
 /// The tokens of `sql` and their kinds, as MySQL's lexer (`sql_lex.cc`) scans them under its default SQL mode, without
 /// whitespace and comments. We only need enough of it to tell code from strings, quoted identifiers and comments.
 ///
@@ -45,7 +24,7 @@ struct Scanned {
 /// nest. A string (`'...'` or `"..."`) and a quoted identifier (`` `...` ``) are one token: a quote doubled inside
 /// continues one, and so does a quote after a backslash in a string. A word or a number is read whole, and a word may
 /// start with a digit (`2nd`) where it is no number (`12`, `1e3`, `0x1F`).
-fn scan(sql: &[char]) -> Scanned {
+pub fn scan(sql: &[char]) -> (Vec<(Range<usize>, Kind)>, bool) {
     // Just past the quote that closes the one at `i`.
     let quoted = |i: usize, close: char, escapes: bool| {
         let mut j = i + 1;
@@ -91,8 +70,5 @@ fn scan(sql: &[char]) -> Scanned {
         }
         i = end;
     }
-    Scanned {
-        tokens,
-        executable_comment,
-    }
+    (tokens, executable_comment)
 }

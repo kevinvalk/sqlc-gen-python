@@ -1,59 +1,22 @@
 use ruff_python_ast as ast;
 
-use super::dbapi::{Driver, Flavor};
 use crate::api::models::Field;
 use crate::python::vocabulary::{
-    ANY, COMPOSITE_INFO, CONNECTION, INFO, JSON, JSONB, LOOKUP_ERROR, NAME, NAMES, PSYCOPG, RANGE, REGISTER_COMPOSITE,
-    REGISTER_COMPOSITES, REGISTER_TYPES, Symbol, TUPLE, TUPLE_ROW, TYPE_INFO, VALUES,
+    ACTUAL, ANY, CACHED, CHECK_COLUMNS, CHECKED_COMPOSITE, COMPOSITE_INFO, EXPECTED, INFO, ISINSTANCE, JSON, JSONB,
+    LOOKUP_ERROR, MESSAGE, NAME, NAMES, RANGE, REGISTER_COMPOSITE, REGISTER_COMPOSITES, REGISTER_TYPES, ROW_COLUMNS,
+    SEQUENCE, STR, Symbol, TUPLE, TYPE_ERROR, TYPE_INFO, TYPING, VALUE, VALUE_ERROR, VALUES,
 };
 use crate::python::{
-    Expression, Json, Type, assign, assign_to, each, ellipsis, expression, for_, if_, keyword, lambda, raise, string,
+    Expression, Function, Json, Type, assign, assign_to, each, ellipsis, expression, f_string, for_, forward, if_,
+    lambda, none, parameter, raise, return_,
 };
 
-/// We run each statement on a raw cursor, as it takes PostgreSQL's own `$N` placeholders as sqlc writes them, and ask
-/// for tuples whatever the connection's row factory.
-pub const DRIVER: Driver = Driver {
-    sync: Flavor {
-        connection: || PSYCOPG.attr("Connection").index(ANY),
-        closing: || cursor("RawCursor"),
-        cursor: || cursor("RawCursor"),
-        streaming: |name| server_cursor("RawServerCursor", name),
-        cursor_type: || cursor_type("RawCursor"),
-        untyped: false,
-    },
-    asynchronous: Flavor {
-        connection: || PSYCOPG.attr("AsyncConnection").index(ANY),
-        closing: || cursor("AsyncRawCursor"),
-        cursor: || cursor("AsyncRawCursor"),
-        streaming: |name| server_cursor("AsyncRawServerCursor", name),
-        cursor_type: || cursor_type("AsyncRawCursor"),
-        untyped: false,
-    },
-    placeholders: None,
-    execute_counts: false,
-    pipelines: true,
-    bind,
-    copies: true,
-    plain_rows: None,
-};
-
-/// `psycopg.<class>(connection, row_factory=tuple_row)`
-fn cursor(class: &str) -> ast::Expr {
-    (PSYCOPG.attr(class)).call_with([CONNECTION.into()], [keyword("row_factory", TUPLE_ROW)])
-}
-
-/// `psycopg.<class>(connection, "<name>", row_factory=tuple_row)`, a cursor PostgreSQL holds, which psycopg fetches
-/// from a page at a time. We name it after its stream, so one is open at a time per connection. Its `stream()` would
-/// need no transaction, but holds the connection's lock between rows, so one left before its end blocks the connection
-/// until it is garbage, and its stubs type it as an iterator that cannot be closed sooner.
-fn server_cursor(class: &str, name: &str) -> ast::Expr {
-    let name = cursor_name(name);
-    (PSYCOPG.attr(class)).call_with([CONNECTION.into(), string(&name)], [keyword("row_factory", TUPLE_ROW)])
-}
-
+/// We name the server cursor after its stream, so one is open at a time per connection. With psycopg's stream()
+/// instead, leaving a row unread could keep the connection locked until garbage collection.
+///
 /// PostgreSQL cuts a name at 63 bytes with a notice, where the names of two streams may become one. So a longer name
 /// is cut here, and ends with a hash of the whole of it.
-fn cursor_name(stream: &str) -> String {
+pub(super) fn cursor_name(stream: &str) -> String {
     const LIMIT: usize = 63; // NAMEDATALEN - 1
     if stream.len() <= LIMIT {
         return stream.into();
@@ -66,12 +29,6 @@ fn cursor_name(stream: &str) -> String {
         .find(|&end| stream.is_char_boundary(end))
         .unwrap_or(0);
     format!("{}_{hash:08x}", &stream[..end])
-}
-
-/// `psycopg.<class>[tuple[Any, ...]]`
-fn cursor_type(class: &str) -> ast::Expr {
-    let row = TUPLE.index_each(vec![ANY.into(), ellipsis()]);
-    PSYCOPG.attr(class).index(row)
 }
 
 /// psycopg returns these as their text where asyncpg returns an object of its own (`tests/python/typemap_psycopg.py`).
@@ -93,7 +50,7 @@ pub fn scalar_type(pg_type: &str) -> Option<Type> {
 /// We wrap a JSON parameter in psycopg's JSON type, as psycopg cannot tell it from any other `dict` or `list`. The
 /// `None` of a nullable parameter stays SQL `NULL`. For a required scalar we wrap the whole document, including JSON
 /// `null`.
-fn bind(parameter: &Field, value: ast::Expr) -> ast::Expr {
+pub(super) fn bind(parameter: &Field, value: ast::Expr) -> ast::Expr {
     let wrapper = parameter.ty.element.json().map(|json| match json {
         Json::Json => JSON,
         Json::Jsonb => JSONB,
@@ -121,9 +78,52 @@ impl Registration {
     }
 }
 
-/// `for name in names: ...`, registering each type of `names` that the psycopg connection `driver` has no loader for
-/// yet, as `registration` says. We fetch it from the catalog first.
-///
+/// We compare the SQL names in order, as even two fields of the same type can trade places after a missed migration.
+pub fn check_columns() -> ast::Stmt {
+    let message = f_string(
+        [
+            ("PostgreSQL row ", NAME.into()),
+            (" has columns ", ACTUAL.into()),
+            (", expected ", EXPECTED.into()),
+        ],
+        ". Check your migrations.",
+    );
+    Function {
+        parameters: vec![
+            parameter(NAME, STR),
+            parameter(ACTUAL, TUPLE.index_each(vec![STR.into(), ellipsis()])),
+        ],
+        body: vec![
+            assign(EXPECTED, ROW_COLUMNS.index(NAME)),
+            if_(
+                ACTUAL.compare(ast::CmpOp::NotEq, EXPECTED),
+                vec![assign(MESSAGE, message), raise(VALUE_ERROR.call([MESSAGE.into()]))],
+            ),
+        ],
+        ..Function::new(CHECK_COLUMNS, none())
+    }
+    .into()
+}
+
+/// asyncpg returns a Record with its own keys. psycopg returns a tuple we checked at registration.
+pub fn checked_composite() -> ast::Stmt {
+    let row = SEQUENCE.index(ANY);
+    Function {
+        parameters: vec![parameter(VALUE, ANY), parameter(NAME, STR)],
+        body: vec![
+            if_(
+                ISINSTANCE.call([VALUE.into(), TUPLE.into()]).not_(),
+                vec![expression(
+                    CHECK_COLUMNS.call([NAME.into(), TUPLE.call([VALUE.attr("keys").call([])])]),
+                )],
+            ),
+            return_(TYPING.attr("cast").call([forward(row.clone()), VALUE.into()])),
+        ],
+        ..Function::new(CHECKED_COMPOSITE, row)
+    }
+    .into()
+}
+
 /// psycopg keys a registered type by its bare name, which a type of the same name in another schema may hold, and by
 /// its `regtype`, the name PostgreSQL shows it by. So we look a type up by its quoted, schema-qualified `name`, which
 /// only we register it under, by setting `regtype` to it.
@@ -148,16 +148,31 @@ pub fn register_types(driver: ast::Expr, registration: Registration, asynchronou
         ),
     };
     let fetched = info.attr("fetch").call([driver, NAME.into()]).awaited(asynchronous);
-    for_(
-        each(NAME, NAMES),
-        vec![if_(
-            registered.absent(),
+    let install = vec![assign_to(INFO.attr("regtype"), NAME), expression(register)];
+    let missing = raise(LOOKUP_ERROR.call([NAME.into()]));
+    match registration {
+        Registration::Array => {
+            let mut body = vec![assign(INFO, fetched), if_(INFO.absent(), vec![missing])];
+            body.extend(install);
+            for_(each(NAME, NAMES), vec![if_(registered.absent(), body)])
+        }
+        // Another module on the same connection may have registered a different version of the row type.
+        Registration::Row => for_(
+            each(NAME, NAMES),
             vec![
-                assign(INFO, fetched),
-                if_(INFO.absent(), vec![raise(LOOKUP_ERROR.call([NAME.into()]))]),
-                assign_to(INFO.attr("regtype"), NAME),
-                expression(register),
+                assign(CACHED, registered),
+                assign(INFO, CACHED),
+                if_(
+                    INFO.absent(),
+                    vec![assign(INFO, fetched), if_(INFO.absent(), vec![missing])],
+                ),
+                if_(
+                    ISINSTANCE.call([INFO.into(), COMPOSITE_INFO.into()]).not_(),
+                    vec![raise(TYPE_ERROR.call([NAME.into()]))],
+                ),
+                expression(CHECK_COLUMNS.call([NAME.into(), INFO.attr("field_names")])),
+                if_(CACHED.absent(), install),
             ],
-        )],
-    )
+        ),
+    }
 }

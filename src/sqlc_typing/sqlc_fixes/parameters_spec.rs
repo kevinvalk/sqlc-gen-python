@@ -2,6 +2,15 @@ use super::*;
 use crate::api::fixtures::authors::{of_authors, param, query};
 use crate::api::fixtures::{column, error_of};
 
+fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
+    super::check_parameters(&engine.scan(&query.text), query)
+}
+
+fn compared(sql: &str) -> Vec<(i32, String)> {
+    let statement = Engine::PostgreSql.scan(sql);
+    row_parameters(&leveled(&statement.code), &statement.placeholders)
+}
+
 #[test]
 fn a_missing_parameter_type_cannot_turn_a_scalar_bind_into_a_slice() {
     let scalar = plugin::Column {
@@ -18,7 +27,10 @@ fn a_missing_parameter_type_cannot_turn_a_scalar_bind_into_a_slice() {
             params: vec![param(1, first.clone()), param(2, second.clone())],
             ..Default::default()
         };
-        assert!(error_of(parameter_columns(Engine::MySql, &query)).contains("both a scalar and a sqlc.slice"));
+        assert!(
+            error_of(parameter_columns(&Engine::MySql.scan(&query.text), &query))
+                .contains("both a scalar and a sqlc.slice")
+        );
     }
 }
 
@@ -35,7 +47,10 @@ fn postgres_expression_names_have_no_special_meaning_on_mysql_or_sqlite() {
         ..Default::default()
     };
     for engine in [Engine::MySql, Engine::Sqlite] {
-        assert_eq!(parameter_columns(engine, &query).unwrap()[0].name, "pg_catalog_id");
+        assert_eq!(
+            parameter_columns(&engine.scan(&query.text), &query).unwrap()[0].name,
+            "pg_catalog_id"
+        );
     }
 }
 
@@ -243,7 +258,7 @@ fn a_parameter_that_a_case_compares_or_tests_needs_its_own_type() {
         (Engine::PostgreSql, "value = CASE WHEN n > 1 THEN NOT $1 ELSE value"),
         (Engine::MySql, "value = CASE WHEN n BETWEEN ? AND ? THEN 'x' ELSE value"),
     ] {
-        let parameters = (1..=placeholders(&engine.code(sql)).len()).map(|number| param(number as i32, value()));
+        let parameters = (1..=engine.scan(sql).placeholders.len()).map(|number| param(number as i32, value()));
         check(engine, sql, parameters.collect()).unwrap_or_else(|error| panic!("{engine:?}: {sql}: {error}"));
     }
 
@@ -430,14 +445,11 @@ fn row_comparisons_pair_each_uncast_placeholder_with_its_own_column() {
         "SELECT * FROM t WHERE (t.at, t.\"ID\") < ($1, $2)",
         "SELECT * FROM t WHERE RoW($1, $2) >= rOw(t.at, t.\"ID\")",
     ] {
-        assert_eq!(
-            row_parameters(&Engine::PostgreSql.code(sql)),
-            [(1, "at".into()), (2, "ID".into())]
-        );
+        assert_eq!(compared(sql), [(1, "at".into()), (2, "ID".into())]);
     }
     assert_eq!(
-        row_parameters(&Engine::PostgreSql.code("SELECT * FROM t WHERE (at, id) < ($1, $2::uuid)")),
+        compared("SELECT * FROM t WHERE (at, id) < ($1, $2::uuid)"),
         [(1, "at".into())]
     );
-    assert!(row_parameters(&Engine::PostgreSql.code("SELECT make_pair(at, id) = ($1, $2) FROM t")).is_empty());
+    assert!(compared("SELECT make_pair(at, id) = ($1, $2) FROM t").is_empty());
 }

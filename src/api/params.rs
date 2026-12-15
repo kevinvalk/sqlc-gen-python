@@ -6,7 +6,7 @@ use heck::ToSnakeCase;
 use super::models::{Field, FieldType};
 use super::names::{self, Binding, Repeats};
 use super::resolver::Resolver;
-use crate::engine::{Bind, Sql};
+use crate::engine::{Bind, Sql, Statement};
 use crate::plugin;
 use crate::problem::Problem;
 
@@ -15,8 +15,8 @@ use crate::problem::Problem;
 mod spec;
 
 /// We keep one Python argument per chosen name and record which argument binds each SQL placeholder.
-pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver) -> Result<(Vec<Field>, Sql)> {
-    let columns = crate::sqlc_typing::parameter_columns(resolver.engine, query)?;
+pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &Statement) -> Result<(Vec<Field>, Sql)> {
+    let columns = crate::sqlc_typing::parameter_columns(statement, query)?;
 
     // sqlc's Go codegen numbers parameters that spell one name, but a name the user chose (`sqlc.arg`, `@name`) must
     // bind the placeholder it was written at, so it never takes or gives a suffix. Every later use of such a name holds
@@ -123,5 +123,5 @@ pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver) -> Result<(Vec
             ty,
         });
     }
-    Ok((fields, resolver.engine.sql(&query.text, &binds)?))
+    Ok((fields, statement.sql(&binds)?))
 }

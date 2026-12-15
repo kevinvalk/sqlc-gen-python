@@ -5,58 +5,13 @@
 
 use ruff_python_ast as ast;
 
-use super::dbapi::{Driver, Flavor, Placeholders};
 use crate::python::vocabulary::{
-    ANY, ASYNC_ITERATOR, ASYNCMY, CONNECTION, CONNECTION_TYPE, CURSOR, INT, PROTOCOL, PYMYSQL, SELF, SEQUENCE, STR,
-    Symbol, TYPE_CHECKING, TYPED, TYPED_CURSOR,
+    ANY, ASYNC_ITERATOR, ASYNCMY, CONNECTION_TYPE, CURSOR, INT, PROTOCOL, PYMYSQL, SELF, SEQUENCE, STR, Symbol,
+    TYPE_CHECKING, TYPED, TYPED_CURSOR,
 };
 use crate::python::{
     Expression, Function, assign, class, ellipsis, expression, if_else, none, parameter, receiver, return_,
 };
-
-/// Both drivers format the statement with `%`, so each placeholder is `%s` and every other `%` is doubled.
-pub const DRIVER: Driver = Driver {
-    sync: Flavor {
-        // The module's own name for it ([`prelude`])
-        connection: || CONNECTION_TYPE.into(),
-        closing: || cursor(PYMYSQL),
-        cursor: || cursor(PYMYSQL),
-        streaming: |_| unbuffered(PYMYSQL),
-        cursor_type: || cursor_type(PYMYSQL),
-        untyped: false,
-    },
-    asynchronous: Flavor {
-        connection: || ASYNCMY.attr("Connection"),
-        closing: || cursor(ASYNCMY),
-        cursor: || cursor(ASYNCMY),
-        streaming: |_| unbuffered(ASYNCMY),
-        cursor_type: || cursor_type(ASYNCMY),
-        untyped: true,
-    },
-    placeholders: Some(Placeholders {
-        text: "%s",
-        formats: true,
-        no_rows: "SELECT NULL FROM DUAL WHERE FALSE",
-    }),
-    execute_counts: true,
-    pipelines: false,
-    bind: |field, value| field.ty.bind(value, None),
-    copies: false,
-    plain_rows: None,
-};
-
-/// `connection.cursor(<library>.cursors.Cursor)`, so we get tuples whatever the connection's cursor class.
-fn cursor(library: Symbol) -> ast::Expr {
-    CONNECTION.attr("cursor").call([cursor_type(library)])
-}
-
-/// `connection.cursor(<library>.cursors.SSCursor)`, which reads each row from the connection as it is iterated. Closing
-/// it reads what is left, as the connection runs nothing else before.
-fn unbuffered(library: Symbol) -> ast::Expr {
-    CONNECTION
-        .attr("cursor")
-        .call([library.attr("cursors").attr("SSCursor")])
-}
 
 fn cursor_type(library: Symbol) -> ast::Expr {
     library.attr("cursors").attr("Cursor")

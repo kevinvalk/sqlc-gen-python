@@ -183,16 +183,46 @@ impl Item {
     }
 }
 
-/// What each item of the statement's result list is, by position, where `columns` is how many sqlc reports. The list is
-/// the top-level `SELECT`'s (after any `WITH`) or the `RETURNING` one. `None` when the list does not read as one item
-/// per column, as we then know nothing of any of them.
-pub(super) fn result_items(
-    tokens: &[Token],
-    engine: Engine,
-    columns: usize,
-    catalog: &crate::plugin::Catalog,
-) -> Option<Vec<Item>> {
-    projection::read(&leveled(tokens), engine, catalog, columns)
+#[derive(Default)]
+pub(super) struct Projection {
+    pub items: Option<Vec<Item>>,
+    pub single_row: bool,
+    pub set_operation: bool,
+    sources: Option<(Vec<String>, Vec<Source>)>,
+    may_omit_keys: bool,
+}
+
+impl Projection {
+    // An alias or CTE may hide the table sqlc embedded. Where we cannot read the sources we cannot rule that out.
+    pub fn renames(&self, table: &str) -> bool {
+        let Some((ctes, sources)) = &self.sources else {
+            return true;
+        };
+        let spells = |name: &String| name.eq_ignore_ascii_case(table);
+        ctes.iter().any(spells) || sources.iter().any(|source| source.alias.as_ref().is_some_and(spells))
+    }
+
+    /// The tables every result has a row of. An outer join can leave one without a row, a grouping set can omit its
+    /// keys and on SQLite or MySQL an ungrouped aggregate can return a row of NULLs.
+    pub fn present_tables(&self) -> impl Iterator<Item = &str> {
+        let sources = match &self.sources {
+            Some((_, sources)) if !self.may_omit_keys => sources.as_slice(),
+            _ => &[],
+        };
+        let missing = move |table: &str| {
+            sources.iter().any(|source| {
+                source.outer
+                    && source
+                        .table
+                        .as_ref()
+                        .is_some_and(|name| name.eq_ignore_ascii_case(table))
+            })
+        };
+        (sources.iter())
+            .filter(|source| !source.outer)
+            .filter_map(|source| source.table.as_deref())
+            .filter(move |table| !self.renames(table) && !missing(table))
+    }
 }
 
 /// How a statement groups its rows, which decides what may be NULL though sqlc reports NOT NULL.
@@ -206,69 +236,69 @@ enum Grouping {
 }
 
 struct Branch<'a, 't> {
+    tokens: &'a [Leveled<'t>],
+    select: Option<usize>,
     projection: &'a [Leveled<'t>],
     tail: &'a [Leveled<'t>],
     sources: Option<(Vec<String>, Vec<Source>)>,
     grouping: Grouping,
+    empty_aggregate: bool,
     /// What its `GROUP BY` holds.
     keys: &'a [Leveled<'t>],
 }
 
 impl<'a, 't> Branch<'a, 't> {
     fn read(tokens: &'a [Leveled<'t>], aggregates: &Aggregates) -> Option<Self> {
-        let range = list(tokens)?;
+        let (at, verb) = verb(tokens)?;
+        let range = list(tokens, (at, verb))?;
         let tail = &tokens[range.end..];
         let projection = &tokens[range];
-        let grouped = grouped(tokens);
-        let grouping = match (rolled(tokens), grouped) {
-            (true, _) => Grouping::Sets,
-            (_, true) => Grouping::Keys,
-            _ => Grouping::None,
-        };
+        let (grouping, keys) = grouping(tokens);
         // Where SQLite and MySQL allow a column beside an ungrouped aggregate, of no rows that column is NULL, as if no
         // source had a row
-        let empty_aggregate =
-            !grouped && aggregates.engine != Engine::PostgreSql && aggregates_rows(tokens, projection, aggregates);
+        let empty_aggregate = grouping != Grouping::Keys
+            && aggregates.engine != Engine::PostgreSql
+            && verb == "select"
+            && aggregates_rows(tokens, projection, aggregates);
         Some(Self {
+            tokens,
+            select: (verb == "select").then_some(at),
             projection,
             tail,
             grouping,
-            keys: keys(tokens),
-            sources: sources_of(tokens, tail, empty_aggregate, aggregates.engine),
+            keys,
+            empty_aggregate,
+            sources: sources_of(tokens, (at, verb), tail, aggregates.engine),
         })
+    }
+
+    fn rows(&self) -> Option<&[Source]> {
+        let (_, sources) = self.sources.as_ref()?;
+        (!self.empty_aggregate).then_some(sources)
     }
 
     fn expressions(&self) -> impl Iterator<Item = &'a [Leveled<'t>]> {
         self.projection.split(|&(depth, _, token)| depth == 0 && token == ",")
     }
-}
 
-/// An ungrouped aggregate, or a list of EXISTS and ARRAY subqueries that reads no table unfiltered, can guarantee a
-/// row. An INSERT cannot, as a BEFORE trigger may skip it and SQLite may ignore a conflict by a constraint on the table.
-pub(super) fn single_row(engine: Engine, tokens: &[Token]) -> bool {
-    let aggregates = aggregates(engine);
-    let tokens = leveled(tokens);
-    let branches = branches(&tokens);
-    let [branch] = branches.as_slice() else {
-        return false;
-    };
-    match (verb(branch), list(branch)) {
-        (Some((at, "select")), Some(range)) => {
-            let list = &branch[range.clone()];
-            let subqueries = top(branch, &["from", "where"]).is_none()
-                && (list.split(|&(d, _, t)| d == 0 && t == ",")).all(|item| match item {
-                    [(_, _, word), (_, _, "("), ..] => is(word, &["exists", "array"]),
-                    [(_, _, not), (_, _, exists), (_, _, "("), ..] => is(not, &["not"]) && is(exists, &["exists"]),
-                    _ => false,
-                });
-            // What follows a statement in parentheses limits it as its own clauses do:
-            // `(SELECT count(*) FROM t) LIMIT 0`
-            collapses(&tokens)
-                && collapses(branch)
-                && (subqueries || aggregated(list, &aggregates))
-                && scalar_projection(branch, at, range.end, &aggregates)
-        }
-        _ => false,
+    /// An ungrouped aggregate, or a list of EXISTS and ARRAY subqueries that reads no table unfiltered, can guarantee a
+    /// row. An INSERT cannot, as a BEFORE trigger may skip it and SQLite may ignore a conflict by a constraint on the table.
+    fn single_row(&self, statement: &[Leveled], aggregates: &Aggregates) -> bool {
+        let Some(at) = self.select else {
+            return false;
+        };
+        let subqueries = top(self.tokens, &["from", "where"]).is_none()
+            && self.expressions().all(|item| match item {
+                [(_, _, word), (_, _, "("), ..] => is(word, &["exists", "array"]),
+                [(_, _, not), (_, _, exists), (_, _, "("), ..] => is(not, &["not"]) && is(exists, &["exists"]),
+                _ => false,
+            });
+        // What follows a statement in parentheses limits it as its own clauses do:
+        // `(SELECT count(*) FROM t) LIMIT 0`
+        collapses(statement)
+            && collapses(self.tokens)
+            && (subqueries || aggregated(self.projection, aggregates))
+            && scalar_projection(self.tokens, at, self.tokens.len() - self.tail.len(), aggregates)
     }
 }
 
@@ -311,67 +341,14 @@ fn scalar_calls(tokens: &[Leveled], aggregates: &Aggregates) -> bool {
     true
 }
 
-/// Whether the statement may give `table`'s name to another relation: a CTE, or a source that is another table, a
-/// subquery or a function (case-insensitively, as PostgreSQL folds an unquoted alias). Any statement whose sources we
-/// do not read may.
-pub(super) fn renames(tokens: &[Token], engine: Engine, table: &str) -> bool {
-    let branches = branches(&leveled(tokens));
-    let [branch] = branches.as_slice() else {
-        return true;
-    };
-    // Which sources an outer join or an aggregate of no rows leaves without a row does not matter to their names
-    let read = list(branch).and_then(|range| sources_of(branch, &branch[range.end..], false, engine));
-    let Some((ctes, sources)) = read else {
-        return true;
-    };
-    let spells = |name: &String| name.eq_ignore_ascii_case(table);
-    ctes.iter().any(spells) || sources.iter().any(|source| source.alias.as_ref().is_some_and(spells))
-}
-
-pub(super) fn present_tables(tokens: &[Token], engine: Engine) -> Vec<String> {
-    present(tokens, &aggregates(engine))
-}
-
-/// The tables, by name as written, that every row of the result has a row of. In a `SELECT` those are the tables its
-/// `FROM` names outright or inner joins; in an `INSERT`, `UPDATE` or `DELETE` that returns its rows, the table it
-/// writes plus those an `UPDATE`'s `FROM` names that way.
-///
-/// A name proves nothing where it may be another's: a table an outer join may leave without a row, an alias, a CTE.
-/// Neither does a statement whose `FROM` we do not read ([`sources`]), a set operation, nor (where a column may stand
-/// beside an ungrouped aggregate) one that aggregates no rows into a row of NULLs.
-fn present(tokens: &[Token], aggregates: &Aggregates) -> Vec<String> {
-    let branches = branches(&leveled(tokens));
-    let [branch] = branches.as_slice() else {
-        return Vec::new();
-    };
-    // In the rows of a grouping set that leaves a table's keys out, each of its columns is NULL
-    let read = Branch::read(branch, aggregates).filter(|branch| branch.grouping != Grouping::Sets);
-    let Some((ctes, sources)) = read.and_then(|branch| branch.sources) else {
-        return Vec::new();
-    };
-    // A name proves nothing when a CTE or an alias spells it (`WITH a AS (...)`, `LEFT JOIN c AS b`), or when an outer
-    // join brings a table of that name too
-    let missing = |name: &String| {
-        let spells = |other: &Option<String>| (other.as_ref()).is_some_and(|other| other.eq_ignore_ascii_case(name));
-        ctes.iter().any(|cte| cte.eq_ignore_ascii_case(name))
-            || (sources.iter()).any(|source| spells(&source.alias) || (source.outer && spells(&source.table)))
-    };
-    (sources.iter())
-        .filter(|source| !source.outer)
-        .filter_map(|source| source.table.clone())
-        .filter(|table| !missing(table))
-        .collect()
-}
-
 /// The names of the statement's CTEs, and the sources its result's rows are made of: those of a `SELECT`'s `FROM`, or
 /// for an `INSERT`, `UPDATE` or `DELETE` that returns its rows the table it writes, plus those an `UPDATE`'s `FROM` or
 /// a `DELETE`'s `USING` names. No sources where it reads none, as a `SELECT` without a `FROM`. `None` where we do not
-/// read them ([`sources`]), or where a column may stand beside an ungrouped aggregate and the statement aggregates no
-/// rows into a row of NULLs.
+/// read them ([`sources`]).
 fn sources_of(
     branch: &[Leveled],
+    (at, verb): (usize, &str),
     tail: &[Leveled],
-    empty_aggregate: bool,
     engine: Engine,
 ) -> Option<(Vec<String>, Vec<Source>)> {
     const TARGET_ENDS: &[&str] = &[
@@ -389,7 +366,6 @@ fn sources_of(
     ];
     const READ_ENDS: &[&str] = &["where", "returning", ";"];
 
-    let (at, verb) = verb(branch)?;
     let statement = &branch[at..];
     let clause = |starts: &[&str], ends: &[&str]| {
         let clause = top(statement, starts).map_or(&[][..], |start| &statement[start + 1..]);
@@ -409,7 +385,7 @@ fn sources_of(
             let (read, after) = read.split_at(top(read, ENDS).unwrap_or(read.len()));
             // A join after what we took as the end of the clause means it was none, as MySQL and SQLite allow a column
             // named as a clause (`offset`)
-            if empty_aggregate || top(after, &["join"]).is_some() {
+            if top(after, &["join"]).is_some() {
                 return None;
             }
             (&[], read)
@@ -456,10 +432,6 @@ fn is_statement(mut inner: &[Leveled]) -> bool {
 }
 
 const SET_OPERATIONS: &[&str] = &["union", "intersect", "except"];
-
-pub(super) fn is_set_operation(tokens: &[Token]) -> bool {
-    branches(&leveled(tokens)).len() > 1
-}
 
 /// What may follow a statement in parentheses and still belong to it.
 const TAIL: &[&str] = &["order", "limit", "offset", "fetch"];
@@ -513,8 +485,7 @@ fn verb(tokens: &[Leveled]) -> Option<(usize, &'static str)> {
 
 /// Where the statement's result list is: after `SELECT` and any `DISTINCT` up to the clause that ends it, or after
 /// `RETURNING`.
-fn list(tokens: &[Leveled]) -> Option<Range<usize>> {
-    let (at, verb) = verb(tokens)?;
+fn list(tokens: &[Leveled], (at, verb): (usize, &str)) -> Option<Range<usize>> {
     if verb != "select" {
         let start = top(tokens, &["returning"])? + 1;
         let end = top(&tokens[start..], &[";"]).map_or(tokens.len(), |end| start + end);
@@ -551,30 +522,26 @@ fn collapses(tokens: &[Leveled]) -> bool {
     top(tokens, &["group", "having", "window", "limit", "offset", "fetch"]).is_none()
 }
 
-/// Whether the statement groups its rows, so that each aggregate has a row at least. The empty grouping set does not
-/// count, as it makes a row of no rows: `GROUP BY ()`, and what a `ROLLUP`, a `CUBE` or `GROUPING SETS` may hold.
-fn grouped(tokens: &[Leveled]) -> bool {
-    top(tokens, &["group"]).is_some_and(|at| {
-        let grouping = &tokens[at..];
-        let sets = match grouping {
-            [_, _, (_, _, quantifier), sets @ ..] if is(quantifier, &["all", "distinct"]) => sets,
-            [_, _, sets @ ..] => sets,
-            _ => grouping,
-        };
-        !matches!(sets, [(_, _, "("), (_, _, ")"), ..]) && !rolled(tokens)
-    })
-}
-
-/// What follows the statement's `GROUP BY`, up to the clause after it.
-fn keys<'b, 't>(tokens: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
-    let keys = top(tokens, &["group"]).map_or(&[][..], |at| tokens.get(at + 2..).unwrap_or_default());
-    &keys[..top(keys, ENDS).unwrap_or(keys.len())]
-}
-
-/// Whether the statement groups its rows by several sets of its keys (`ROLLUP`, `CUBE`, `GROUPING SETS`, MySQL's
-/// `WITH ROLLUP`), where a key is NULL in the rows of each set that leaves it out.
-fn rolled(tokens: &[Leveled]) -> bool {
-    top(tokens, &["group"]).is_some_and(|at| (tokens[at..].iter()).any(|&(_, _, t)| is(t, &["rollup", "cube", "sets"])))
+/// An empty grouping set can return a row of no rows. A ROLLUP, CUBE or GROUPING SETS can also omit
+/// a key, so we keep the keys for the expressions that might name one.
+fn grouping<'b, 't>(tokens: &'b [Leveled<'t>]) -> (Grouping, &'b [Leveled<'t>]) {
+    let Some(at) = top(tokens, &["group"]) else {
+        return (Grouping::None, &[]);
+    };
+    let clause = &tokens[at..];
+    let keys = clause.get(2..).unwrap_or_default();
+    let sets = match keys {
+        [(_, _, word), rest @ ..] if is(word, &["all", "distinct"]) => rest,
+        _ => keys,
+    };
+    let grouping = if clause.iter().any(|&(_, _, word)| is(word, &["rollup", "cube", "sets"])) {
+        Grouping::Sets
+    } else if matches!(sets, [(_, _, "("), (_, _, ")"), ..]) {
+        Grouping::None
+    } else {
+        Grouping::Keys
+    };
+    (grouping, &keys[..top(keys, ENDS).unwrap_or(keys.len())])
 }
 
 /// Whether `tokens` call an aggregate outside every subquery, over no window. A call qualified by any schema but
@@ -808,12 +775,13 @@ fn call(tokens: &[Leveled]) -> Option<(String, bool)> {
 fn selects(inner: &[Leveled], aggregates: &Aggregates) -> Option<(String, bool)> {
     let inner = lowered(inner);
     let [branch] = <[_; 1]>::try_from(branches(&inner)).ok()?;
-    let range = list(&branch)?;
+    let command = verb(&branch)?;
+    let range = list(&branch, command)?;
     let (call, windowed) = call(&branch[range.clone()])?;
     let single = !windowed
         && collapses(&inner)
         && collapses(&branch)
-        && scalar_projection(&branch, verb(&branch)?.0, range.end, aggregates);
+        && scalar_projection(&branch, command.0, range.end, aggregates);
     Some((call, single))
 }
 

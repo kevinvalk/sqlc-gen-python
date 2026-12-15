@@ -13,7 +13,7 @@ pub(crate) use sqlc_fixes::{bindings, checked_queries};
 
 use anyhow::Result;
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Statement};
 use crate::plugin;
 
 fn source<'a>(catalog: &'a plugin::Catalog, column: &plugin::Column) -> Option<&'a plugin::Column> {
@@ -66,11 +66,11 @@ impl Column {
 }
 
 impl QueryResult {
-    pub fn read(engine: Engine, query: &plugin::Query, catalog: &plugin::Catalog) -> Result<Self> {
+    pub fn read(statement: &Statement, query: &plugin::Query, catalog: &plugin::Catalog) -> Result<Self> {
         let mut result = Self::default();
         if matches!(query.cmd.as_str(), ":one" | ":many" | ":batchone" | ":batchmany") {
             result.columns.resize_with(query.columns.len(), Column::default);
-            inference::refine(&mut result, engine, query, catalog)?;
+            inference::refine(&mut result, statement, query, catalog)?;
         }
         Ok(result)
     }

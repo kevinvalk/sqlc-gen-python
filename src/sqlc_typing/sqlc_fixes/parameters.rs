@@ -7,26 +7,27 @@ use std::collections::HashMap;
 use anyhow::{Result, bail};
 
 use super::types;
-use crate::engine::{Engine, Kind, Token, placeholders};
+use crate::engine::{Engine, Kind, Statement, Token};
 use crate::plugin;
 use crate::problem::Problem;
 use crate::python::Type;
 use crate::sqlc_typing::tokens::{Leveled, column, is, is_name, is_name_at, leveled, parenthesised};
 
-fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
+fn check_parameters(statement: &Statement, query: &plugin::Query) -> Result<()> {
     if query.params.is_empty() {
         return Ok(());
     }
-    let tokens = engine.code(&query.text);
-    check_case_parameters(engine, &tokens, &query.params)?;
+    let engine = statement.engine;
+    let tokens = leveled(&statement.code);
+    check_case_parameters(statement, &tokens, &query.params)?;
     if engine != Engine::PostgreSql {
         return Ok(());
     }
 
-    check_operands(&tokens, &query.params)?;
+    check_operands(statement, &query.params)?;
     // sqlc's PostgreSQL analyser takes a parameter's type from the first column it finds in a comparison, even in a
     // row of several columns (`internal/compiler/resolve.go`, `ast.A_Expr`)
-    for (number, field) in row_parameters(&tokens) {
+    for (number, field) in row_parameters(&tokens, &statement.placeholders) {
         if let Some(column) = query
             .params
             .iter()
@@ -55,16 +56,16 @@ fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
 /// `IS TRUE` make one of, a `bool`. PostgreSQL types that operand `text` whatever the `WHEN` values are
 /// (`transformCaseExpr`), so this one does not prepare, MySQL finds `'true'` equal to `false`, and SQLite finds no text
 /// equal to `true`. Where the `CASE` has neither, sqlc's guess is left to the error that asks for a cast.
-fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin::Parameter]) -> Result<()> {
-    let placeholders = placeholders(tokens);
+fn check_case_parameters(statement: &Statement, leveled: &[Leveled], parameters: &[plugin::Parameter]) -> Result<()> {
+    let engine = statement.engine;
+    let placeholders = &statement.placeholders;
     // sqlc's MySQL reads no parameter in `NOT ?` or `? IS TRUE`, so that we would take the next one's column for it.
-    // `cut` reports the placeholder sqlc reported no parameter for.
+    // `Statement::sql` reports the placeholder sqlc reported no parameter for.
     if engine == Engine::MySql && placeholders.len() != parameters.len() {
         return Ok(());
     }
-    let leveled = leveled(tokens);
     let text = |at: usize| leveled.get(at).map_or("", |&(_, _, text)| text);
-    for (at, number) in placeholders {
+    for &(at, number) in placeholders {
         // What the parameter is an operand as: itself in parentheses, or a coalesce it is an argument of, which sqlc
         // types by the column just the same where no other argument is one
         let (mut start, mut end) = (at, at + 1);
@@ -80,16 +81,16 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
         }
 
         // The `CASE` keyword before the operand opens what the `CASE` compares or tests, or a branch
-        let opener = keyword_before(&leveled, start, &["case", "when", "then", "else"]);
-        let case = opener.and_then(|at| match text(at).to_ascii_lowercase().as_str() {
+        let opener = keyword_before(leveled, start, &["case", "when", "then", "else"]);
+        let case = opener.and_then(|at| match text(at) {
             "case" => Some(at),
-            "when" => keyword_before(&leveled, at, &["case"]),
+            "when" => keyword_before(leveled, at, &["case"]),
             _ => None,
         });
 
         // `BETWEEN`'s own `AND` compares, and `IS NULL` takes a value of any type
         let between = |and: usize| {
-            let operand = operand_before(&tokens[..and]);
+            let operand = operand_before(&statement.code[..and]);
             and > operand.len() && is(text(and - operand.len() - 1), &["between"])
         };
         let truth = end + 1 + usize::from(is(text(end + 1), &["not"]));
@@ -107,7 +108,7 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
             Some((true, _)) => matches!(engine.scalar_type(column), Some(Type::BOOL | Type::BOOL_FROM_INT)),
             Some((false, case)) if opener == Some(case) => {
                 engine.scalar_type(column) == Some(Type::STR)
-                    && compared_values(&leveled, case)
+                    && compared_values(leveled, case)
                         .iter()
                         .all(|value| matches!(value, [(_, Kind::String, _)]))
             }
@@ -125,7 +126,7 @@ fn check_case_parameters(engine: Engine, tokens: &[Token], parameters: &[plugin:
                     engine.placeholder(number),
                     engine.type_name(&column.data_type())
                 ),
-                format!("cast the parameter at its use, as {}", engine.cast(&tokens[at].text))
+                format!("cast the parameter at its use, as {}", engine.cast(text(at)))
             ));
         }
     }
@@ -180,9 +181,8 @@ fn compared_values<'a, 't>(leveled: &'a [Leveled<'t>], case: usize) -> Vec<&'a [
 ///
 /// TODO: We do not read a row compared with `IN`, `IS DISTINCT FROM` or `BETWEEN`, nor one in parentheses of its
 /// own, where sqlc types each parameter by the first column just the same.
-fn row_parameters(tokens: &[Token]) -> Vec<(i32, String)> {
-    let numbers: HashMap<usize, i32> = placeholders(tokens).into_iter().collect();
-    let tokens = leveled(tokens);
+fn row_parameters(tokens: &[Leveled], placeholders: &[(usize, i32)]) -> Vec<(i32, String)> {
+    let numbers: HashMap<usize, i32> = placeholders.iter().copied().collect();
     let mut parameters = Vec::new();
     for (at, &(depth, _, op)) in tokens.iter().enumerate() {
         if !matches!(op, "=" | "<" | "<=" | ">" | ">=" | "<>" | "!=") || at == 0 || tokens[at - 1].2 != ")" {
@@ -221,7 +221,7 @@ fn row_parameters(tokens: &[Token]) -> Vec<(i32, String)> {
                 {
                     let name = match name.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
                         Some(quoted) => quoted.replace("\"\"", "\""),
-                        None => name.to_ascii_lowercase(),
+                        None => (*name).to_owned(),
                     };
                     parameters.push((number, name));
                 }
@@ -398,8 +398,9 @@ fn call_keeps_type(operand: &[Token], ty: &str) -> Option<bool> {
 
 /// sqlc can give a placeholder the type of a column on the other side of an operator. We keep its binding
 /// number and ask for a cast where that column's type cannot establish the operand's type.
-fn check_operands(tokens: &[Token], parameters: &[plugin::Parameter]) -> Result<()> {
-    for (at, number) in placeholders(tokens) {
+fn check_operands(statement: &Statement, parameters: &[plugin::Parameter]) -> Result<()> {
+    let tokens = &statement.code;
+    for &(at, number) in &statement.placeholders {
         let Some(column) = parameters
             .iter()
             .find(|p| p.number == number)
@@ -449,7 +450,10 @@ fn check_operands(tokens: &[Token], parameters: &[plugin::Parameter]) -> Result<
             "a JSON lookup takes a key, index or path"
         } else if is_json && matches!(previous, "-" | "#-" | "@?" | "@@") {
             "this JSON operator takes a key, a path or a jsonpath"
-        } else if tokens[..at].contains(placeholder) {
+        } else if tokens[..at]
+            .iter()
+            .any(|token| token.kind == Kind::Placeholder && token.text == placeholder.text)
+        {
             continue;
         } else if !column.is_array && before.len() >= 2 && quantifies(&before[before.len() - 2..]) {
             "ANY, ALL and SOME take an array"
@@ -496,8 +500,9 @@ pub(crate) fn bind_number(engine: Engine, position: usize, parameter: &plugin::P
     }
 }
 
-pub(crate) fn parameter_columns(engine: Engine, query: &plugin::Query) -> Result<Vec<plugin::Column>> {
-    check_parameters(engine, query)?;
+pub(crate) fn parameter_columns(statement: &Statement, query: &plugin::Query) -> Result<Vec<plugin::Column>> {
+    let engine = statement.engine;
+    check_parameters(statement, query)?;
     let is_guess = |column: &plugin::Column| types::is_guess(Engine::MySql, column, true);
     let mut named: HashMap<&str, &plugin::Column> = HashMap::new();
     for column in query

@@ -8,14 +8,14 @@ fn a_coalesce_a_nullif_or_a_case_is_found_as_code() {
         // What an executable comment holds runs, so there we look in the text whole
         (Engine::MySql, "SELECT name, /*! nullif(n, 0) */ offset FROM t"),
     ] {
-        assert!(holds_operand_typed(&engine.tokens(sql), sql), "{sql}");
+        assert!(holds_operand_typed(engine.scan(sql).tokens(), sql), "{sql}");
     }
     for sql in [
         "SELECT name, offset FROM t WHERE name <> 'case'",
         "SELECT name, /* just in case */ offset FROM t",
         r#"SELECT "nullif", offset FROM t -- coalesce"#,
     ] {
-        assert!(!holds_operand_typed(&Engine::Sqlite.tokens(sql), sql), "{sql}");
+        assert!(!holds_operand_typed(Engine::Sqlite.scan(sql).tokens(), sql), "{sql}");
     }
 }
 
@@ -34,7 +34,7 @@ fn a_statement_reads_unless_it_or_a_statement_it_runs_first_writes() {
             // A quoted name is no statement
             r#"WITH a AS (SELECT "delete" FROM t) SELECT * FROM a"#,
         ] {
-            assert!(reads(&engine.tokens(sql)), "{engine:?}: {sql}");
+            assert!(reads(engine.scan(sql).tokens()), "{engine:?}: {sql}");
         }
         for sql in [
             "DELETE FROM authors RETURNING id",
@@ -44,7 +44,7 @@ fn a_statement_reads_unless_it_or_a_statement_it_runs_first_writes() {
             "REPLACE INTO authors (id) VALUES (1)",
             "WITH n AS (SELECT 1) REPLACE INTO authors (id) VALUES (1) RETURNING id",
         ] {
-            assert!(!reads(&engine.tokens(sql)), "{engine:?}: {sql}");
+            assert!(!reads(engine.scan(sql).tokens()), "{engine:?}: {sql}");
         }
     }
 }

@@ -9,32 +9,34 @@ use anyhow::{Result, bail};
 
 use super::tokens::is;
 use super::{Column, QueryResult};
-use crate::engine::{Engine, Token};
+use crate::engine::{Engine, Statement, Token};
 use crate::plugin;
 use crate::problem::Problem;
 
 pub(super) fn refine(
     result: &mut QueryResult,
-    engine: Engine,
+    statement: &Statement,
     query: &plugin::Query,
     catalog: &plugin::Catalog,
 ) -> Result<()> {
-    let tokens = engine.tokens(&query.text);
-    result.read_only = reads(&tokens);
-    result.single_row = matches!(query.cmd.as_str(), ":one" | ":batchone") && select::single_row(engine, &tokens);
+    let engine = statement.engine;
+    let tokens = statement.tokens();
+    result.read_only = reads(tokens);
     // sqlc reports an embed as one column, where the statement lists each column of its table
     let embed_widths = query.columns.iter().map(|column| {
         let table = column.embed_table.as_ref().filter(|t| !t.name.is_empty())?;
         Some(catalog.table(&table.schema, &table.name).map_or(0, |t| t.columns.len()))
     });
     let columns = embed_widths.clone().map(|width| width.unwrap_or(1)).sum();
+    let projection = select::Projection::read(tokens, engine, catalog, columns);
+    result.single_row = matches!(query.cmd.as_str(), ":one" | ":batchone") && projection.single_row;
     // sqlc embeds the table its argument names, but lists the columns of what that name is in the statement: a CTE or
     // an alias of another table (`FROM overview AS invoice`). Each field then reads another column's value. An embed of
     // a table the catalog lacks is its own error, later.
     let renamed = (query.columns.iter())
         .filter_map(|column| column.embed_table.as_ref())
         .filter(|table| catalog.table(&table.schema, &table.name).is_some())
-        .any(|table| select::renames(&tokens, engine, &table.name));
+        .any(|table| projection.renames(&table.name));
     if renamed {
         bail!(Problem::new(
             "embeds a table whose name the statement gives to another table, a subquery or a CTE, or in a statement \
@@ -43,10 +45,10 @@ pub(super) fn refine(
         ));
     }
 
-    let Some(items) = select::result_items(&tokens, engine, columns, catalog) else {
+    let Some(items) = &projection.items else {
         // IMPORTANT: Nothing tells which column sqlc typed by one operand then, and sqlc reports a cast one no
         // differently, so we cannot take its type for any of them.
-        if holds_operand_typed(&tokens, &query.text) {
+        if holds_operand_typed(tokens, &query.text) {
             bail!(Problem::new(
                 "has a result list we could not read, so its coalesce, nullif or CASE, which sqlc types by one \
                  operand whatever the others are, may be any of its columns",
@@ -54,7 +56,7 @@ pub(super) fn refine(
             ));
         }
 
-        if select::is_set_operation(&tokens) {
+        if projection.set_operation {
             bail!(Problem::new(
                 "has a set-operation result list we could not read",
                 "select and cast each column explicitly in every branch"
@@ -67,19 +69,15 @@ pub(super) fn refine(
         return Ok(());
     };
 
-    let present = if query.columns.iter().any(|column| column.embed_table.is_some()) {
-        select::present_tables(&tokens, engine)
-    } else {
-        Vec::new()
-    };
     let mut at = 0;
     for ((facts, column), embed) in result.columns.iter_mut().zip(&query.columns).zip(embed_widths) {
         if let Some(width) = embed {
             at += width;
-            facts.table_present = column
-                .embed_table
-                .as_ref()
-                .is_some_and(|table| present.iter().any(|name| name.eq_ignore_ascii_case(&table.name)));
+            facts.table_present = column.embed_table.as_ref().is_some_and(|table| {
+                projection
+                    .present_tables()
+                    .any(|name| name.eq_ignore_ascii_case(&table.name))
+            });
             continue;
         }
         let item = &items[at];
@@ -116,15 +114,14 @@ fn reads(tokens: &[Token]) -> bool {
     let Some(first) = tokens.iter().position(|token| token.text != "(") else {
         return false;
     };
-    let words: Vec<&str> = tokens[first..].iter().map(|token| token.text.as_str()).collect();
-    if is(words[0], &["select", "values", "table"]) {
-        return true;
+    match tokens[first].text.as_str() {
+        "select" | "values" | "table" => true,
+        "with" => !tokens[first..].array_windows().any(|[left, right]| {
+            (is(&right.text, &["insert", "update", "delete", "merge"]) && !is(&left.text, &["for", "key"]))
+                || (left.text == "replace" && right.text == "into")
+        }),
+        _ => false,
     }
-    is(words[0], &["with"])
-        && !words.windows(2).any(|pair| {
-            (is(pair[1], &["insert", "update", "delete", "merge"]) && !is(pair[0], &["for", "key"]))
-                || (is(pair[0], &["replace"]) && is(pair[1], &["into"]))
-        })
 }
 
 /// The type of `count(...)`, spelled as sqlc spells a type it read instead of guessed.

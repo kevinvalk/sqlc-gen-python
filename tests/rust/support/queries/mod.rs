@@ -66,7 +66,7 @@ pub(super) fn queries_follow_sqlc(
         let Some(catalog) = &request.catalog else {
             return problems.push(format!("{}: missing sqlc catalog", query.name));
         };
-        let result = match sqlc_gen_python::sqlc_typing::QueryResult::read(engine, query, catalog) {
+        let result = match sqlc_gen_python::sqlc_typing::QueryResult::read(&engine.scan(&query.text), query, catalog) {
             Ok(result) => result,
             Err(error) => return problems.push(format!("{}: {error}", query.name)),
         };

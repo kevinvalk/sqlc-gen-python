@@ -22,7 +22,6 @@ use crate::config::Config;
 use crate::plugin;
 use crate::problem::Problem;
 use crate::python::Type;
-use queries::RowField;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Api {
@@ -53,7 +52,7 @@ pub fn resolve(request: &plugin::GenerateRequest, config: &Config) -> Result<Api
     let (enums, models) = models::resolve(&resolver, None, catalog_problems);
     // The queries of an entry that writes only the models are a placeholder, as sqlc requires one
     let queries: &[plugin::Query] = if config.models.only { &[] } else { &request.queries };
-    let modules = queries::modules(queries, &resolver, &models, config, &mut problems);
+    let modules = queries::modules(queries, &resolver, &models, &mut problems);
     let (enums, models) = match config.models.omit_unused {
         true => models::resolve(&resolver, Some(&used(&modules, &models)), &mut problems),
         false => (enums, models),
@@ -70,8 +69,8 @@ pub fn resolve(request: &plugin::GenerateRequest, config: &Config) -> Result<Api
     let queries = api.modules.iter().flat_map(|module| &module.queries);
     let models = api.models.iter().flat_map(|model| &model.fields);
     let rows = (queries.clone())
-        .filter_map(|query| query.row())
-        .flat_map(|(_, fields)| fields.iter().map(RowField::name));
+        .filter_map(|query| query.row().map(|(_, fields)| (fields, &query.columns)))
+        .flat_map(|(fields, columns)| fields.iter().map(|field| field.name(columns)));
     let records = (queries.clone())
         .filter(|query| {
             query.takes.class().is_some()
@@ -106,7 +105,7 @@ fn used(modules: &[queries::Module], models: &[models::Model]) -> BTreeSet<Strin
     let fields = (queries.clone()).flat_map(|query| query.params.iter().chain(&query.columns));
     let classes: BTreeSet<&str> = (queries.flat_map(queries::Query::models))
         .chain(fields.filter_map(|field| match &field.ty.element {
-            Type::Enum(class) | Type::Record(class) => Some(class.as_str()),
+            Type::Enum(class) | Type::Record { class, .. } => Some(class.as_str()),
             _ => None,
         }))
         .collect();

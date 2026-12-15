@@ -130,7 +130,9 @@ fn a_row_type_is_registered_as_a_composite_which_loads_each_column_by_its_type()
         let register = crate::python::unparse_stmt(&backend.register_types(super::Registration::Row, true));
         for line in [
             "async def _register_composites(",
+            &format!("cached = {driver}.adapters.types.get(name)"),
             &format!("info = await CompositeInfo.fetch({driver}, name)"),
+            "_check_columns(name, info.field_names)",
             "info.regtype = name",
             &format!("register_composite(info, {driver}, lambda *values: values)"),
         ] {

@@ -276,7 +276,7 @@ fn an_array_of_a_type_the_function_registers_names_it() {
     (emails.is_array, emails.array_dims) = (true, 1);
     let api = resolve(public(vec![table("customers", vec![emails])]), &ModelConfig::default());
     let ty = &api.models[0].fields[0].ty;
-    assert_eq!(ty.registered, [Registered::Type("public.citext".into())]);
+    assert_eq!(ty.registered, ["public.citext"]);
     assert_eq!(ty.describe(crate::python::Scope::Models), "list[str | None]");
 }
 
