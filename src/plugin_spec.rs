@@ -18,6 +18,55 @@ fn we_reject_older_sqlc_releases_before_generating_any_files() {
     }
 }
 
+#[test]
+fn we_reject_what_the_experimental_analyzer_reports() {
+    let typed = || {
+        Some(TypeExpr {
+            name: "int".into(),
+            ..TypeExpr::default()
+        })
+    };
+    let column = Column {
+        type_expr: typed(),
+        ..Column::default()
+    };
+    let parameter = Parameter {
+        column: Some(column.clone()),
+        ..Parameter::default()
+    };
+    let of_query = |query| GenerateRequest {
+        queries: vec![query],
+        ..GenerateRequest::default()
+    };
+    for request in [
+        of_query(Query {
+            columns: vec![column.clone()],
+            ..Query::default()
+        }),
+        of_query(Query {
+            params: vec![parameter],
+            ..Query::default()
+        }),
+        // With `models.only` the queries hold no column
+        GenerateRequest {
+            catalog: Some(Catalog {
+                schemas: vec![Schema {
+                    tables: vec![Table {
+                        columns: vec![column],
+                        ..Table::default()
+                    }],
+                    ..Schema::default()
+                }],
+                ..Catalog::default()
+            }),
+            ..GenerateRequest::default()
+        },
+    ] {
+        let error = request.check_analyzer().unwrap_err().to_string();
+        assert!(error.contains("remove coreanalyzer from SQLCEXPERIMENT"), "{error}");
+    }
+}
+
 fn schema(name: &str) -> Schema {
     Schema {
         name: name.into(),

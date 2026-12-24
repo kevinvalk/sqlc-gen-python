@@ -3,12 +3,11 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use anyhow::{Result, bail};
-use heck::ToUpperCamelCase;
 
 use super::Problems;
 use super::inflection::singular;
 use super::models::{Field, FieldType};
-use super::names::{Binding, Repeats, names};
+use super::names::{Binding, Repeats, names, pascal_case};
 use crate::config::{Config, Override, UnknownType};
 use crate::engine::Engine;
 use crate::plugin;
@@ -138,8 +137,8 @@ impl<'a> Resolver<'a> {
 
     fn spelt(&self, schema: &plugin::Schema, name: &str) -> String {
         match schema.name == self.catalog.default_schema {
-            true => name.to_upper_camel_case(),
-            false => format!("{}_{name}", schema.name).to_upper_camel_case(),
+            true => pascal_case(name),
+            false => pascal_case(&format!("{}_{name}", schema.name)),
         }
     }
 
@@ -224,7 +223,7 @@ impl<'a> Resolver<'a> {
         let column = facts.apply(self.engine, reported);
         let described = if column.name.is_empty() { &name } else { &column.name };
         let what = format!("column \"{described}\"");
-        let ty = match sqlc_typing::expression_problem(self.engine, &column, self.catalog, facts, &name) {
+        let ty = match sqlc_typing::expression_problem(self.engine, &column, facts, &name) {
             Some(problem) => self.unknown(&column, problem)?,
             None => self.field_type(&column, None, &what, facts)?,
         };

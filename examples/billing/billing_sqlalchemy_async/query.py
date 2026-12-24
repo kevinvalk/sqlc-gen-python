@@ -357,6 +357,47 @@ async def stream_list_invoices_by_status(
         yield (models.Invoice.from_row(row) async for row in cur)
 
 
+_LIST_OPEN_INVOICES: Final = sqlalchemy.text("""SELECT invoices.id
+FROM invoices JOIN customers ON customers.id = invoices.customer_id
+WHERE invoices.id BETWEEN :first_id AND :last_id
+  AND invoices.status IN ('draft', :status)
+ORDER BY invoices.id""")
+
+
+async def list_open_invoices(
+    connection: AsyncConnection,
+    *,
+    first_id: int,
+    last_id: int,
+    status: models.InvoicesStatus,
+) -> list[int]:
+    """The invoices from the first id to the last that are a draft or of the status."""
+    return list(
+        (
+            await connection.execute(
+                _LIST_OPEN_INVOICES,
+                {"first_id": first_id, "last_id": last_id, "status": status},
+            )
+        ).scalars()
+    )
+
+
+@contextlib.asynccontextmanager
+async def stream_list_open_invoices(
+    connection: AsyncConnection,
+    *,
+    first_id: int,
+    last_id: int,
+    status: models.InvoicesStatus,
+) -> AsyncGenerator[AsyncIterator[int], None]:
+    """The invoices from the first id to the last that are a draft or of the status."""
+    async with connection.stream(
+        _LIST_OPEN_INVOICES,
+        {"first_id": first_id, "last_id": last_id, "status": status},
+    ) as cur:
+        yield (row[0] async for row in cur)
+
+
 _COUNT_INVOICES: Final = sqlalchemy.text(
     "SELECT CAST(COUNT(*) AS SIGNED) AS invoice_count FROM invoices WHERE customer_id = :customer_id"
 )

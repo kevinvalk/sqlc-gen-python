@@ -379,7 +379,7 @@ def wire_parameters(wire: Wire) -> None:
             "date and time addition",
         ),
         ("tz - @span > tz", "tz - @span::interval > tz", "takes an interval"),
-        ("ts::date = @day", "ts::date = @day::date", "casts the column"),
+        ("ts::date = @day", "ts::date = @day::date", "as @day::date"),
         ("settings ? @key", "settings ? @key::text", "JSON lookup"),
         ("tags[@i] IS NOT NULL", "tags[@i::int] IS NOT NULL", "add a cast"),
     ]:
@@ -612,15 +612,18 @@ def download_sqlc(version: str, work: Path) -> Path:
     cached.parent.mkdir(parents=True, exist_ok=True)
     cached.write_bytes(archive)
 
+    # A replay beside us may be running the binary, and macOS kills a program that is written over, so we replace it whole
     binary = work / "bin/sqlc"
+    partial = work / "bin/sqlc.partial"
 
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         member = tar.extractfile("sqlc")
         if member is None:
             sys.exit(f"{name} holds no sqlc binary")
-        binary.parent.mkdir(parents=True, exist_ok=True)
-        binary.write_bytes(member.read())
-    binary.chmod(0o755)
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        partial.write_bytes(member.read())
+    partial.chmod(0o755)
+    partial.replace(binary)
     return binary
 
 

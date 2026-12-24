@@ -8,22 +8,13 @@ mod tokens;
 pub use mysql::is_set;
 pub(crate) use mysql::is_set_column;
 pub(crate) use sqlc_fixes::bindings;
-pub(crate) use sqlc_fixes::parameters::parameters;
+pub(crate) use sqlc_fixes::parameters::{Parameter, parameters};
 pub(crate) use sqlc_fixes::types::{allows_type_override, expression_problem, unmapped_hint};
 
 use std::borrow::Cow;
 
 use crate::engine::Engine;
 use crate::plugin;
-
-fn source<'a>(catalog: &'a plugin::Catalog, column: &plugin::Column) -> Option<&'a plugin::Column> {
-    let table = column.table.as_ref()?;
-    catalog
-        .table(&table.schema, &table.name)?
-        .columns
-        .iter()
-        .find(|c| c.name == column.original_name)
-}
 
 #[derive(Default)]
 pub struct QueryResult {

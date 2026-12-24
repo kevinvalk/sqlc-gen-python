@@ -67,6 +67,11 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     assert await query.list_entry_ids(ids=[*ids, 0], account_id=cash.id) == ids
     assert await query.list_entry_ids(ids=ids, account_id=cash.id + 1) == []
     assert await query.list_entry_ids(ids=[], account_id=cash.id) == []
+    # sqlc reports each bound of a BETWEEN once per joined table with an `id`, and both amounts under one number.
+    either = {"first_id": ids[0], "amount_cents": 1250, "other_amount_cents": -250}
+    assert await query.list_entries_of_either(**either, last_id=ids[1]) == ids
+    assert await query.list_entries_of_either(**either, last_id=ids[0]) == ids[:1]
+    assert await query.list_entries_of_either(**{**either, "amount_cents": 0}, last_id=ids[1]) == ids[1:]
     # One parameter used twice is one argument (`?2`).
     assert await query.list_memos(pattern="it%", account_id=0) == [AWKWARD]
     assert await query.list_memos(pattern="%", account_id=cash.id) == [AWKWARD]

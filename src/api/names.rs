@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Result, bail};
-use heck::{ToShoutySnakeCase, ToSnakeCase};
+use heck::{ToShoutySnakeCase, ToSnakeCase, ToUpperCamelCase};
 use ruff_python_stdlib::keyword::is_keyword;
 
 use super::models::Member;
@@ -94,7 +94,7 @@ pub fn names(spellings: &[&str], repeats: Repeats, binding: Binding, records: Re
         .map(|(i, spelling)| {
             let name = match spelling.is_empty() {
                 true => format!("column_{}", i + 1),
-                false => spelling.to_snake_case(),
+                false => snake_case(spelling),
             };
             let count = seen.entry(name.clone()).or_default();
             *count += 1;
@@ -137,7 +137,7 @@ pub fn members<'l>(labels: &'l [String], spelling: impl Fn(&'l str) -> &'l str) 
             // label follows the rule of a column, whose name keeps its case.
             let spelling = spelling(label);
             let name = match spelling.is_ascii() {
-                true => spelling.to_shouty_snake_case(),
+                true => plurals(spelling).to_shouty_snake_case(),
                 false => spelling.into(),
             };
             usable(label, name)
@@ -150,6 +150,32 @@ pub fn members<'l>(labels: &'l [String], spelling: impl Fn(&'l str) -> &'l str) 
             value: value.clone(),
         })
         .collect())
+}
+
+pub(super) fn snake_case(name: &str) -> String {
+    plurals(name).to_snake_case()
+}
+
+pub(super) fn pascal_case(name: &str) -> String {
+    plurals(name).to_upper_camel_case()
+}
+
+/// `name` with each plural acronym in capitals, as heck would take the `s` of `ByIDs` into a word of its own: `by_i_ds`.
+fn plurals(name: &str) -> String {
+    let letters: Vec<char> = name.chars().collect();
+    (letters.iter().enumerate())
+        .map(|(at, &letter)| {
+            let next = letters.get(at + 1);
+            // The `As` of `ByIDAsAdmin` is a word
+            let is_as = letters[..at].ends_with(&['A']) && next.is_some_and(char::is_ascii_uppercase);
+            let is_plural = letter == 's'
+                && at >= 2
+                && letters[at - 2..at].iter().all(char::is_ascii_uppercase)
+                && !next.is_some_and(char::is_ascii_lowercase)
+                && !is_as;
+            if is_plural { 'S' } else { letter }
+        })
+        .collect()
 }
 
 fn usable(spelling: &str, name: String) -> Result<String> {

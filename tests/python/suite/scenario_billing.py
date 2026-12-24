@@ -143,6 +143,10 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     issued = await query.list_invoices_by_status(statuses=[statuses.ISSUED], customer_id=acme)
     assert [(i.number, i.issued_on) for i in issued] == [("2026-002", dt.date(2026, 11, 14))]
     assert await query.list_invoices_by_status(statuses=[], customer_id=acme) == []
+    # sqlc reports each bound of a BETWEEN once per joined table with an `id`, and the status under no number.
+    both = {"first_id": invoice_id, "last_id": other}
+    assert await query.list_open_invoices(**both, status=statuses.ISSUED) == [invoice_id, other]
+    assert await query.list_open_invoices(**both, status=statuses.PAID) == [invoice_id]
 
     rows = [
         query.AddLineItemsParams(

@@ -79,7 +79,7 @@ async def events(queries: Queries) -> None:
         request_type="Inventory",
     )
     assert await queries.call("get_request_type", enrollment_id="device", command_uuid="cmd") == "Inventory"
-    assert await queries.call("get_step_i_ds_by_enrollment_id", enrollment_id="device") == [ident]
+    assert await queries.call("get_step_ids_by_enrollment_id", enrollment_id="device") == [ident]
     await queries.call(
         "delete_id_commands_by_workflow_name",
         enrollment_id="device",
@@ -178,18 +178,8 @@ async def bookings(queries: Queries) -> None:
     assert row.golfers == 2
     assert row.datetime == when
     await queries.call("update_and_confirm", stripe_payment_id="paid", id=ident)
-    rows = await queries.call("get_confirmed_bookings_by_date_and_course", course_id=8, datetime=when)
-    # MySQL finds no booking when an afternoon datetime is compared with `DATE(datetime)` and MariaDB finds it, so we
-    # take what to expect from the same statement run directly.
-    expected = queries.sql(
-        "SELECT id FROM bookings WHERE status='confirmed' AND course_id=8 AND DATE(datetime)=%s",
-        (when,),
-    )
-    assert [(r.id,) for r in rows] == expected
-    midnight = when.replace(hour=0)
-    assert [
-        r.id for r in await queries.call("get_confirmed_bookings_by_date_and_course", course_id=8, datetime=midnight)
-    ] == [ident]
+    rows = await queries.call("get_confirmed_bookings_by_date_and_course", course_id=8, date=when.date())
+    assert [row.id for row in rows] == [ident]
     assert queries.sql("SELECT status FROM bookings") == [("confirmed",)]
 
 

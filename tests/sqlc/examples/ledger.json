@@ -2790,6 +2790,233 @@
       "insert_into_table": null
     },
     {
+      "text": "SELECT entries.id\nFROM entries JOIN accounts ON accounts.id = entries.account_id\nWHERE entries.id BETWEEN ?1 AND ?2\n  AND entries.amount_cents IN (?3, ?4)\nORDER BY entries.id",
+      "name": "ListEntriesOfEither",
+      "cmd": ":many",
+      "columns": [
+        {
+          "name": "id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "",
+            "name": "entries"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "INTEGER"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": null
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "first_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "entries"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        },
+        {
+          "number": 1,
+          "column": {
+            "name": "first_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "accounts"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        },
+        {
+          "number": 2,
+          "column": {
+            "name": "last_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "entries"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        },
+        {
+          "number": 2,
+          "column": {
+            "name": "last_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "accounts"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        },
+        {
+          "number": 3,
+          "column": {
+            "name": "amount_cents",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "entries"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "amount_cents",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        },
+        {
+          "number": 3,
+          "column": {
+            "name": "other_amount_cents",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": true,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "",
+              "name": "entries"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "INTEGER"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "amount_cents",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
+        }
+      ],
+      "comments": [
+        " The entries of either amount, from the first id to the last."
+      ],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
       "text": "SELECT memo FROM entries\nWHERE memo LIKE CAST(?1 AS TEXT) AND (account_id = ?2 OR ?2 = 0)\nORDER BY id",
       "name": "ListMemos",
       "cmd": ":many",

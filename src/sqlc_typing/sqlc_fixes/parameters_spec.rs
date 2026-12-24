@@ -1,14 +1,10 @@
 use super::*;
 use crate::api::fixtures::authors::{of_authors, param, query};
 use crate::api::fixtures::{column, error_of};
+use crate::engine::Engine;
 
 fn check_parameters(engine: Engine, query: &plugin::Query) -> Result<()> {
-    super::check_parameters(&engine.scan(&query.text), query)
-}
-
-fn compared(sql: &str) -> Vec<(i32, String)> {
-    let statement = Engine::PostgreSql.scan(sql);
-    row_parameters(&leveled(&statement.code), &statement.placeholders)
+    parameters(&engine.scan(&query.text), &plugin::Catalog::default(), query).map(drop)
 }
 
 #[test]
@@ -28,43 +24,70 @@ fn a_missing_parameter_type_cannot_turn_a_scalar_bind_into_a_slice() {
             ..Default::default()
         };
         assert!(
-            error_of(parameters(&Engine::MySql.scan(&query.text), &query)).contains("both a scalar and a sqlc.slice")
+            error_of(parameters(
+                &Engine::MySql.scan(&query.text),
+                &plugin::Catalog::default(),
+                &query
+            ))
+            .contains("both a scalar and a sqlc.slice")
         );
     }
 }
 
 #[test]
-fn a_row_comparison_refuses_a_parameter_that_sqlc_typed_by_another_column() {
-    let wrong = || {
-        param(
-            2,
-            of_authors(plugin::Column {
-                original_name: "name".into(),
-                ..column("before", "text", true)
-            }),
-        )
-    };
-    for (engine, first, right, cast) in [
-        (Engine::PostgreSql, "$1", "$2", "$2::bigint"),
-        (Engine::Sqlite, "?1", "?2", "CAST(?2 AS INTEGER)"),
-    ] {
-        let run = |second: &str| {
-            let query = plugin::Query {
-                params: vec![param(1, column("name", "text", true)), wrong()],
-                ..query(
-                    ":exec",
-                    &format!("DELETE FROM authors WHERE (name, id) >= ({first}, {second})"),
-                )
-            };
-            check_parameters(engine, &query)
+fn a_parameter_binds_its_own_placeholder_whatever_number_sqlc_repeats() {
+    let item = |number| {
+        let column = plugin::Column {
+            original_name: "id".into(),
+            ..column("id", "bigint", true)
         };
-        let error = error_of(run(right));
-        assert!(
-            error.contains(&format!("parameter {right} is compared with \"id\"")),
-            "{error}"
-        );
-        assert!(error.contains("sqlc typed it by \"name\""), "{error}");
-        run(cast).unwrap();
+        param(number, column)
+    };
+    let bound = |number, name: &str| param(number, column(name, "bigint", true));
+    for (engine, sql, params, expected) in [
+        // Every item of an IN list has the first one's number, or 0 where that is no placeholder
+        (
+            Engine::Sqlite,
+            "SELECT 1 WHERE id IN (?, ?) AND n = ?",
+            vec![item(1), item(1), item(3)],
+            vec![(1, 0), (2, 1), (3, 2)],
+        ),
+        (
+            Engine::MySql,
+            "SELECT 1 WHERE n = ? AND id IN (1, ?, ?) AND n = ?",
+            vec![item(1), item(0), item(0), item(4)],
+            vec![(1, 0), (2, 1), (3, 2), (4, 3)],
+        ),
+        // A BETWEEN has one for each joined table with the column
+        (
+            Engine::MySql,
+            "SELECT 1 FROM a JOIN b WHERE a.n BETWEEN ? AND ?",
+            vec![
+                bound(1, "from_n"),
+                bound(1, "from_n"),
+                bound(2, "to_n"),
+                bound(2, "to_n"),
+            ],
+            vec![(1, 0), (1, 0), (2, 1), (2, 1)],
+        ),
+        // A call has one for each argument
+        (
+            Engine::PostgreSql,
+            "SELECT 1 WHERE n = replace(note, $1, $1) AND id = $2",
+            vec![bound(1, "replace"), bound(1, "replace"), item(2)],
+            vec![(1, 0), (1, 0), (2, 1)],
+        ),
+    ] {
+        let query = plugin::Query {
+            params,
+            ..query(":exec", sql)
+        };
+        let found: Vec<_> = (parameters(&engine.scan(sql), &plugin::Catalog::default(), &query)
+            .unwrap()
+            .iter())
+        .map(|parameter| (parameter.number, parameter.argument))
+        .collect();
+        assert_eq!(found, expected, "{sql}");
     }
 }
 
@@ -241,7 +264,7 @@ fn a_parameter_that_a_case_compares_or_tests_needs_its_own_type() {
         ),
         (
             Engine::PostgreSql,
-            "value = CASE WHEN coalesce($1, n) > 3 THEN 'x' ELSE value",
+            "value = CASE WHEN coalesce($1, value) > 'a' THEN 'x' ELSE value",
         ),
         (Engine::PostgreSql, "value = CASE WHEN $1 IS NULL THEN 'x' ELSE value"),
         (Engine::PostgreSql, "value = CASE WHEN n > 1 THEN NOT $1 ELSE value"),
@@ -251,10 +274,10 @@ fn a_parameter_that_a_case_compares_or_tests_needs_its_own_type() {
         check(engine, sql, parameters.collect()).unwrap_or_else(|error| panic!("{engine:?}: {sql}: {error}"));
     }
 
-    // sqlc's MySQL reads no parameter in `NOT ?`, so that the first it reports is the next placeholder's, and we leave
-    // that to the check that each placeholder has its own
+    // sqlc's MySQL reads no parameter in `NOT ?`, so the only one it reports is the second placeholder's. We leave the
+    // first to the check that each placeholder has its own.
     let query = plugin::Query {
-        params: vec![param(1, of_authors(column("id", "bigint", true)))],
+        params: vec![param(2, of_authors(column("id", "bigint", true)))],
         ..query(
             ":exec",
             "UPDATE authors SET bio = CASE WHEN NOT ? THEN 'x' ELSE bio END WHERE id = ?",
@@ -312,133 +335,4 @@ fn a_case_parameter_already_of_the_type_its_case_tests_or_compares_it_as_is_righ
         let error = error_of(set(Engine::PostgreSql, sql, data_type));
         assert!(error.contains("but the CASE compares or tests it"), "{sql}: {error}");
     }
-}
-
-#[test]
-fn a_postgres_parameter_needs_its_own_type_when_its_operand_differs() {
-    for (comparison, ty) in [
-        ("issued + $1", "date"),
-        ("starts_at - $1", "timetz"),
-        ("issued::date = $1", "timestamp"),
-        ("CAST(issued AS date) = $1", "timestamp"),
-        ("settings ? $1", "jsonb"),
-        ("tags[$1]", "text"),
-    ] {
-        let column = of_authors(plugin::Column {
-            is_array: comparison.starts_with("tags"),
-            ..column("p", ty, true)
-        });
-        let check = |sql: &str| {
-            check_parameters(
-                Engine::PostgreSql,
-                &plugin::Query {
-                    params: vec![param(1, column.clone())],
-                    ..query(":many", sql)
-                },
-            )
-        };
-        assert!(error_of(check(comparison)).contains("explicitly cast"), "{comparison}");
-        check(&comparison.replace("$1", "$1::int")).unwrap();
-    }
-}
-
-#[test]
-fn a_postgres_parameter_is_not_typed_by_a_column_inside_what_it_is_held_against() {
-    // sqlc types `$1` by the first column in the other operand, whatever that operand is
-    for (comparison, ty, is_array, reason) in [
-        ("id = ANY($1)", "pg_catalog.int8", false, "take an array"),
-        ("$1 = ANY(tags)", "text", true, "each element"),
-        ("$1 > ALL (tags)", "text", true, "each element"),
-        ("tags[1] = $1", "text", true, "one element"),
-        ("tags @> ARRAY[$1, 'x']", "text", true, "ARRAY[...]"),
-        ("tags[$1 : 2] = '{}'", "text", true, "subscript takes an integer"),
-        ("settings ->> 'email' = $1", "jsonb", false, "give text"),
-        ("$1 = settings #>> '{a,b}'", "jsonb", false, "give text"),
-        ("settings - $1 = '{}'", "jsonb", false, "a key, a path or a jsonpath"),
-        ("length(name) > $1", "text", false, "a function's result"),
-        ("lower(span) = $1", "int4range", false, "a function's result"),
-        ("max(length(name)) > $1", "text", false, "a function's result"),
-        ("date(issued) = $1", "timestamp", false, "a function's result"),
-        (
-            "issued::date IN ($1)",
-            "timestamp",
-            false,
-            "casts the column to another type",
-        ),
-        (
-            "(n::text) LIKE $1",
-            "pg_catalog.int4",
-            false,
-            "casts the column to another type",
-        ),
-        (
-            "n::double precision = $1",
-            "pg_catalog.int4",
-            false,
-            "casts the column to another type",
-        ),
-        (
-            "current_date - born > $1",
-            "date",
-            false,
-            "arithmetic gives another type",
-        ),
-    ] {
-        let column = of_authors(plugin::Column {
-            is_array,
-            ..column("p", ty, true)
-        });
-        let check = |sql: &str| {
-            let sql = format!("SELECT id FROM authors WHERE {sql}");
-            check_parameters(
-                Engine::PostgreSql,
-                &plugin::Query {
-                    params: vec![param(1, column.clone())],
-                    ..query(":many", &sql)
-                },
-            )
-        };
-        assert!(error_of(check(comparison)).contains(reason), "{comparison}");
-        check(&comparison.replace("$1", "$1::text")).unwrap();
-    }
-
-    // The column itself, a function that keeps its type, or a cast to the type it has
-    for (comparison, ty) in [
-        ("name = $1", "text"),
-        ("lower(name) = $1", "text"),
-        ("max(n) < $1", "pg_catalog.int4"),
-        ("coalesce(nick, name) LIKE $1", "text"),
-        ("n::int4 = $1", "pg_catalog.int4"),
-        ("id IN ($1)", "pg_catalog.int8"),
-        ("tags = $1", "text"),
-    ] {
-        let column = of_authors(plugin::Column {
-            is_array: comparison.starts_with("tags"),
-            ..column("p", ty, true)
-        });
-        let sql = format!("SELECT id FROM authors WHERE {comparison}");
-        check_parameters(
-            Engine::PostgreSql,
-            &plugin::Query {
-                params: vec![param(1, column)],
-                ..query(":many", &sql)
-            },
-        )
-        .unwrap_or_else(|error| panic!("{comparison}: {error}"));
-    }
-}
-
-#[test]
-fn row_comparisons_pair_each_uncast_placeholder_with_its_own_column() {
-    for sql in [
-        "SELECT * FROM t WHERE (t.at, t.\"ID\") < ($1, $2)",
-        "SELECT * FROM t WHERE RoW($1, $2) >= rOw(t.at, t.\"ID\")",
-    ] {
-        assert_eq!(compared(sql), [(1, "at".into()), (2, "ID".into())]);
-    }
-    assert_eq!(
-        compared("SELECT * FROM t WHERE (at, id) < ($1, $2::uuid)"),
-        [(1, "at".into())]
-    );
-    assert!(compared("SELECT make_pair(at, id) = ($1, $2) FROM t").is_empty());
 }

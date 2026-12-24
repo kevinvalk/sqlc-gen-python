@@ -20,6 +20,21 @@ impl GenerateRequest {
         }
         Ok(())
     }
+
+    pub(crate) fn check_analyzer(&self) -> anyhow::Result<()> {
+        // Only sqlc's experimental analyzer sends an expression for a type. It leaves out what we need to be right: a
+        // `sqlc.embed` arrives as the plain columns of its table, and `quantity * price` as a declared `int`.
+        let used = (self.queries.iter()).flat_map(|query| {
+            let parameters = query.params.iter().filter_map(|parameter| parameter.column.as_ref());
+            query.columns.iter().chain(parameters)
+        });
+        let tables = (self.catalog.iter()).flat_map(|catalog| catalog.schemas.iter().flat_map(|schema| &schema.tables));
+        let declared = tables.flat_map(|table| &table.columns);
+        if used.chain(declared).any(|column| column.type_expr.is_some()) {
+            anyhow::bail!("sqlc's experimental analyzer is not supported: remove coreanalyzer from SQLCEXPERIMENT");
+        }
+        Ok(())
+    }
 }
 
 impl Identifier {

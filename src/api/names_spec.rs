@@ -34,6 +34,23 @@ fn a_field_is_the_snake_case_spelling_of_its_column() {
 }
 
 #[test]
+fn a_plural_acronym_is_one_word() {
+    for (name, snake, pascal) in [
+        ("ListAuthorsByIDs", "list_authors_by_ids", "ListAuthorsByIds"),
+        ("GetURLsAndIDsByAPI", "get_urls_and_ids_by_api", "GetUrlsAndIdsByApi"),
+        ("userIDs", "user_ids", "UserIds"),
+        ("IDs_2", "ids_2", "Ids2"),
+        // No plural
+        ("IsIPsecOn", "is_i_psec_on", "IsIPsecOn"),
+        ("GetUserByIDAsAdmin", "get_user_by_id_as_admin", "GetUserByIdAsAdmin"),
+        ("ListAsJSON", "list_as_json", "ListAsJson"),
+        ("GetUserByID", "get_user_by_id", "GetUserById"),
+    ] {
+        assert_eq!((snake_case(name).as_str(), pascal_case(name).as_str()), (snake, pascal));
+    }
+}
+
+#[test]
 fn a_column_named_like_a_keyword_takes_a_trailing_underscore() {
     // PEP 8's convention; `class: str` would not parse.
     assert_eq!(field_names(&["class", "if", "None"]), ["class_", "if_", "none"]);

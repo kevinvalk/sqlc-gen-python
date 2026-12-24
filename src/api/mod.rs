@@ -40,6 +40,7 @@ pub fn resolve(request: &plugin::GenerateRequest, config: &Config) -> Result<Api
             resolver.engine.name()
         );
     }
+    request.check_analyzer()?;
 
     let mut problems = Problems::default();
     // We match the queries against every table, and with `omit_unused` then write only the classes they use, whose

@@ -39,13 +39,22 @@ pub(crate) fn is_set_column(
     }
     // sqlc reports -1 for a slice of a SET or ENUM. An omitted protobuf length is zero.
     let column = if column.length <= 0 {
-        super::source(catalog, column)
+        source(catalog, column)
             .filter(|c| c.r#type == column.r#type)
             .unwrap_or(column)
     } else {
         column
     };
     set_length(column, labels)
+}
+
+fn source<'a>(catalog: &'a plugin::Catalog, column: &plugin::Column) -> Option<&'a plugin::Column> {
+    let table = column.table.as_ref()?;
+    catalog
+        .table(&table.schema, &table.name)?
+        .columns
+        .iter()
+        .find(|c| c.name == column.original_name)
 }
 
 fn set_length(column: &plugin::Column, labels: &[String]) -> Result<bool, (&'static str, &'static str)> {

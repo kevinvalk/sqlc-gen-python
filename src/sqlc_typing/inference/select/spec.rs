@@ -147,6 +147,12 @@ fn returning_reads_the_versions_of_the_target_row_that_exist() {
                 "INSERT INTO t(id) VALUES (1) RETURNING old.id::bigint, new.id",
                 "null value",
             ),
+            // An upsert has an old row where it updates one, so what a CTE takes from it is typed and may be NULL
+            (
+                "WITH s AS (INSERT INTO t(id) VALUES (1) ON CONFLICT (id) DO UPDATE SET x = 2 \
+                 RETURNING old.x AS was, new.x) SELECT was, x FROM s",
+                "null value",
+            ),
         ],
     );
 }
@@ -418,11 +424,11 @@ fn a_set_operation_is_read_branch_by_branch() {
             ("SELECT count(*) FROM a UNION SELECT 1 FROM b", "value+problem"),
             (
                 "SELECT a FROM t UNION ALL SELECT (SELECT b FROM u LIMIT 1) FROM t",
-                "null+problem",
+                "null",
             ),
             (
                 "(SELECT (SELECT b FROM u LIMIT 1) FROM t) UNION ALL (SELECT a FROM t) ORDER BY 1",
-                "null+problem",
+                "null",
             ),
             (
                 "SELECT b.y FROM a JOIN b ON x UNION SELECT b.y FROM a LEFT JOIN b ON x",
@@ -664,6 +670,15 @@ fn a_cast_of_a_nullable_column_preserves_its_null() {
             "SELECT t.note::text AS n, CAST(t.id AS bigint), (t.note)::text, CAST(r.id AS int), \
              coalesce(t.note, '')::text FROM samples t LEFT JOIN replies r ON r.id = t.id",
             "null value null null value",
+        )],
+    );
+    // The operand after the type is NULL
+    check(
+        Engine::PostgreSql,
+        &[(
+            "SELECT (now()::timestamptz AT TIME ZONE t.note)::timestamp, (t.id::text SIMILAR TO t.note)::bool \
+             FROM samples t",
+            "null null",
         )],
     );
 }
@@ -911,7 +926,7 @@ fn a_case_is_null_where_it_may_take_no_branch_or_a_null_one() {
                 "SELECT CASE WHEN a THEN CASE WHEN c THEN d END ELSE 0 END FROM t",
                 "null+typed",
             ),
-            ("SELECT CASE WHEN a THEN b", "null"),
+            ("SELECT CASE WHEN a THEN b", "null+typed"),
             ("SELECT CASE WHEN a THEN b ELSE c END FROM t", "null+typed"),
             (
                 "SELECT CASE WHEN a IS NULL THEN 0 WHEN b IS NOT NULL THEN 1 ELSE 2 END FROM t",
@@ -1288,6 +1303,60 @@ fn a_derived_expression_is_refused_unless_we_can_name_its_type() {
 }
 
 #[test]
+fn a_subquery_has_the_type_of_its_item_wherever_it_stands() {
+    check(
+        Engine::PostgreSql,
+        &[
+            ("SELECT (SELECT coalesce(n, 0.5) FROM t LIMIT 1) AS v", "null+problem"),
+            ("SELECT (SELECT coalesce(n, 0) FROM t LIMIT 1) AS v", "null"),
+            (
+                "SELECT (SELECT n FROM t UNION SELECT n::text FROM t LIMIT 1) AS v",
+                "null+problem",
+            ),
+            ("SELECT v FROM (SELECT coalesce(n, 0.5) AS v FROM t)", "value+problem"),
+            ("SELECT v FROM (SELECT n AS v FROM t)", "value"),
+            // An alias needs no AS after a cast either
+            (
+                "SELECT v FROM (SELECT n::int v FROM t UNION SELECT x::double precision FROM t) s",
+                "value+problem",
+            ),
+            (
+                "SELECT v FROM (SELECT n::int v FROM t UNION SELECT x::int FROM t) s",
+                "value",
+            ),
+            (
+                "SELECT v FROM ((SELECT n AS v FROM t) UNION (SELECT n::text FROM t)) s",
+                "value+problem",
+            ),
+            (
+                "WITH s AS ((SELECT n AS v FROM t) UNION (SELECT n::text FROM t)) SELECT v FROM s",
+                "value+problem",
+            ),
+            (
+                "SELECT s.v FROM (a JOIN (SELECT coalesce(n, 0.5) AS v FROM t) s ON y)",
+                "value+problem",
+            ),
+            (
+                "SELECT s.v FROM a LEFT JOIN b JOIN (SELECT coalesce(n, 0.5) AS v FROM t) s ON x ON y",
+                "null+problem",
+            ),
+            (
+                "UPDATE a SET x = 1 FROM (SELECT coalesce(n, 0.5) AS v FROM t) s RETURNING s.v",
+                "value+problem",
+            ),
+        ],
+    );
+    // A column beside an aggregate
+    check(
+        Engine::Sqlite,
+        &[(
+            "SELECT s.v, s.n, count(*) FROM (SELECT coalesce(n, 0.5) AS v, n FROM t) s",
+            "null+problem null value+count | one",
+        )],
+    );
+}
+
+#[test]
 fn a_cast_preserves_a_missing_join_column_and_a_default_fills_it() {
     check(
         Engine::PostgreSql,
@@ -1320,17 +1389,25 @@ fn a_parenthesised_join_exposes_its_members_on_their_own_sides() {
 }
 
 #[test]
-fn sqlc_types_a_mysql_binary_literal_as_text_and_a_concatenation_by_its_form() {
+fn sqlc_types_a_binary_literal_as_text_and_a_mysql_concatenation_by_its_form() {
     check(
         Engine::MySql,
         &[
             (
                 "SELECT 0x41, X'41' AS b, _binary 'a', 'a' || 'b' FROM t",
-                "value+problem null+problem null+problem null+problem",
+                "value+problem null+problem null+problem value+problem",
             ),
             // A string after AS is an alias
             ("SELECT x AS \"a\", 'b' AS c FROM t", "value value"),
         ],
+    );
+    // To SQLite `0x41` is an integer, and only `x` introduces a blob
+    check(
+        Engine::Sqlite,
+        &[(
+            "SELECT x'41', (X'41') AS b, 0x41, name, 'x', x 'alias' FROM t",
+            "value+problem null+problem value value value null",
+        )],
     );
 }
 

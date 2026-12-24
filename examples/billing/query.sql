@@ -63,6 +63,14 @@ SELECT * FROM invoices
 WHERE status IN (sqlc.slice(statuses)) AND customer_id = sqlc.arg(customer_id)
 ORDER BY number;
 
+-- name: ListOpenInvoices :many
+-- The invoices from the first id to the last that are a draft or of the status.
+SELECT invoices.id
+FROM invoices JOIN customers ON customers.id = invoices.customer_id
+WHERE invoices.id BETWEEN sqlc.arg(first_id) AND sqlc.arg(last_id)
+  AND invoices.status IN ('draft', sqlc.arg(status))
+ORDER BY invoices.id;
+
 -- name: CountInvoices :one
 SELECT CAST(COUNT(*) AS SIGNED) AS invoice_count FROM invoices WHERE customer_id = ?;
 

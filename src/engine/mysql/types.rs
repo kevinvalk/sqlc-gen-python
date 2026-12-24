@@ -45,6 +45,20 @@ const TYPES: &[(&str, Type)] = &[
     ("time", Type::TIMEDELTA),
 ];
 
+/// What `CAST` calls a type that is `ty` in Python, as it takes none of the names a column has. It drops the fraction
+/// of a bare `DECIMAL` or `DATETIME`.
+pub fn cast_type(ty: Option<&Type>) -> &'static str {
+    match ty {
+        Some(&Type::INT | &Type::BOOL_FROM_INT) => "SIGNED",
+        Some(&Type::DECIMAL) => "DECIMAL(<precision>, <scale>)",
+        Some(&Type::FLOAT) => "DOUBLE",
+        Some(&Type::STR) => "CHAR",
+        Some(&Type::DATE) => "DATE",
+        Some(&Type::DATETIME) => "DATETIME(6)",
+        _ => "<type>",
+    }
+}
+
 /// `None` when nobody has probed what the drivers return for the column's type.
 pub fn scalar_type(column: &plugin::Column) -> Option<Type> {
     let data_type = column.data_type().to_ascii_lowercase();
@@ -53,10 +67,6 @@ pub fn scalar_type(column: &plugin::Column) -> Option<Type> {
     // `BOOL` is `TINYINT(1)`, stored as an integer, which by convention (and sqlc-gen-go's) is a boolean
     if name == "tinyint" && column.length == 1 {
         return Some(Type::BOOL_FROM_INT);
-    }
-    // The analysis core names SET directly. Only the default analyzer reports it as a catalog enum.
-    if name == "set" && column.type_expr.is_some() {
-        return Some(Type::STR);
     }
     (TYPES.iter())
         .find(|(known, _)| *known == name)

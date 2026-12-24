@@ -77,16 +77,17 @@ For 10,000 rows into a local PostgreSQL, `COPY` took 60 ms and SQLAlchemy on psy
 
 These generate without an error and can still surprise you. [The type map](typemap.md) adds, per driver, the values that raise or change on their way back.
 
+On every engine, where a CTE or a subquery gives an expression the name of a column it reads, as in `WITH days AS (SELECT created_at::date AS created_at ...)`, sqlc types a parameter compared with it by the table's column. Cast that parameter.
+
 On PostgreSQL:
 
-- A view's column from the outer side of a join is reported as required, like the computed one the README names. Name it in an override with `nullable: true`.
-- In a row compared with `IN`, as `(a, b) IN ((@a, @b))`, sqlc types every parameter by the first column. We refuse that for `=` and `<`, but do not read it here, so cast each parameter.
+- A view's column from the outer side of a join is reported as required where the view casts it, like the computed one the README names. Name it in an override with `nullable: true`.
 - A JSON parameter takes the document and never its `json.dumps` text. `None` stores JSON `null` in a required parameter and SQL NULL in a nullable one or in an array. Both read back as `None`.
 - On psycopg, cast an array parameter that you compare, as `tag_ids @> @ids::int[]`. psycopg sends a list of small integers as `smallint[]`, and PostgreSQL has no operator between arrays of two types. An insert or update needs no cast.
 
 On MySQL and MariaDB:
 
-- sqlc types a view's expression column by a guess, and nothing tells us which table is a view. So `price * quantity` reads as `int` where MySQL returns a `Decimal`, and can be NULL in a required field. Cast such a column inside the view.
+- sqlc types a view's expression column by a guess, and nothing tells us which table is a view. So `price * quantity` reads as `int` where MySQL returns a `Decimal`, and can be NULL in a required field. A cast inside the view does not help, as sqlc then sends no type at all. Name such a column in an override, with `nullable: true` if it can be NULL.
 - sqlc does not report a table's `DEFAULT CHARSET=binary`, whose text columns the drivers return as `bytes`.
 - `:execrows` counts changed rows on `pymysql` and matched rows on `sqlalchemy`, which connects with `CLIENT.FOUND_ROWS`. A `:copyfrom` with `ON DUPLICATE KEY UPDATE` counts 2 for each row it updates, as MySQL does.
 - On MariaDB, asyncmy with prepared statements (`stmt_cache_size` above 0) sends an integer above 2⁶³ − 1 in a `:copyfrom` as a signed one, so MariaDB refuses the row, and `INSERT IGNORE` stores 0 instead. Connect with `stmt_cache_size=0` to insert such a `BIGINT UNSIGNED`.
@@ -94,7 +95,8 @@ On MySQL and MariaDB:
 On SQLite:
 
 - A table that is not `STRICT` can hold any type in any column, and a column-level `PRIMARY KEY` other than `INTEGER PRIMARY KEY` can hold NULL though sqlc reports it as required. Use `STRICT` tables and say `NOT NULL`.
-- A view's expression column is typed by a guess, as on MySQL.
+- A view's expression column is typed by a guess, as on MySQL. Here a cast inside the view does give it the right type, but one that can be NULL is still reported as required, so name it in an override with `nullable: true`.
+- sqlc v1.32.0 takes `\'` for an escaped quote, so it misreads the rest of the file after a string such as the `'\'` of `LIKE ... ESCAPE '\'`. We refuse that query, but a `sqlc.arg` after it already fails in sqlc, as `near "(": syntax error`. Escape with another character, as in `ESCAPE '!'`.
 
 ## Coming from another generator
 

@@ -20,7 +20,7 @@ dev = [
     "hypothesis==6.168.5",
     "mypy==2.4.1",
     # We check the SQL rewriting against PostgreSQL's scanner in scanner.py.
-    "pglast==7.22",
+    "pglast==8.9",
     "psycopg[binary]==3.3.8",
     # `records: pydantic`
     "pydantic==2.14.3",
@@ -43,7 +43,7 @@ dev = [
 [tool.uv]
 # A range, so a developer's uv need not be the exact release CI runs (`UV_VERSION` in .github/workflows/ci.yml), as
 # uv.lock decides every package either way.
-required-version = ">=0.13.7,<0.14"
+required-version = ">=0.13.7,<0.15"
 
 # The lint contract for generated code: every rule, minus those generated code cannot or should not satisfy. `gate.py`
 # applies exactly this to everything the plugin emits, and the developer scripts extend it in `ruff.toml`. We set no

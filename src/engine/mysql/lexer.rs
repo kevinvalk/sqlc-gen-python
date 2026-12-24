@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::engine::Kind;
+use crate::engine::{Kind, operator_length};
 
 #[cfg(test)]
 #[path = "lexer_spec.rs"]
@@ -15,8 +15,8 @@ fn continues_identifier(c: char) -> bool {
 ///
 /// A comment is `#` or `-- ` (two dashes, then whitespace) to the end of the line, or a `/* ... */` that does not
 /// nest. A string (`'...'` or `"..."`) and a quoted identifier (`` `...` ``) are one token: a quote doubled inside
-/// continues one, and so does a quote after a backslash in a string. A word or a number is read whole, and a word may
-/// start with a digit (`2nd`) where it is no number (`12`, `1e3`, `0x1F`).
+/// continues one, and so does a quote after a backslash in a string. A word, a number or an operator (`<=`) is read
+/// whole, and a word may start with a digit (`2nd`) where it is no number (`12`, `1e3`, `0x1F`).
 pub fn scan(sql: &[char]) -> (Vec<(Range<usize>, Kind)>, bool) {
     // Just past the quote that closes the one at `i`.
     let quoted = |i: usize, close: char, escapes: bool| {
@@ -56,7 +56,7 @@ pub fn scan(sql: &[char]) -> (Vec<(Range<usize>, Kind)>, bool) {
                 let number = c.is_ascii_digit() && (radix || word.parse::<f64>().is_ok());
                 (end, Some(if number { Kind::Number } else { Kind::Word }))
             }
-            _ => (i + 1, Some(Kind::Symbol)),
+            _ => (i + operator_length(&sql[i..]), Some(Kind::Symbol)),
         };
         if let Some(kind) = kind {
             tokens.push((i..end, kind));

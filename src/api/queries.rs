@@ -3,13 +3,12 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use heck::{ToSnakeCase, ToUpperCamelCase};
 use ruff_python_ast as ast;
 use ruff_python_stdlib::keyword::is_keyword;
 
 use super::models::{Field, FieldType, Model};
 use super::resolver::Resolver;
-use super::{Problems, params, results};
+use super::{Problems, names, params, results};
 use crate::engine::{Piece, Sql};
 use crate::problem::Problem;
 use crate::python::vocabulary::{FROM_ROW, MODELS, ROW_COLUMNS};
@@ -275,7 +274,7 @@ fn module_name(file: &str) -> Result<String> {
 fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model]) -> Result<Query> {
     let config = resolver.config;
     let cmd = query.cmd.as_str();
-    let class = query.name.to_upper_camel_case();
+    let class = names::pascal_case(&query.name);
     // A batch runs a command once per row
     let (cmd, batch) = match cmd.strip_prefix(":batch") {
         Some(_) if !resolver.engine.has_batches() => {
@@ -341,7 +340,7 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model]) -> Resu
     let placeholders = statement.placeholders.len();
     // A module-level function takes PEP 8's trailing `_` for a keyword, and for an import or a builtin it would hide
     // (`Any` is `any_`, ruff A001). It keeps the name of a local of a body (`row`), as no body calls it.
-    let function = query.name.to_snake_case();
+    let function = names::snake_case(&query.name);
     let function = match is_keyword(&function) || python::is_imported(&function) || python::hides_builtin(&function) {
         true => function + "_",
         false => function,
@@ -360,7 +359,7 @@ fn resolve(query: &plugin::Query, resolver: &Resolver, models: &[Model]) -> Resu
     };
     // A prefixed name hides no builtin or keyword, so it needs no trailing `_`
     let stream = (matches!(command, Command::Many(_)) && !batch && result.read_only)
-        .then(|| format!("stream_{}", query.name.to_snake_case()));
+        .then(|| format!("stream_{}", names::snake_case(&query.name)));
     let raises = config.raise_on_none || result.single_row;
     let mut constant = format!("_{}", function.to_uppercase());
     if constant == ROW_COLUMNS.as_ref() {

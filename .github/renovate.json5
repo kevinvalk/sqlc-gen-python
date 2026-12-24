@@ -35,10 +35,10 @@
       matchDepNames: ["ruff", "/^ruff_/"],
     },
     {
-      // pglast 7 is PostgreSQL 17's scanner, the one the pinned sqlc parses with: its major moves with sqlc's, by
+      // pglast 8 is PostgreSQL 18's scanner, the one the pinned sqlc parses with: its major moves with sqlc's, by
       // hand.
       matchPackageNames: ["pglast"],
-      allowedVersions: "<8",
+      allowedVersions: "<9",
     },
     {
       // Generated code must work with SQLAlchemy 2.0 too, which tests/python/pyproject.toml pins for the oldest Python.

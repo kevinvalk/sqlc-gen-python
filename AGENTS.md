@@ -63,6 +63,18 @@ Each is for someone else's bug, and goes when the bug does.
   - Fixed upstream when, after an asyncmy upgrade, `test_asyncmy_binds_a_large_unsigned_integer_as_signed_in_a_mariadb_bulk_insert` fails.
   - Then remove that test, the exception in the billing scenario and the line in `docs/reference.md`.
 
+- **sqlc's rewriter reads `\'` as an escaped quote on SQLite**, which has no such escape (`Backslash` in sqlc's `internal/sql/preprocess/dialect.go`; TODO: no upstream issue yet, file one on sqlc-dev/sqlc and link it here). Past a string such as `'\'` it takes text for code until the end of the file, so we refuse that string (`check` in `src/engine/sqlite/lexer.rs`), and `docs/reference.md` tells users.
+  - Fixed upstream when sqlc generates `SELECT '\', 'a@b.c'` with that last string as written.
+  - Then remove the check, its spec and the line in `docs/reference.md`.
+
+- **sqlc's rewriter takes `@name` out of an operator**, so `tags <@allowed` becomes `tags <$1` (TODO: no upstream issue yet, file one on sqlc-dev/sqlc and link it here). We refuse such a parameter (`check` in `src/sqlc_typing/sqlc_fixes/operands.rs`).
+  - Fixed upstream when sqlc reports no parameter for `tags <@allowed`.
+  - Then remove the check and its spec.
+
+- **sqlc's rewriter ends a PostgreSQL `E'...'` string at its first line**, where PostgreSQL goes on reading it in a string on the next one, so it takes a `\'` in there for the end and text for code (TODO: no upstream issue yet, file one on sqlc-dev/sqlc and link it here). We refuse that string (`check` in `src/engine/postgresql/lexer.rs`).
+  - Fixed upstream when sqlc generates `SELECT E'a'`, a new line and `'\'b @x '` with that text as written.
+  - Then remove the check and its spec.
+
 - **Every other correction of what sqlc reports** lives in `src/sqlc_typing/`, with what sqlc sends in the comment at the rule. Before adding one, write the request sqlc sends (`docs/development.md`) and reproduce the disagreement on the database.
   - On a sqlc upgrade, run `cargo xtask capture` and `cargo test`: a failing `pinned_sqlc_*` test, a capture check or a changed line of the ledger names the correction to look at again.
 

@@ -84,12 +84,33 @@ fn a_dollar_sign_belongs_to_an_identifier_only_inside_one() {
 fn an_escape_string_goes_on_after_whitespace_holding_a_newline() {
     // `scan.l`'s `quotecontinue`: the second quote continues the `E` string, so its `\'` is a quote, not the end, and
     // `$1` is text
-    for sql in ["SELECT E'a'\n'\\' $1 '", "SELECT E'a' \r\n\t'\\' $1 '"] {
+    for sql in [
+        "SELECT E'a'\n'\\' $1 '",
+        "SELECT E'a' \r\n\t'\\' $1 '",
+        "SELECT E'a' -- c\n -- d\n'\\' $1 '",
+    ] {
         assert_eq!(found(sql), [0; 0], "{sql:?}");
     }
-    // Not across a comment in libpg_query, nor without a newline
-    assert_eq!(found("SELECT E'a' -- c\n'\\' $1 ''"), [1]);
+    // Not without a newline
     assert_eq!(found("SELECT E'a' '\\' $1 ''"), [1]);
+}
+
+#[test]
+fn an_escaped_quote_where_a_new_line_continues_a_string_is_an_error() {
+    // To sqlc the second line is a string of its own, which ends at its `\'`, so it replaced an `@x` in the text
+    let error = error("SELECT E'a'\n'\\'b $1 '", &[]);
+    assert!(error.contains("sqlc misreads the rest of the file"), "{error}");
+    for sql in [
+        "SELECT E'a\\'b'",
+        "SELECT E'a\\''\n'b'",
+        "SELECT E'it''s \\'a\\''",
+        "SELECT E'a'\n'''b'",
+        "SELECT E'a'\n'b\\n'",
+        "SELECT E'a'\n'b\\\\'",
+        "SELECT 'a'\n'b\\'",
+    ] {
+        (Engine::PostgreSql.sql(sql, &[])).unwrap_or_else(|error| panic!("{sql:?}: {error}"));
+    }
 }
 
 #[test]
@@ -97,6 +118,7 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
     for (sql, param) in [
         ("UPDATE SET amount = b.amount - @amount", "@amount"),
         (r#"SELECT @"Amount""#, r#"@"Amount""#),
+        (r#"SELECT 1 WHERE id=@"id""#, r#"@"id""#),
         ("SELECT /* c */@a", "@a"),
         ("SELECT @MixedCase", "@MixedCase"),
     ] {
@@ -108,7 +130,7 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
     }
     // Operators holding `@`, and what is not code
     for sql in [
-        "SELECT tags @> '{a}', tags <@ tags, tags <@tags, a @@ b, @-x, @ x, @1",
+        "SELECT tags @> '{a}', tags <@ tags, tags <@tags, tags <@\"tags\", a ^@\"a\", a @@ b, @-x, @ x, @1",
         "SELECT '@a', \"@a\", $$@a$$ -- @a\n",
         "SELECT x@--a\n",
     ] {

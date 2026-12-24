@@ -420,16 +420,25 @@ pub(super) fn sql_round_trips(
 fn cut(query: &plugin::Query, engine: Engine, names: &[&str]) -> Option<Sql> {
     let uses = uses(query);
     let firsts: Vec<usize> = (0..uses.len()).filter(|&i| uses[i] == i).collect();
+    let (mut number, mut reported) = (0, 0);
     let binds: Vec<Bind> = (query.params.iter().zip(&uses).enumerate())
         .map(|(i, (parameter, first))| {
             let at = firsts.iter().position(|f| f == first);
             let column = parameter.column.as_ref();
+            // sqlc reports a bound of a BETWEEN once per joined table with its column, and gives every item of an IN
+            // list the number of the first
+            let is_repeated =
+                i > 0 && parameter.number == reported && column.is_some_and(|c| c.original_name.is_empty());
+            reported = parameter.number;
+            if !is_repeated {
+                number = match engine {
+                    Engine::MySql => number + 1,
+                    _ => parameter.number.max(number + 1),
+                };
+            }
             Bind {
                 argument: at.unwrap_or(i),
-                number: match engine {
-                    Engine::MySql => i as i32 + 1,
-                    _ => parameter.number,
-                },
+                number,
                 name: at.and_then(|at| names.get(at)).copied().unwrap_or("?"),
                 slice: (column.filter(|c| c.is_sqlc_slice)).map(|c| c.name.as_str()),
             }

@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use anyhow::{Result, bail};
-use heck::ToSnakeCase;
 
 use super::models::{Field, FieldType};
 use super::names::{self, Binding, Repeats};
@@ -9,6 +8,7 @@ use super::resolver::Resolver;
 use crate::engine::{Bind, Sql, Statement};
 use crate::plugin;
 use crate::problem::Problem;
+use crate::sqlc_typing::{self, Parameter};
 
 #[cfg(test)]
 #[path = "params_spec.rs"]
@@ -16,7 +16,7 @@ mod spec;
 
 /// We keep one Python argument per chosen name and record which argument binds each SQL placeholder.
 pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &Statement) -> Result<(Vec<Field>, Sql)> {
-    let parameters = crate::sqlc_typing::parameters(statement, query)?;
+    let parameters = sqlc_typing::parameters(statement, resolver.catalog, query)?;
     let mut spellings = Vec::new();
     let mut seen: HashMap<String, &plugin::Column> = HashMap::new();
     for parameter in &parameters {
@@ -24,12 +24,31 @@ pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &St
             continue;
         }
         let column = &parameter.column;
+        // On PostgreSQL sqlc lowercases `sqlc.narg(userId)` but not `@userId`, which makes two parameters of the one
+        let is_same_name = |other: &&Parameter| {
+            let other = &other.column;
+            other.is_named_param && other.name != column.name && other.name.eq_ignore_ascii_case(&column.name)
+        };
+        if column.is_named_param
+            && let Some(other) = parameters.iter().find(is_same_name)
+        {
+            bail!(Problem::new(
+                format!(
+                    "parameters \"{}\" and \"{}\" differ only in case",
+                    column.name, other.column.name
+                ),
+                format!(
+                    "spell both one way, in quotes where sqlc.arg or sqlc.narg names it, as sqlc.arg('{}')",
+                    column.name
+                ),
+            ));
+        }
         let spelling = resolver.spelling(&column.name);
         spellings.push(spelling);
         if column.name.is_empty() {
             continue;
         }
-        let name = spelling.to_snake_case();
+        let name = names::snake_case(spelling);
         if let Some(first) = seen.insert(name.clone(), column)
             && (first.is_named_param || column.is_named_param)
         {
@@ -74,7 +93,7 @@ pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &St
             ))
         }
 
-        let mut ty = resolver.field_type(column, Some(name), &what, &crate::sqlc_typing::Column::default())?;
+        let mut ty = resolver.field_type(column, Some(name), &what, &sqlc_typing::Column::default())?;
         if column.is_sqlc_slice {
             // A slice is a list and never NULL, as we bind each of its items. No engine with slices has arrays, so it
             // is never a list of lists.

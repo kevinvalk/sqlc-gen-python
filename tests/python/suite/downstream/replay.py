@@ -53,6 +53,13 @@ if TYPE_CHECKING:
 WORK = ROOT / "target/downstream"
 LEDGER = Path(__file__).with_name("projects.tsv")
 DRIVER = {"sqlite": "sqlite3", "postgresql": "psycopg", "mysql": "pymysql"}
+# The casts the plugin asks for, by scenario
+CASTS = {
+    # The leaderboard reads `ROW_NUMBER() ... AS rn` from a subquery, a type sqlc cannot establish
+    "rankings": (b"    tasks_created,\n    rn\nFROM (", b"    tasks_created,\n    CAST(rn AS UNSIGNED) AS rn\nFROM ("),
+    # sqlc types the parameter as the datetime that the column is
+    "bookings": (b"DATE(datetime) = ?", b"DATE(datetime) = CAST(sqlc.arg(date) AS DATE)"),
+}
 
 
 def git(repository: Path, *args: str) -> bytes:
@@ -114,15 +121,10 @@ def generate(row: dict[str, str], repository: Path, work: Path, sqlc: Path, wasm
             destination = work / filename
             destination.parent.mkdir(parents=True, exist_ok=True)
             data = git(repository, "show", f"{pin}:{filename}")
-            # The one query we change: its leaderboard reads `ROW_NUMBER() ... AS rn` from a subquery, a type sqlc
-            # cannot establish, so we add the cast the plugin asks for.
-            if row["scenario"] == "rankings" and filename.endswith("/analytics.sql"):
-                before = b"    tasks_created,\n    rn\nFROM ("
-                assert data.count(before) == 1
-                data = data.replace(
-                    before,
-                    b"    tasks_created,\n    CAST(rn AS UNSIGNED) AS rn\nFROM (",
-                )
+            if field == "queries" and row["scenario"] in CASTS:
+                before, after = CASTS[row["scenario"]]
+                assert data.count(before) <= 1
+                data = data.replace(before, after)
             destination.write_bytes(data)
             if field != "schema" or filename.endswith(".down.sql"):
                 continue

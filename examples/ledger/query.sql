@@ -77,6 +77,14 @@ SELECT id FROM entries
 WHERE id IN (sqlc.slice(ids)) AND account_id = sqlc.arg(account_id)
 ORDER BY id;
 
+-- name: ListEntriesOfEither :many
+-- The entries of either amount, from the first id to the last.
+SELECT entries.id
+FROM entries JOIN accounts ON accounts.id = entries.account_id
+WHERE entries.id BETWEEN sqlc.arg(first_id) AND sqlc.arg(last_id)
+  AND entries.amount_cents IN (sqlc.arg(amount_cents), sqlc.arg(other_amount_cents))
+ORDER BY entries.id;
+
 -- name: ListMemos :many
 -- Entries with a memo matching the pattern, in the account or every account.
 SELECT memo FROM entries

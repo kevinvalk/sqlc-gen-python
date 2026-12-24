@@ -524,6 +524,24 @@ fn an_unqualified_column_is_of_the_one_derived_source_that_has_it() {
 }
 
 #[test]
+fn a_derived_column_named_as_a_nullable_one_of_the_table_is_not_that_column() {
+    // sqlc reports the alias as a column of the table, whatever the expression behind it
+    for sql in [
+        "SELECT s.bio FROM (SELECT name AS bio FROM authors) s",
+        "SELECT s.bio FROM (SELECT coalesce(bio, 'none') AS bio FROM authors) s",
+    ] {
+        let resolved = on(
+            "postgresql",
+            plugin::Query {
+                columns: vec![of_authors(column("bio", "text", true))],
+                ..query(":many", sql)
+            },
+        );
+        assert!(!resolved.unwrap().columns[0].ty.optional, "{sql}");
+    }
+}
+
+#[test]
 fn a_cte_named_as_the_table_it_writes_returns_that_tables_columns() {
     // As sqlc sends it, with each `*` expanded
     let sql = "WITH authors AS (INSERT INTO authors (id, name) VALUES (1, 'a') RETURNING id, name, bio)

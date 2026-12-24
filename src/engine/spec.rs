@@ -31,6 +31,14 @@ fn a_statements_placeholders_must_be_exactly_the_parameters_sqlc_reported() {
     // A placeholder without a parameter would bind another's value
     let extra = cut(Engine::PostgreSql, "SELECT $1, $2", &ids).unwrap_err();
     assert!(extra.contains("$2, which sqlc reported no parameter for"), "{extra}");
+    // sqlc rewrites the parameters of a MERGE and reports none
+    let merge = cut(
+        Engine::PostgreSql,
+        "MERGE INTO a USING b ON a.id = $1 WHEN MATCHED THEN DELETE",
+        &[],
+    )
+    .unwrap_err();
+    assert!(merge.contains("no parameter in a MERGE"), "{merge}");
     let misnumbered = cut(Engine::Sqlite, "SELECT ?1, ?3", &ids);
     assert!(
         misnumbered
@@ -39,7 +47,7 @@ fn a_statements_placeholders_must_be_exactly_the_parameters_sqlc_reported() {
     );
     let expression = cut(Engine::MySql, "SELECT 1 WHERE id + 1 IN (/*SLICE:ids*/?)", &[]).unwrap_err();
     assert!(
-        expression.contains("a sqlc.slice without a plain column on its left"),
+        expression.contains("an IN or a BETWEEN without a plain column on its left"),
         "{expression}"
     );
     let executable = cut(
@@ -88,6 +96,16 @@ fn a_statements_placeholders_must_be_exactly_the_parameters_sqlc_reported() {
         reused.unwrap_err().contains("use a sqlc.slice once"),
         "a slice used twice"
     );
+}
+
+#[test]
+fn a_statement_starts_after_the_semicolons_before_it() {
+    for engine in [Engine::PostgreSql, Engine::MySql, Engine::Sqlite] {
+        for stray in [";\n;", "/* c */ ;", "; -- c\n;"] {
+            let sql = engine.sql(&format!("{stray}\nSELECT 1"), &[]).unwrap();
+            assert_eq!(sql.text(), "\nSELECT 1", "{stray}");
+        }
+    }
 }
 
 #[test]

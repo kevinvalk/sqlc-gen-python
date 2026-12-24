@@ -2,27 +2,25 @@
 #[path = "types_spec.rs"]
 mod spec;
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Statement};
 use crate::plugin;
 use crate::problem::Problem;
-use crate::sqlc_typing::{Column, source};
+use crate::sqlc_typing::Column;
 
 /// Whether `column` is a parameter without a column behind it (of a `LIMIT`, an `OFFSET` or a function), which sqlc
 /// types as `integer` itself on every engine.
 fn is_typed_by_sqlc(column: &plugin::Column, parameter: bool) -> bool {
-    parameter && column.type_expr.is_none() && column.table.is_none() && column.data_type() == "integer"
+    parameter && column.table.is_none() && column.data_type() == "integer"
 }
 
-/// sqlc's analysis core supplies `type_expr` and uses standard names even for declared types. Without it
-/// we cannot distinguish a bare `integer` from the first overload of a function like `age(xid)` in a CTE,
-/// except for a parameter sqlc types itself.
+/// We cannot tell a bare `integer` from the first overload of a function like `age(xid)` in a CTE, except for a
+/// parameter sqlc types itself.
 pub(super) fn is_guess(engine: Engine, column: &plugin::Column, parameter: bool) -> bool {
     let data_type = column.data_type();
     match engine {
-        Engine::PostgreSql if column.type_expr.is_none() => {
+        Engine::PostgreSql => {
             postgres_guess(&data_type) || (data_type == "integer" && !is_typed_by_sqlc(column, parameter))
         }
-        Engine::PostgreSql => ["", "any", "anyelement", "anyarray"].contains(&data_type.as_str()),
         Engine::Sqlite | Engine::MySql => ["", "any"].contains(&data_type.as_str()),
     }
 }
@@ -30,11 +28,9 @@ pub(super) fn is_guess(engine: Engine, column: &plugin::Column, parameter: bool)
 pub(crate) fn expression_problem(
     engine: Engine,
     column: &plugin::Column,
-    catalog: &plugin::Catalog,
     facts: &Column,
     field_name: &str,
 ) -> Option<Problem> {
-    // Through a subquery, sqlc can report a coalesce as its nullable source column made NOT NULL.
     if let Some((reason, remedy)) = facts.problem {
         return Some(Problem::new(format!("column \"{field_name}\" {reason}"), remedy));
     }
@@ -44,7 +40,7 @@ pub(crate) fn expression_problem(
         &column.name
     };
     if facts.operand_typed {
-        let cast = cast_hint(engine, None);
+        let cast = cast_hint(engine, None, "<type>");
         Some(Problem::new(
             format!(
                 "column \"{name}\" is a coalesce, a nullif or a CASE, which sqlc types by one operand whatever the \
@@ -52,15 +48,10 @@ pub(crate) fn expression_problem(
             ),
             format!("add a cast, as {cast}{}", analysis(engine)),
         ))
-    } else if column.not_null && source(catalog, column).is_some_and(|source| !source.not_null) {
-        Some(Problem::new(
-            format!("column \"{name}\" has a type sqlc could not infer"),
-            format!("add a cast, as {}", engine.cast("coalesce(<expr>, <default>)")),
-        ))
     } else if is_untyped_expression(engine, column) {
         Some(Problem::new(
             format!("column \"{name}\" is an expression sqlc typed by its form, not its operands"),
-            format!("add a cast, as {}", engine.cast("<expr>")),
+            format!("add a cast, as {}", engine.cast("<expr>", "<type>")),
         ))
     } else {
         None
@@ -87,7 +78,7 @@ pub(crate) fn allows_type_override(
                 "{what} is {result}, which sqlc types by the function's first overload whatever its arguments \
                  (sum() of a numeric column as bigint)"
             ),
-            format!("add a cast, as {}", cast_hint(engine, parameter)),
+            format!("add a cast, as {}", cast_hint(engine, parameter, "<type>")),
         ))
     } else if is_guess(engine, column, parameter.is_some()) {
         // Where the catalog's own column is a guess too, it is a view's, as a table's has its declared type, and the
@@ -112,8 +103,10 @@ pub(crate) fn allows_type_override(
         Err(Problem::new(
             format!("{what} has a type sqlc could not infer"),
             format!(
-                "add a cast, as {}{dumped}{}",
-                cast_hint(engine, parameter),
+                "add a cast{}, as {}{dumped}{}",
+                // In `sqlc.narg(x) IS NULL OR name = sqlc.narg(x)::text`, sqlc takes the type of the first
+                if parameter.is_some() { " at its first use" } else { "" },
+                cast_hint(engine, parameter, "<type>"),
                 analysis(engine)
             ),
         ))
@@ -122,7 +115,7 @@ pub(crate) fn allows_type_override(
     }
 }
 
-fn cast_hint(engine: Engine, parameter: Option<&str>) -> String {
+fn cast_hint(engine: Engine, parameter: Option<&str>, ty: &str) -> String {
     match parameter {
         Some(name) => {
             let bind = match engine {
@@ -131,16 +124,37 @@ fn cast_hint(engine: Engine, parameter: Option<&str>) -> String {
             };
             format!(
                 "{}, or {} if it can be NULL",
-                engine.cast(&bind),
-                engine.cast(&format!("sqlc.narg('{name}')"))
+                engine.cast(&bind, ty),
+                engine.cast(&format!("sqlc.narg('{name}')"), ty)
             )
         }
         None => format!(
             "{}, or {} if it can be NULL, as sqlc can report a nullable cast as NOT NULL",
-            engine.cast("<expr>"),
-            engine.cast("coalesce(<expr>, <default>)")
+            engine.cast("<expr>", ty),
+            engine.cast("coalesce(<expr>, <default>)", ty)
         ),
     }
+}
+
+/// An error for a parameter that sqlc gave another type than its use has, which is `ty`.
+pub(super) fn uncast(statement: &Statement, column: &plugin::Column, number: i32, reason: &str, ty: &str) -> Problem {
+    let engine = statement.engine;
+    let (name, cast) = match column.is_named_param {
+        true => (
+            format!(" (\"{}\")", column.name),
+            cast_hint(engine, Some(&column.name), ty),
+        ),
+        false => {
+            let placeholder = (statement.placeholders.iter())
+                .find(|placeholder| placeholder.1 == number)
+                .map_or("", |&(at, _)| &statement.code[at].text);
+            (String::new(), engine.cast(placeholder, ty))
+        }
+    };
+    Problem::new(
+        format!("parameter {}{name} was {reason}", engine.placeholder(number)),
+        format!("cast the parameter at its use, as {cast}"),
+    )
 }
 
 /// We cannot trust the `int` sqlc gives arithmetic like `price * 1.1`, or MySQL's `float` for a DECIMAL literal.

@@ -47,13 +47,12 @@ CODE = [
     *[":", ":x", "::", "::int", "::text[]", "[1:2]", "a:b", "\\", "\\:", "%"],
     *["a", "E", "e", "U", "b", "x1", "a$", "a$1", "é", "Ⓐ", "_", "\u0345"],
     *["1", "1.5", "0x1F", "1_000", "1e5", "+", "-", "*", "/", "||", "@>"],
-    *["@", "@a", "sqlc.arg(", "SQLC . narg"],
+    *["@", "@a", '=@"a"', '<@"a"', '^@"a"', "sqlc.arg(", "SQLC . narg"],
     *UNSETTLED,
 ]
 PLACEHOLDER = st.sampled_from(["$1", "$2", "$3", "$01"])
 TAG = st.sampled_from(["", "a", "ab", "é", "_1", "A"])
-# Whitespace holding a newline between two strings continues the first into the second. A space does not, and to
-# libpg_query neither does a comment!
+# Whitespace and comments holding a newline between two strings continue the first into the second. A space does not.
 NEWLINE = st.sampled_from(["\n", " \r\n", "\r", " -- c\n", "\n-- c\n\t", "\v\n\f", " "])
 
 
@@ -179,11 +178,17 @@ def refusal(sql: str, found: list[Placeholder]) -> str | None:
     # We reject a named parameter or a sqlc macro that survived preprocessing.
     for i, token in enumerate(code):
         follows = sql[token.end + 1 : token.end + 2]
-        is_at = (texts[i], token.name) == ("@", "Op")
+        is_at = token.name == "Op" and texts[i].endswith("@") and texts[i] not in {"<@", "^@", "@@", "@@@", "@-@"}
         if is_at and (follows == '"' or identifier(follows)):
             return "sqlc did not rewrite"
         if " ".join(texts[i : i + 4]).lower() in SQLC_FUNCTIONS:
             return "sqlc did not rewrite"
+
+    # sqlc reads the `\'` of an escape string as the end of it past its first line
+    for token, text in zip(code, texts, strict=True):
+        first = re.match(r"[eE]'(?:[^'\\]|\\.|'')*'", text, re.DOTALL) if token.name == "SCONST" else None
+        if first is not None and re.search(r"(?<!\\)(?:\\\\)*\\'", text[first.end() :]) is not None:
+            return "sqlc misreads the rest of the file"
 
     # `text()` would read a placeholder as part of its bind when it directly follows `:`, `\\` or a word character (a
     # digit of another placeholder, say), or runs into a word character.

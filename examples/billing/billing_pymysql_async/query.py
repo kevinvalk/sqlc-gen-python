@@ -420,6 +420,40 @@ async def stream_list_invoices_by_status(
         yield (models.Invoice.from_row(row) async for row in _typed(cur))
 
 
+_LIST_OPEN_INVOICES: Final = """SELECT invoices.id
+FROM invoices JOIN customers ON customers.id = invoices.customer_id
+WHERE invoices.id BETWEEN %s AND %s
+  AND invoices.status IN ('draft', %s)
+ORDER BY invoices.id"""
+
+
+async def list_open_invoices(
+    connection: asyncmy.Connection,
+    *,
+    first_id: int,
+    last_id: int,
+    status: models.InvoicesStatus,
+) -> list[int]:
+    """The invoices from the first id to the last that are a draft or of the status."""
+    async with connection.cursor(asyncmy.cursors.Cursor) as cur:
+        await _typed(cur).execute(_LIST_OPEN_INVOICES, (first_id, last_id, status))
+        return [row[0] for row in await cur.fetchall()]
+
+
+@contextlib.asynccontextmanager
+async def stream_list_open_invoices(
+    connection: asyncmy.Connection,
+    *,
+    first_id: int,
+    last_id: int,
+    status: models.InvoicesStatus,
+) -> AsyncGenerator[AsyncIterator[int], None]:
+    """The invoices from the first id to the last that are a draft or of the status."""
+    async with connection.cursor(asyncmy.cursors.SSCursor) as cur:
+        await _typed(cur).execute(_LIST_OPEN_INVOICES, (first_id, last_id, status))
+        yield (row[0] async for row in _typed(cur))
+
+
 _COUNT_INVOICES: Final = "SELECT CAST(COUNT(*) AS SIGNED) AS invoice_count FROM invoices WHERE customer_id = %s"
 
 

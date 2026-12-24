@@ -94,6 +94,20 @@ pub(super) fn column<'t>(item: &[Leveled<'t>]) -> Option<Vec<&'t str>> {
     (!words.is_empty() && is_alias(rest)).then_some(words)
 }
 
+/// What the commas of `tokens` divide, apart from those in parentheses within.
+pub(super) fn items<'b, 't>(tokens: &'b [Leveled<'t>]) -> Vec<&'b [Leveled<'t>]> {
+    let level = tokens.first().map_or(0, |&(level, _, _)| level);
+    tokens.split(|&(at, _, text)| (at, text) == (level, ",")).collect()
+}
+
+/// What a list, a branch or an argument holds past its `ALL` or `DISTINCT`.
+pub(super) fn unquantified<'b, 't>(tokens: &'b [Leveled<'t>]) -> &'b [Leveled<'t>] {
+    match tokens {
+        [(_, _, quantifier), rest @ ..] if is(quantifier, &["all", "distinct"]) => rest,
+        tokens => tokens,
+    }
+}
+
 /// Whether `tokens` are at most an alias: nothing, `alias`, or `AS alias`, which MySQL lets a string be.
 pub(super) fn is_alias(tokens: &[Leveled]) -> bool {
     match tokens {
@@ -102,6 +116,67 @@ pub(super) fn is_alias(tokens: &[Leveled]) -> bool {
         [(_, _, r#as), (_, kind, _)] => is(r#as, &["as"]) && (is_name(*kind) || *kind == Kind::String),
         _ => false,
     }
+}
+
+/// Where `tokens` stand at their own level, outside every `CASE` and its `END`.
+pub(super) fn operators<'b>(tokens: &'b [Leveled]) -> impl Iterator<Item = usize> + 'b {
+    let level = tokens.first().map_or(0, |&(d, _, _)| d);
+    let mut open = 0usize;
+    (0..tokens.len()).filter(move |&at| {
+        if tokens[at].0 != level || is_name_at(tokens, at) {
+            return false;
+        }
+        open += usize::from(is(tokens[at].2, &["case"]));
+        let outside = open == 0;
+        open -= usize::from(is(tokens[at].2, &["end"]) && open > 0);
+        outside
+    })
+}
+
+/// What stands after each of the keywords `openers` of the `CASE` at `case`, up to its next one, past each `CASE ... END`
+/// within.
+pub(super) fn case_values<'a, 't>(leveled: &'a [Leveled<'t>], case: usize, openers: &[&str]) -> Vec<&'a [Leveled<'t>]> {
+    let body = &leveled[case + 1..];
+    let keywords: Vec<usize> = (operators(body))
+        .filter(|&at| is(body[at].2, &["when", "then", "else", "end"]))
+        .collect();
+    (keywords.windows(2))
+        .take_while(|pair| !is(body[pair[0]].2, &["end"]))
+        .filter(|pair| is(body[pair[0]].2, openers))
+        .map(|pair| &body[pair[0] + 1..pair[1]])
+        .collect()
+}
+
+/// What `tokens` cast, and the type they cast it to: `CAST(x AS type)` or `x::type`, with the type's modifiers.
+pub(super) fn cast<'a, 't>(tokens: &'a [Leveled<'t>]) -> Option<(&'a [Leveled<'t>], String)> {
+    let (operand, ty) = match tokens {
+        [(_, _, word), tail @ ..] if is(word, &["cast"]) => {
+            let (inside, []) = parenthesised(tail)? else {
+                return None;
+            };
+            let at = inside
+                .iter()
+                .rposition(|&(d, _, t)| d == tokens[0].0 + 1 && is(t, &["as"]))?;
+            (&inside[..at], &inside[at + 1..])
+        }
+        _ => {
+            let at = tokens
+                .windows(2)
+                .rposition(|w| w[0].0 == tokens[0].0 && w[0].2 == ":" && w[1].2 == ":")?;
+            (&tokens[..at], &tokens[at + 2..])
+        }
+    };
+    // `x::timestamptz AT TIME ZONE zone` and `x::text SIMILAR TO pattern` go on after the type, with an operand that
+    // may be NULL
+    let names_type = |&(_, kind, t): &Leveled| {
+        (is_name(kind) && !is(t, &["at", "similar"]))
+            || kind == Kind::Number
+            || matches!(t, "." | "(" | ")" | "," | "[" | "]")
+    };
+    if ty.is_empty() || !ty.iter().all(names_type) {
+        return None;
+    }
+    Some((operand, ty.iter().map(|t| t.2).collect::<Vec<_>>().join(" ")))
 }
 
 pub(super) fn unquoted(name: &str) -> String {

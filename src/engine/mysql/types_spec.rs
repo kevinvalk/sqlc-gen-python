@@ -42,20 +42,8 @@ fn a_boolean_is_tinyint_1_converted() {
 }
 
 #[test]
-fn the_analysis_core_distinguishes_set_from_enum() {
-    for (name, expected) in [("set", Some(Type::STR)), ("enum", None)] {
-        let mut reported = column(name, -1);
-        reported.type_expr = Some(plugin::TypeExpr {
-            name: name.into(),
-            ..Default::default()
-        });
-        assert_eq!(scalar_type(&reported), expected);
-    }
-}
-
-#[test]
 fn a_type_nobody_probed_is_not_mapped() {
-    for name in ["geometry", "point", "var_string", "any", ""] {
+    for name in ["geometry", "point", "var_string", "set", "enum", "any", ""] {
         assert_eq!(scalar_type(&column(name, -1)), None, "{name}");
     }
 }

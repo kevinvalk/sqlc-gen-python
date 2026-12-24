@@ -3,7 +3,6 @@
 Turn [sqlc](https://sqlc.dev) queries into typed Python 3.11+ functions for PostgreSQL, MySQL/MariaDB and SQLite.
 
 ```sql
--- invoices.sql
 -- name: GetInvoice :one
 SELECT id, customer, total FROM invoices WHERE id = $1;
 ```
@@ -121,7 +120,7 @@ Nest `models.*` under `models`. Choose at most one of `module`, `only` and `omit
 
 Plugin v1.4.0 requires sqlc v1.32.0 or later. Pin both versions using the [release notes](https://github.com/kevinvalk/sqlc-gen-python/releases). When upgrading, run `sqlc generate` and review the diff.
 
-Use the default static analyzer. If you have a `database` block, add `analyzer: {database: false}` alongside it. On sqlc v1.32.0, leave `SQLCEXPERIMENT=coreanalyzer` off to preserve `sqlc.embed`.
+Use the default static analyzer, without `SQLCEXPERIMENT=coreanalyzer`. If you have a `database` block, add `analyzer: {database: false}` alongside it. On sqlc v1.32.0, do not run `sqlc fmt` on PostgreSQL queries, as it [removes `ANY(...)`](https://github.com/sqlc-dev/sqlc/issues/4781).
 
 ## Develop
 

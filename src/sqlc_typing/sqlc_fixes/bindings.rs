@@ -21,14 +21,21 @@ pub(crate) fn check_macros(statement: &Statement) -> Result<()> {
 /// A hint for the error when a statement's placeholders are not the parameters sqlc reported.
 pub(crate) fn misnumbered(engine: Engine) -> &'static str {
     match engine {
-        Engine::PostgreSql => "",
+        Engine::PostgreSql => {
+            "on PostgreSQL, sqlc reads no parameter in a MERGE, which INSERT ... ON CONFLICT or UPDATE ... FROM can \
+             replace, nor in JSON_TABLE, IS JSON, JSON_EXISTS, JSON_ARRAY or JSON_OBJECT, for which jsonb_build_array \
+             and jsonb_build_object can stand in"
+        }
         // We get two bare placeholders but only one parameter for a repeated slice.
-        Engine::Sqlite => "on SQLite, use a sqlc.slice once per statement",
-        // sqlc reports no parameter for the first three, and an executable comment is no code to our lexer
+        Engine::Sqlite => {
+            "on SQLite, use a sqlc.slice once per statement, with a plain column on its left, and compare the columns \
+             of a row BETWEEN one by one"
+        }
+        // An executable comment is no code to our lexer
         Engine::MySql => {
-            "on MySQL, sqlc reads no parameter in some subqueries, such as > ANY (SELECT ...), nor in \
-             NOT ? or ? IS TRUE, nor a sqlc.slice without a plain column on its left, and we read no placeholder \
-             inside /*! ... */"
+            "on MySQL, sqlc reads no parameter in NOT (...), ? IS TRUE, a REGEXP, a row, as (a, b) < (?, ?), or some \
+             subqueries, such as > ANY (SELECT ...), nor in an IN or a BETWEEN without a plain column on its left, and \
+             we read no placeholder inside /*! ... */"
         }
     }
 }

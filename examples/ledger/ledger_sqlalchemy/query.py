@@ -402,6 +402,58 @@ def stream_list_entry_ids(
         yield (row[0] for row in cur)
 
 
+_LIST_ENTRIES_OF_EITHER: Final = sqlalchemy.text("""SELECT entries.id
+FROM entries JOIN accounts ON accounts.id = entries.account_id
+WHERE entries.id BETWEEN :first_id AND :last_id
+  AND entries.amount_cents IN (:amount_cents, :other_amount_cents)
+ORDER BY entries.id""")
+
+
+def list_entries_of_either(
+    connection: sqlalchemy.Connection,
+    *,
+    first_id: int,
+    last_id: int,
+    amount_cents: int,
+    other_amount_cents: int,
+) -> list[int]:
+    """The entries of either amount, from the first id to the last."""
+    return list(
+        connection.execute(
+            _LIST_ENTRIES_OF_EITHER,
+            {
+                "first_id": first_id,
+                "last_id": last_id,
+                "amount_cents": amount_cents,
+                "other_amount_cents": other_amount_cents,
+            },
+        ).scalars()
+    )
+
+
+@contextlib.contextmanager
+def stream_list_entries_of_either(
+    connection: sqlalchemy.Connection,
+    *,
+    first_id: int,
+    last_id: int,
+    amount_cents: int,
+    other_amount_cents: int,
+) -> Generator[Iterator[int], None, None]:
+    """The entries of either amount, from the first id to the last."""
+    with connection.execute(
+        _LIST_ENTRIES_OF_EITHER,
+        {
+            "first_id": first_id,
+            "last_id": last_id,
+            "amount_cents": amount_cents,
+            "other_amount_cents": other_amount_cents,
+        },
+        execution_options={"stream_results": True},
+    ) as cur:
+        yield (row[0] for row in cur)
+
+
 _LIST_MEMOS: Final = sqlalchemy.text("""SELECT memo FROM entries
 WHERE memo LIKE CAST(:pattern AS TEXT) AND (account_id = :account_id OR :account_id = 0)
 ORDER BY id""")

@@ -484,6 +484,58 @@ async def stream_list_entry_ids(
         yield (row[0] async for row in cur)
 
 
+_LIST_ENTRIES_OF_EITHER: Final = """SELECT entries.id
+FROM entries JOIN accounts ON accounts.id = entries.account_id
+WHERE entries.id BETWEEN ? AND ?
+  AND entries.amount_cents IN (?, ?)
+ORDER BY entries.id"""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ListEntriesOfEitherParams:
+    first_id: int
+    last_id: int
+    amount_cents: int
+    other_amount_cents: int
+
+
+async def list_entries_of_either(
+    connection: aiosqlite.Connection, params: ListEntriesOfEitherParams
+) -> list[int]:
+    """The entries of either amount, from the first id to the last."""
+    async with connection.cursor() as cur:
+        cur.row_factory = None
+        await cur.execute(
+            _LIST_ENTRIES_OF_EITHER,
+            (
+                params.first_id,
+                params.last_id,
+                params.amount_cents,
+                params.other_amount_cents,
+            ),
+        )
+        return [row[0] for row in await cur.fetchall()]
+
+
+@contextlib.asynccontextmanager
+async def stream_list_entries_of_either(
+    connection: aiosqlite.Connection, params: ListEntriesOfEitherParams
+) -> AsyncGenerator[AsyncIterator[int], None]:
+    """The entries of either amount, from the first id to the last."""
+    async with connection.cursor() as cur:
+        cur.row_factory = None
+        await cur.execute(
+            _LIST_ENTRIES_OF_EITHER,
+            (
+                params.first_id,
+                params.last_id,
+                params.amount_cents,
+                params.other_amount_cents,
+            ),
+        )
+        yield (row[0] async for row in cur)
+
+
 _LIST_MEMOS: Final = """SELECT memo FROM entries
 WHERE memo LIKE CAST(? AS TEXT) AND (account_id = ? OR ? = 0)
 ORDER BY id"""

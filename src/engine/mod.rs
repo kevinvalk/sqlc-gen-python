@@ -32,13 +32,14 @@ pub enum Engine {
 pub struct Token {
     pub kind: Kind,
     pub text: String,
-    range: Range<usize>,
+    pub(crate) range: Range<usize>,
 }
 
 /// We bind the SQL exactly as sqlc wrote it, even where we fold its names to match the catalog.
 pub struct Statement {
     pub engine: Engine,
     chars: Vec<char>,
+    start: usize,
     pub(crate) code: Vec<Token>,
     pub(crate) placeholders: Vec<(usize, i32)>,
     executable_comment: bool,
@@ -155,10 +156,18 @@ impl Engine {
     }
 
     /// A cast of `expression` in the engine's syntax, for an error message to suggest.
-    pub fn cast(self, expression: &str) -> String {
+    pub fn cast(self, expression: &str, ty: &str) -> String {
         match self {
-            Self::PostgreSql => format!("{expression}::<type>"),
-            Self::Sqlite | Self::MySql => format!("CAST({expression} AS <type>)"),
+            Self::PostgreSql => format!("{expression}::{ty}"),
+            Self::Sqlite | Self::MySql => format!("CAST({expression} AS {ty})"),
+        }
+    }
+
+    /// The type to cast to for a value of the type `name`, which is `ty` in Python.
+    pub fn cast_type(self, name: &str, ty: Option<&Type>) -> String {
+        match self {
+            Self::PostgreSql | Self::Sqlite => name.into(),
+            Self::MySql => mysql::cast_type(ty).into(),
         }
     }
 
@@ -241,7 +250,7 @@ impl Engine {
             Self::MySql => mysql::scan(&chars),
         };
         // sqlc folds unquoted names to lowercase, and on MySQL quoted ones too.
-        let code: Vec<_> = (scanned.into_iter())
+        let mut code: Vec<_> = (scanned.into_iter())
             .map(|(range, kind)| {
                 let mut text: String = chars[range.clone()].iter().collect();
                 if kind == Kind::Word || (self == Self::MySql && kind == Kind::Quoted) {
@@ -250,9 +259,15 @@ impl Engine {
                 Token { kind, text, range }
             })
             .collect();
+        // sqlc starts a statement where the one before it ended, so after a stray `;` its text starts with that. MySQL
+        // refuses such a statement, and Python's `sqlite3` sees no `INSERT` in it to open a transaction for.
+        let stray = code.iter().take_while(|token| token.text == ";").count();
+        let start = code.drain(..stray).next_back().map_or(0, |token| token.range.end);
+
         Statement {
             engine: self,
             chars,
+            start,
             placeholders: placeholders(&code),
             code,
             executable_comment,
@@ -288,6 +303,19 @@ impl Engine {
             Self::Sqlite | Self::MySql => data_type.to_string(),
         }
     }
+}
+
+/// Whether a backslash in `literal` escapes a quote where backslashes escape.
+fn escapes_quote(literal: &str) -> bool {
+    let is_escape = |part: &str| (part.len() - part.trim_end_matches('\\').len()) % 2 == 1;
+    literal.split('\'').any(is_escape)
+}
+
+/// How long the operator that `sql` starts with is, on MySQL and SQLite, whose operators are these and single characters.
+fn operator_length(sql: &[char]) -> usize {
+    const OPERATORS: &[&str] = &["<=>", "->>", "!=", "&&", "->", "<<", "<=", "<>", "==", ">=", ">>", "||"];
+    let starts = |operator: &&&str| sql.iter().take(operator.len()).copied().eq(operator.chars());
+    OPERATORS.iter().find(starts).map_or(1, |operator| operator.len())
 }
 
 /// Where each placeholder among `tokens` stands, and the number of the parameter it binds: `$n` and `?n` bind `n`, and
@@ -389,7 +417,7 @@ impl Statement {
 
         let text = |range: Range<usize>| chars[range].iter().collect::<String>();
         let mut pieces = Vec::new();
-        let mut from = 0;
+        let mut from = self.start;
         for &(at, number) in placeholders {
             let range = &self.code[at].range;
             let placeholder = self.code[at].text.clone();

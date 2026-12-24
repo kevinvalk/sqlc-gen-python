@@ -62,3 +62,15 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
     }
     assert_eq!(bound("SELECT ':a', 'x:y', a$b", &[]), [""; 0]);
 }
+
+#[test]
+fn a_backslash_before_a_quote_is_an_error() {
+    // sqlc 1.32 reads each as a string that goes on
+    for sql in [r"SELECT a LIKE 'x\_' ESCAPE '\'", r"SELECT 'it\''s'", r"SELECT '\\\'"] {
+        let error = cut(sql, &[]).unwrap_err().to_string();
+        assert!(error.contains("sqlc misreads the rest of the file"), "{sql}: {error}");
+    }
+    for sql in [r"SELECT '\\'", r"SELECT 'a\b'", r#"SELECT "a\""#, r"SELECT 1 -- '\'"] {
+        assert_eq!(bound(sql, &[]), [""; 0], "{sql}");
+    }
+}

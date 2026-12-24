@@ -115,7 +115,7 @@ fn an_unprobed_parameter_is_an_error_naming_its_number_and_name() {
     let uninferred = unknown(column("x", "", false));
     assert!(
         uninferred.contains(
-            r#"parameter $2 ("x") has a type sqlc could not infer; add a cast, as @x::<type>, or sqlc.narg('x')::<type> if it can be NULL"#
+            r#"parameter $2 ("x") has a type sqlc could not infer; add a cast at its first use, as @x::<type>, or sqlc.narg('x')::<type> if it can be NULL"#
         ),
         "{uninferred}"
     );
@@ -132,7 +132,7 @@ fn a_parameter_typed_by_a_guessed_overload_asks_for_a_cast() {
         });
         assert!(
             error.contains(&format!(
-                r#"parameter $1 ("{name}") has a type sqlc could not infer; add a cast, as @{name}::<type>"#
+                r#"parameter $1 ("{name}") has a type sqlc could not infer; add a cast at its first use, as @{name}::<type>"#
             )),
             "{error}"
         );
@@ -201,6 +201,28 @@ fn a_name_the_user_chose_is_one_parameter_wherever_mysql_binds_it() {
 }
 
 #[test]
+fn a_placeholder_never_takes_the_value_of_one_sqlc_dropped() {
+    // On MySQL sqlc reads no parameter in NOT (...), and reports `since` for both joined tables with a created_at. So it
+    // reports two parameters for two placeholders, and still none for the second.
+    let since = || named(1, "since", "datetime", true);
+    let error = on(
+        "mysql",
+        plugin::Query {
+            params: vec![since(), since()],
+            ..query(
+                ":exec",
+                "DELETE a FROM a JOIN b WHERE a.created_at BETWEEN ? AND now() AND NOT (b.name = ?)",
+            )
+        },
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("which sqlc reported no parameter for"),
+        "{error:#}"
+    );
+}
+
+#[test]
 fn a_slice_is_a_list_of_its_type_bound_one_placeholder_per_item() {
     let slice = param(
         1,
@@ -238,6 +260,20 @@ fn a_slice_is_a_list_of_its_type_bound_one_placeholder_per_item() {
     )
     .unwrap_err();
     assert!(format!("{error:#}").contains("sqlc.slice is MySQL/SQLite only"));
+}
+
+#[test]
+fn two_parameters_whose_names_differ_only_in_case_are_an_error() {
+    // What sqlc makes of `sqlc.narg(userId) IS NULL OR id = @userId`. As two arguments, one left out would filter
+    // nothing!
+    let error = error(plugin::Query {
+        params: vec![named(1, "userid", "int8", false), named(2, "userId", "int8", true)],
+        ..query(":exec", "DELETE FROM users WHERE $1::bigint IS NULL OR id = $2")
+    });
+    assert!(
+        error.contains(r#"parameters "userid" and "userId" differ only in case"#),
+        "{error}"
+    );
 }
 
 #[test]
