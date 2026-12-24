@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "group_id",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -104,7 +106,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "group_id",
@@ -130,7 +133,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -166,7 +170,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "npn",
@@ -192,7 +197,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -222,5 +228,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

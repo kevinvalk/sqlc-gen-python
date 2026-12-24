@@ -1,43 +1,23 @@
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 use std::ops::Range;
 
-use crate::engine::{Engine, Kind, Statement};
-use crate::problem::Problem;
+use crate::engine::{Kind, Statement};
 use crate::sqlc_typing::bindings;
 
 #[cfg(test)]
 #[path = "lexer_spec.rs"]
 mod spec;
 
-/// A lone `@name` sqlc left as written would run as PostgreSQL's absolute value operator. With a space
-/// (`@ amount`) it is meant as one. In `id=@id` PostgreSQL reads `=@` as one operator, so sqlc saw no parameter.
+/// PostgreSQL reads an unreplaced `@name` as the absolute value of a column. We leave `@ name` to that operator.
 pub fn check(statement: &Statement) -> Result<()> {
-    // PostgreSQL has operators of its own ending in @, as in `tags <@allowed`.
-    const OPERATORS: &[&str] = &["<@", "@@", "@@@", "@-@"];
-    let mut joined = None;
     for [operator, name] in statement.code.array_windows() {
-        if operator.kind != Kind::Symbol
-            || !operator.text.ends_with('@')
-            || operator.range.end != name.range.start
-            || !name.text.starts_with(|c| c == '"' || starts_identifier(c))
+        if operator.text == "@"
+            && operator.range.end == name.range.start
+            && name.text.starts_with(|c| c == '"' || starts_identifier(c))
         {
-            continue;
+            return Err(bindings::unrewritten(&format!("@{}", statement.original(name))));
         }
-        if operator.text == "@" {
-            let param = format!("@{}", statement.original(name));
-            return Err(bindings::named_placeholder(Engine::PostgreSql, &param));
-        }
-        if !OPERATORS.contains(&operator.text.as_str()) {
-            joined.get_or_insert((&operator.text, name));
-        }
-    }
-    if let Some((operator, name)) = joined {
-        let name = statement.original(name);
-        bail!(Problem::new(
-            format!("PostgreSQL reads {operator}{name} as the operator {operator}, so sqlc saw no parameter there"),
-            format!("write a space before @{name}")
-        ));
     }
     Ok(())
 }
@@ -57,15 +37,9 @@ fn is_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
 }
 
-/// `identifier` in `scan.l`.
-pub fn is_identifier(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars.next().is_some_and(starts_identifier) && chars.all(continues_identifier)
-}
-
 /// The tokens of `sql` and their kinds, as PostgreSQL's lexer (`scan.l`) scans them, without whitespace and comments.
 /// We only need enough of it to tell code from strings, quoted identifiers and comments, and `tests/python/scanner.py`
-/// holds it to libpg_query, which sqlc parses with.
+/// holds it to libpg_query.
 ///
 /// A comment is `--` to the end of the line (`\n` or `\r`), or a nested `/* ... */`. A string is one token: `'...'`
 /// (with `''` and, in an `E` string, `\'`), `$tag$ ... $tag$`, and the quoted identifier `"..."`. An identifier
@@ -143,8 +117,7 @@ fn find_end(sql: &[char], from: usize, end: &[char]) -> usize {
 /// after its closing quote (`''`) continues it, and so does one after whitespace holding a newline (`quotecontinue` in
 /// `scan.l`): `E'a'` `\n` `'\'b'` is one string.
 ///
-/// NOTE: PostgreSQL also takes a `--` comment for that whitespace, but libpg_query, which sqlc parses and numbers
-/// placeholders with, does not, so neither do we.
+/// We follow libpg_query here. It does not continue an escape string across a `--` comment.
 fn string_end(sql: &[char], mut i: usize, escapes: bool) -> usize {
     loop {
         let mut j = i + 1;

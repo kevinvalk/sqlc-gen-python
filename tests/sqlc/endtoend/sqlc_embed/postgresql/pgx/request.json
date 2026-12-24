@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "age",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -130,7 +133,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "user_id",
@@ -156,7 +160,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -207,7 +212,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -233,7 +239,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -274,7 +281,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -311,7 +319,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -348,7 +357,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "total_count",
@@ -370,7 +380,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -407,7 +418,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "id",
@@ -433,7 +445,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -459,7 +472,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "age",
@@ -485,7 +499,8 @@
           "embed_table": null,
           "original_name": "age",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -522,7 +537,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "users",
@@ -548,7 +564,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -585,7 +602,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "posts",
@@ -611,7 +629,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -648,7 +667,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -685,7 +705,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "users",
@@ -711,7 +732,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -720,5 +742,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

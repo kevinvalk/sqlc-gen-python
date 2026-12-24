@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_circle_null",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_line_null",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_lseg_null",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_path_null",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_point_null",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_polygon_null",
@@ -198,7 +204,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_box",
@@ -224,7 +231,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_circle",
@@ -250,7 +258,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_line",
@@ -276,7 +285,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_lseg",
@@ -302,7 +312,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_path",
@@ -328,7 +339,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_point",
@@ -354,7 +366,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_polygon",
@@ -380,7 +393,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -428,7 +442,8 @@
           "embed_table": null,
           "original_name": "v_box_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_circle_null",
@@ -454,7 +469,8 @@
           "embed_table": null,
           "original_name": "v_circle_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_line_null",
@@ -480,7 +496,8 @@
           "embed_table": null,
           "original_name": "v_line_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_lseg_null",
@@ -506,7 +523,8 @@
           "embed_table": null,
           "original_name": "v_lseg_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_path_null",
@@ -532,7 +550,8 @@
           "embed_table": null,
           "original_name": "v_path_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_point_null",
@@ -558,7 +577,8 @@
           "embed_table": null,
           "original_name": "v_point_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_polygon_null",
@@ -584,7 +604,8 @@
           "embed_table": null,
           "original_name": "v_polygon_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_box",
@@ -610,7 +631,8 @@
           "embed_table": null,
           "original_name": "v_box",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_circle",
@@ -636,7 +658,8 @@
           "embed_table": null,
           "original_name": "v_circle",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_line",
@@ -662,7 +685,8 @@
           "embed_table": null,
           "original_name": "v_line",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_lseg",
@@ -688,7 +712,8 @@
           "embed_table": null,
           "original_name": "v_lseg",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_path",
@@ -714,7 +739,8 @@
           "embed_table": null,
           "original_name": "v_path",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_point",
@@ -740,7 +766,8 @@
           "embed_table": null,
           "original_name": "v_point",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_polygon",
@@ -766,7 +793,8 @@
           "embed_table": null,
           "original_name": "v_polygon",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -775,5 +803,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

@@ -6,13 +6,6 @@ use crate::engine::Kind;
 #[path = "lexer_spec.rs"]
 mod spec;
 
-/// Unlike PostgreSQL, MySQL lets an identifier start with a `$`.
-pub fn is_identifier(name: &str) -> bool {
-    let mut chars = name.chars();
-    let first = chars.next();
-    first.is_some_and(|c| continues_identifier(c) && !c.is_ascii_digit()) && chars.all(continues_identifier)
-}
-
 fn continues_identifier(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '$' || !c.is_ascii()
 }

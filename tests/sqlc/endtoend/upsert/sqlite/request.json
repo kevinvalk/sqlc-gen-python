@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "address",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "zip_code",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "latitude",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "longitude",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -185,7 +191,7 @@
   },
   "queries": [
     {
-      "text": "INSERT INTO locations (\n    name,\n    address,\n    zip_code,\n    latitude,\n    longitude\n)\nVALUES (?, ?, ?, ?, ?)\nON CONFLICT(name) DO UPDATE SET \n    name = excluded.name,\n    address = excluded.address,\n    zip_code = excluded.zip_code,\n    latitude = excluded.latitude,\n    longitude = excluded.longitude",
+      "text": "INSERT INTO locations (\n  name,\n  address,\n  zip_code,\n  latitude,\n  longitude\n)\nVALUES (?, ?, ?, ?, ?)\nON CONFLICT (name) DO UPDATE SET\n  name = excluded.name,\n  address = excluded.address,\n  zip_code = excluded.zip_code,\n  latitude = excluded.latitude,\n  longitude = excluded.longitude",
       "name": "UpsertLocation",
       "cmd": ":exec",
       "columns": [],
@@ -216,8 +222,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -245,8 +253,10 @@
             "embed_table": null,
             "original_name": "address",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -274,8 +284,10 @@
             "embed_table": null,
             "original_name": "zip_code",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -303,8 +315,10 @@
             "embed_table": null,
             "original_name": "latitude",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -332,8 +346,10 @@
             "embed_table": null,
             "original_name": "longitude",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -345,5 +361,5 @@
       }
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

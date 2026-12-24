@@ -46,33 +46,16 @@ fn a_parameter_name_the_user_chose_is_never_numbered() {
 }
 
 #[test]
-fn a_parameter_sqlc_named_after_an_expression_is_an_error() {
-    // `@day::date AT TIME ZONE 'Europe/Amsterdam'`: sqlc replaced the whole
-    // expression with `$1`, dropping the time zone, and named it so. With
-    // 'UTC' the name is an identifier, but still a flattened function call;
-    // `@x + 1` is named "+x". And `sqlc.arg('my id')` is named as written.
-    for name in [
-        "pg_catalogtimezoneEurope/Amsterdamdaydate",
-        "pg_catalogtimezoneUTCdaytimestamptz",
-        "+x",
-        "my id",
-    ] {
-        let named = plugin::Column {
-            is_named_param: true,
-            ..column(name, "timestamptz", true)
-        };
-        let error = error(plugin::Query {
-            params: vec![param(1, named)],
-            ..query(":exec", "SELECT $1")
-        });
-        assert!(
-            error.contains(&format!(r#"sqlc named a parameter "{name}", which is no name"#)),
-            "{error}"
-        );
-    }
-    // What a column gave its name to is the column's, whatever it is.
-    let query = params(vec![param(1, column("my col", "text", true))], "SELECT $1");
-    assert_eq!(query.params[0].name, "my_col");
+fn a_named_parameter_need_not_be_a_sql_identifier() {
+    let query = params(
+        vec![
+            named(1, "pg_catalog_id", "int4", true),
+            named(2, "full name", "text", true),
+        ],
+        "SELECT $1, $2",
+    );
+    assert_eq!(query.params[0].name, "pg_catalog_id");
+    assert_eq!(query.params[1].name, "full_name");
 }
 
 #[test]
@@ -172,7 +155,6 @@ fn sqlc_slice_is_an_error_that_says_what_postgresql_uses_instead() {
 
 #[test]
 fn a_mysql_name_may_start_with_a_dollar_sign() {
-    // `sqlc.arg($x)` names a parameter as a column `$x` would be named, but PostgreSQL reads `$x` as no identifier.
     let resolved = on(
         "mysql",
         plugin::Query {
@@ -182,15 +164,6 @@ fn a_mysql_name_may_start_with_a_dollar_sign() {
     )
     .unwrap();
     assert_eq!(resolved.params[0].name, "x");
-
-    let error = error(plugin::Query {
-        params: vec![named(1, "$x", "int4", true)],
-        ..query(":exec", "SELECT $1")
-    });
-    assert!(
-        error.contains(r#"sqlc named a parameter "$x", which is no name"#),
-        "{error}"
-    );
 }
 
 #[test]
@@ -308,6 +281,36 @@ fn a_slice_of_a_nullable_column_is_a_list_never_none() {
 }
 
 #[test]
+fn a_named_argument_keeps_its_place_across_an_unnamed_bind() {
+    let resolved = on(
+        "sqlite",
+        plugin::Query {
+            params: vec![
+                named(1, "name", "any", false),
+                param(2, column("grp", "INTEGER", true)),
+                named(3, "name", "TEXT", false),
+            ],
+            ..query(":exec", "SELECT id FROM t WHERE (? IS NULL OR grp = ?) AND name = ?")
+        },
+    )
+    .unwrap();
+    let binds: Vec<_> = resolved
+        .sql
+        .0
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Param { number, argument, .. } => Some((*number, *argument)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(binds, [(1, 0), (2, 1), (3, 0)]);
+    assert_eq!(
+        resolved.params[0].ty.describe(crate::python::Scope::Queries),
+        "str | None"
+    );
+}
+
+#[test]
 fn a_use_sqlc_could_not_type_takes_the_type_of_the_use_it_typed() {
     // `sqlc.narg(q) IS NULL OR b = sqlc.narg(q)`: MySQL reports the use that only meets NULL as a nullable `any`, in
     // either order, and the other as nullable for a `sqlc.narg`.
@@ -359,13 +362,13 @@ fn a_use_sqlc_could_not_type_takes_the_type_of_the_use_it_typed() {
 fn uses_of_one_type_are_one_parameter_whether_an_override_or_the_type_map_names_it() {
     // We keep the first use's type, which binds a `str` as the other would.
     let config = Config {
-        overrides: serde_json::from_str(r#"[{"db_type": "var_string", "python_type": "str"}]"#).unwrap(),
+        overrides: serde_json::from_str(r#"[{"db_type": "varchar", "python_type": "str"}]"#).unwrap(),
         ..Config::of(Backend::Pymysql)
     };
     let modules = try_resolve_with(
         "mysql",
         vec![plugin::Query {
-            params: vec![named(1, "q", "var_string", false), named(2, "q", "text", false)],
+            params: vec![named(1, "q", "varchar", false), named(2, "q", "text", false)],
             ..query(":exec", "SELECT 1 WHERE (CAST(? AS CHAR) IS NULL OR b = ?)")
         }],
         &config,

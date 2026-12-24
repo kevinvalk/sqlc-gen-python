@@ -2,7 +2,7 @@ use anyhow::Result;
 
 use std::ops::Range;
 
-use crate::engine::{Engine, Kind, Token};
+use crate::engine::{Kind, Token};
 use crate::sqlc_typing::bindings;
 
 #[cfg(test)]
@@ -16,7 +16,7 @@ pub fn check(tokens: &[Token]) -> Result<()> {
         .iter()
         .find(|t| t.kind == Kind::Placeholder && !t.text.starts_with('?'))
     {
-        return Err(bindings::named_placeholder(Engine::Sqlite, &token.text));
+        return Err(bindings::unrewritten(&token.text));
     }
     Ok(())
 }
@@ -27,12 +27,6 @@ fn starts_identifier(c: char) -> bool {
 
 fn continues_identifier(c: char) -> bool {
     starts_identifier(c) || c.is_ascii_digit() || c == '$'
-}
-
-/// A name SQLite's tokenizer (`tokenize.c`) reads as one word.
-pub fn is_identifier(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars.next().is_some_and(starts_identifier) && chars.all(continues_identifier)
 }
 
 /// The tokens of `sql` and their kinds, as SQLite's tokenizer (`tokenize.c`) scans them, without whitespace and

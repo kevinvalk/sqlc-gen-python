@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "customername",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -81,7 +83,7 @@
   },
   "queries": [
     {
-      "text": "INSERT INTO contacts (\n    pid,\n    CustomerName\n)\nVALUES (?,?)",
+      "text": "INSERT INTO contacts (\n  pid,\n  customername\n)\nVALUES (?, ?)",
       "name": "InsertContact",
       "cmd": ":exec",
       "columns": [],
@@ -112,8 +114,10 @@
             "embed_table": null,
             "original_name": "pid",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -141,8 +145,10 @@
             "embed_table": null,
             "original_name": "customername",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -154,5 +160,5 @@
       }
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "parent_id",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -107,7 +110,7 @@
   },
   "queries": [
     {
-      "text": "SELECT  a.id,\n        a.name,\n        p.id as alias_id,\n        p.name as alias_name\nFROM    authors AS a\n        LEFT JOIN authors AS p\n            ON (a.parent_id = p.id)",
+      "text": "SELECT\n  a.id,\n  a.name,\n  p.id AS alias_id,\n  p.name AS alias_name\nFROM authors AS a\nLEFT JOIN authors AS p ON a.parent_id = p.id",
       "name": "AllAuthors",
       "cmd": ":many",
       "columns": [
@@ -135,7 +138,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -161,7 +165,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "alias_id",
@@ -187,7 +192,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "alias_name",
@@ -213,7 +219,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -222,5 +229,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

@@ -1,4 +1,6 @@
-Tested under sqlc v${SQLC}. Add the plugin to `sqlc.yaml`:
+This plugin requires sqlc v1.32.0 or later. We tested this release with [sqlc v${SQLC}](https://github.com/sqlc-dev/sqlc/releases/tag/v${SQLC}). [See which versions work together](${SERVER}/${REPO}/blob/${TAG}/README.md#sqlc-compatibility).
+
+Add the plugin to `sqlc.yaml`.
 
 ```yaml
 version: "2"

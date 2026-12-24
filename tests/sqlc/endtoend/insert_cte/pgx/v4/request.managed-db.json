@@ -56,7 +56,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "ts_created",
@@ -82,7 +83,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "ts_updated",
@@ -108,7 +110,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "created_by",
@@ -134,7 +137,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "updated_by",
@@ -160,7 +164,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "code",
@@ -186,7 +191,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "hash",
@@ -212,7 +218,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "is_private",
@@ -238,7 +245,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -274,7 +282,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "ts_created",
@@ -300,7 +309,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "ts_updated",
@@ -326,7 +336,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "created_by",
@@ -352,7 +363,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "updated_by",
@@ -378,7 +390,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "test_id",
@@ -404,7 +417,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "code_hash",
@@ -430,7 +444,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -471,7 +486,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "ts_created",
@@ -497,7 +513,8 @@
           "embed_table": null,
           "original_name": "ts_created",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "ts_updated",
@@ -523,7 +540,8 @@
           "embed_table": null,
           "original_name": "ts_updated",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_by",
@@ -549,7 +567,8 @@
           "embed_table": null,
           "original_name": "created_by",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "updated_by",
@@ -575,7 +594,8 @@
           "embed_table": null,
           "original_name": "updated_by",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "test_id",
@@ -601,7 +621,8 @@
           "embed_table": null,
           "original_name": "test_id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "code_hash",
@@ -627,7 +648,8 @@
           "embed_table": null,
           "original_name": "code_hash",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -657,8 +679,10 @@
             "embed_table": null,
             "original_name": "created_by",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -686,8 +710,10 @@
             "embed_table": null,
             "original_name": "code",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -715,8 +741,10 @@
             "embed_table": null,
             "original_name": "hash",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -744,8 +772,10 @@
             "embed_table": null,
             "original_name": "test_id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -757,5 +787,5 @@
       }
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

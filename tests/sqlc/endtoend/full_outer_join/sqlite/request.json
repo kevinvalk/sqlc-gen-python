@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -104,7 +106,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "title",
@@ -130,7 +133,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -143,7 +147,7 @@
   },
   "queries": [
     {
-      "text": "SELECT a.id, name, b.id, title FROM authors AS a\nFULL OUTER JOIN books AS b\n ON a.id = b.id\nWHERE a.id = ? LIMIT 1",
+      "text": "SELECT a.id, name, b.id, title\nFROM authors AS a\nFULL JOIN books AS b ON a.id = b.id\nWHERE a.id = ?\nLIMIT 1",
       "name": "GetAuthor",
       "cmd": ":one",
       "columns": [
@@ -171,7 +175,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -197,7 +202,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "id",
@@ -223,7 +229,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "title",
@@ -249,7 +256,8 @@
           "embed_table": null,
           "original_name": "title",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -279,8 +287,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -288,5 +298,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

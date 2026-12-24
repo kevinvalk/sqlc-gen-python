@@ -176,8 +176,7 @@ def refusal(sql: str, found: list[Placeholder]) -> str | None:
     code = [token for token in parser.scan(sql) if token.name not in {"C_COMMENT", "SQL_COMMENT"}]
     texts = [sql[token.start : token.end + 1] for token in code]
 
-    # sqlc leaves a named parameter as written in a statement it does not analyse: a lone `@` operator directly before
-    # what starts an identifier, or a call of `sqlc.arg` and its kin.
+    # We reject a named parameter or a sqlc macro that survived preprocessing.
     for i, token in enumerate(code):
         follows = sql[token.end + 1 : token.end + 2]
         is_at = (texts[i], token.name) == ("@", "Op")

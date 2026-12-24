@@ -306,33 +306,26 @@ fn an_embed_of_a_model_without_fields_is_read_past_the_list() {
 }
 
 #[test]
-fn a_mysql_cast_to_char_or_binary_says_why_it_has_no_type() {
-    let error = on(
-        "mysql",
-        plugin::Query {
-            columns: vec![column("label", "var_string", true)],
-            ..query(":one", "SELECT CAST(id AS CHAR) AS label FROM authors")
-        },
-    )
-    .unwrap_err();
-    assert!(
-        format!("{error:#}").ends_with(
-            r#"column "label" has type "var_string", which has no verified Python mapping; name its Python type with an override (db_type "var_string"); it is how sqlc reports a CAST AS CHAR, a str, and a CAST AS BINARY, bytes, alike; or set unknown_type: Any to leave it unchecked"#
-        ),
-        "{error:#}"
-    );
+fn mysql_distinguishes_character_and_binary_casts() {
+    for (cast, reported, expected) in [("CHAR", "varchar", Type::STR), ("BINARY", "varbinary", Type::BYTES)] {
+        let result = on(
+            "mysql",
+            plugin::Query {
+                columns: vec![column("label", reported, true)],
+                ..query(":one", &format!("SELECT CAST(id AS {cast}) AS label FROM authors"))
+            },
+        )
+        .unwrap();
+        let Command::One(Shape::Scalar(ty)) = result.command else {
+            panic!("{:?}", result.command)
+        };
+        assert_eq!(ty.element, expected);
+    }
 }
 
 #[test]
 fn arithmetic_on_mysql_and_sqlite_asks_for_a_cast() {
-    // sqlc types `a + b` as `int`, MySQL's `1.0` as `float` and its `BINARY x` (bytes) as `char`, of no table and
-    // whatever the operands, while it spells a cast as declared.
-    for (engine, data_type) in [
-        ("mysql", "int"),
-        ("mysql", "float"),
-        ("mysql", "char"),
-        ("sqlite", "int"),
-    ] {
+    for (engine, data_type) in [("mysql", "int"), ("mysql", "float"), ("sqlite", "int")] {
         let error = on(
             engine,
             plugin::Query {

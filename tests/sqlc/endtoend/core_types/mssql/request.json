@@ -1,0 +1,2911 @@
+{
+  "settings": {
+    "engine": "mssql"
+  },
+  "catalog": {
+    "comment": "",
+    "default_schema": "public",
+    "name": "",
+    "schemas": [
+      {
+        "comment": "",
+        "name": "public",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "public",
+        "tables": [
+          {
+            "rel": {
+              "catalog": "",
+              "schema": "public",
+              "name": "things"
+            },
+            "columns": [
+              {
+                "name": "id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "bigint"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "bigint",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "price",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": 10,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "decimal"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "decimal",
+                  "nullable": false,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "10"
+                    },
+                    {
+                      "label": "",
+                      "int_value": "2"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "amount",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 18,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "decimal"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "decimal",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "18"
+                    },
+                    {
+                      "label": "",
+                      "int_value": "4"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "plain",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 18,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "decimal"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "decimal",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "18"
+                    },
+                    {
+                      "label": "",
+                      "int_value": "0"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "body",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "nvarchar"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "nvarchar",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "ident": "max"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "title",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 50,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "varchar"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "varchar",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "50"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "code",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 10,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "char"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "char",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "10"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "ncode",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 5,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "nchar"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "nchar",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "5"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "blob",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "varbinary"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "varbinary",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "ident": "max"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "key16",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 16,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "binary"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "binary",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "16"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "created",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 3,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "datetime2"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "datetime2",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "3"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "updated",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 7,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "datetime2"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "datetime2",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "7"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "offset_at",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 7,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "datetimeoffset"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "datetimeoffset",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "7"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "tm",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 4,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "time"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "time",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "4"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "f",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "real"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "real",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "f53",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "float"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "float",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "r",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "real"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "real",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "m",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "money"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "money",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "b",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "bit"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "bit",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "u",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "uniqueidentifier"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "uniqueidentifier",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "x",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "xml"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "xml",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "j",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "json"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "json",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "sv",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "sql_variant"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "sql_variant",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "rv",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "rowversion"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "rowversion",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "g",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "geography"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "geography",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "h",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "hierarchyid"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "hierarchyid",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "vec",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 3,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "vector"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "vector",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "3"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "sn",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": 128,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "nvarchar"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "nvarchar",
+                  "nullable": false,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "128"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "phone",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "phonenumber"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "phonenumber",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "code2",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "code"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "code",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "code3",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "code"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "code",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "bare",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "things"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "varchar"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "varchar",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "1"
+                    }
+                  ]
+                }
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "sys",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "dbo",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      }
+    ]
+  },
+  "queries": [
+    {
+      "text": "SELECT id, price, amount, plain, body, title, code, ncode, blob, key16, created, updated, offset_at, tm, f, f53, r, m, b, u, x, j, sv, rv, g, h, vec, sn, phone, code2, code3, bare FROM things;",
+      "name": "AllTypes",
+      "cmd": ":many",
+      "columns": [
+        {
+          "name": "id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "bigint"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "bigint",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "price",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": 10,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "decimal"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "price",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "decimal",
+            "nullable": false,
+            "args": [
+              {
+                "label": "",
+                "int_value": "10"
+              },
+              {
+                "label": "",
+                "int_value": "2"
+              }
+            ]
+          }
+        },
+        {
+          "name": "amount",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 18,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "decimal"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "amount",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "decimal",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "18"
+              },
+              {
+                "label": "",
+                "int_value": "4"
+              }
+            ]
+          }
+        },
+        {
+          "name": "plain",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 18,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "decimal"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "plain",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "decimal",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "18"
+              },
+              {
+                "label": "",
+                "int_value": "0"
+              }
+            ]
+          }
+        },
+        {
+          "name": "body",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "nvarchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "body",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "nvarchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "ident": "max"
+              }
+            ]
+          }
+        },
+        {
+          "name": "title",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 50,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "varchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "title",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "varchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "50"
+              }
+            ]
+          }
+        },
+        {
+          "name": "code",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 10,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "char"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "code",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "char",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "10"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ncode",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 5,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "nchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "ncode",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "nchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "5"
+              }
+            ]
+          }
+        },
+        {
+          "name": "blob",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "varbinary"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "blob",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "varbinary",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "ident": "max"
+              }
+            ]
+          }
+        },
+        {
+          "name": "key16",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 16,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "binary"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "key16",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "binary",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "16"
+              }
+            ]
+          }
+        },
+        {
+          "name": "created",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 3,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "datetime2"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "created",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "datetime2",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "updated",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 7,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "datetime2"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "updated",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "datetime2",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "7"
+              }
+            ]
+          }
+        },
+        {
+          "name": "offset_at",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 7,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "datetimeoffset"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "offset_at",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "datetimeoffset",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "7"
+              }
+            ]
+          }
+        },
+        {
+          "name": "tm",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 4,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "time"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "tm",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "time",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "4"
+              }
+            ]
+          }
+        },
+        {
+          "name": "f",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "real"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "f",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "real",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "f53",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "float"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "f53",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "float",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "r",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "real"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "r",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "real",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "m",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "money"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "m",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "money",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "b",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "bit"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "b",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "bit",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "u",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "uniqueidentifier"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "u",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "uniqueidentifier",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "x",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "xml"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "x",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "xml",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "j",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "json"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "j",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "json",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "sv",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "sql_variant"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "sv",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "sql_variant",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "rv",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "rowversion"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "rv",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "rowversion",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "g",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "geography"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "g",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "geography",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "h",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "hierarchyid"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "h",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "hierarchyid",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "vec",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 3,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "vector"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "vec",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "vector",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sn",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": 128,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "nvarchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "sn",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "nvarchar",
+            "nullable": false,
+            "args": [
+              {
+                "label": "",
+                "int_value": "128"
+              }
+            ]
+          }
+        },
+        {
+          "name": "phone",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "phonenumber"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "phone",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "phonenumber",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "code2",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "code"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "code2",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "code",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "code3",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "code"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "code3",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "code",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "bare",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "varchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "bare",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "varchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "1"
+              }
+            ]
+          }
+        }
+      ],
+      "params": [],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT\n  CAST(amount AS DECIMAL(5,2)) AS a,\n  CAST(title AS NVARCHAR(MAX)) AS b,\n  CAST(body AS VARCHAR(10)) AS c,\n  CONVERT(DATETIME2(3), updated) AS d,\n  CAST(amount AS MONEY) AS e,\n  CAST(f53 AS FLOAT(24)) AS f,\n  CAST(code AS CHAR(3)) AS g\nFROM things\nWHERE CAST(@a AS DECIMAL(5,2)) > 0\n  AND CAST(@b AS NVARCHAR(MAX)) <> N''\n  AND CAST(@c AS VARCHAR(10)) <> ''\n  AND CONVERT(DATETIME2(3), @d) > '2000-01-01'\n  AND CAST(@e AS MONEY) > 0\n  AND TRY_CAST(@f AS FLOAT(24)) > 0\n  AND CAST(@g AS CHAR(3)) <> '';",
+      "name": "Casts",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "a",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 5,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "decimal"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "decimal",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "5"
+              },
+              {
+                "label": "",
+                "int_value": "2"
+              }
+            ]
+          }
+        },
+        {
+          "name": "b",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "nvarchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "nvarchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "ident": "max"
+              }
+            ]
+          }
+        },
+        {
+          "name": "c",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 10,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "varchar"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "varchar",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "10"
+              }
+            ]
+          }
+        },
+        {
+          "name": "d",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 3,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "datetime2"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "datetime2",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "e",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "money"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "money",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "f",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "real"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "real",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "g",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 3,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": null,
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "char"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "char",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "3"
+              }
+            ]
+          }
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "a",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": 5,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "decimal"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "decimal",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "5"
+                },
+                {
+                  "label": "",
+                  "int_value": "2"
+                }
+              ]
+            }
+          },
+          "name": "a"
+        },
+        {
+          "number": 2,
+          "column": {
+            "name": "b",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "nvarchar"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "nvarchar",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "ident": "max"
+                }
+              ]
+            }
+          },
+          "name": "b"
+        },
+        {
+          "number": 3,
+          "column": {
+            "name": "c",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": 10,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "varchar"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "varchar",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "10"
+                }
+              ]
+            }
+          },
+          "name": "c"
+        },
+        {
+          "number": 4,
+          "column": {
+            "name": "d",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": 3,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "datetime2"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "datetime2",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "3"
+                }
+              ]
+            }
+          },
+          "name": "d"
+        },
+        {
+          "number": 5,
+          "column": {
+            "name": "e",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "money"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "money",
+              "nullable": false,
+              "args": []
+            }
+          },
+          "name": "e"
+        },
+        {
+          "number": 6,
+          "column": {
+            "name": "f",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "real"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "real",
+              "nullable": false,
+              "args": []
+            }
+          },
+          "name": "f"
+        },
+        {
+          "number": 7,
+          "column": {
+            "name": "g",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": 3,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": null,
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "char"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "char",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "3"
+                }
+              ]
+            }
+          },
+          "name": "g"
+        }
+      ],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT id FROM things\nWHERE price = @price AND body = @body AND phone = @phone AND offset_at = @offset_at;",
+      "name": "Params",
+      "cmd": ":one",
+      "columns": [
+        {
+          "name": "id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "things"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "bigint"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "bigint",
+            "nullable": false,
+            "args": []
+          }
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "price",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": 10,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "things"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "decimal"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "price",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "decimal",
+              "nullable": false,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "10"
+                },
+                {
+                  "label": "",
+                  "int_value": "2"
+                }
+              ]
+            }
+          },
+          "name": "price"
+        },
+        {
+          "number": 2,
+          "column": {
+            "name": "body",
+            "not_null": false,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "things"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "nvarchar"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "body",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "nvarchar",
+              "nullable": true,
+              "args": [
+                {
+                  "label": "",
+                  "ident": "max"
+                }
+              ]
+            }
+          },
+          "name": "body"
+        },
+        {
+          "number": 3,
+          "column": {
+            "name": "phone",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "things"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "phonenumber"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "phone",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "phonenumber",
+              "nullable": false,
+              "args": []
+            }
+          },
+          "name": "phone"
+        },
+        {
+          "number": 4,
+          "column": {
+            "name": "offset_at",
+            "not_null": false,
+            "is_array": false,
+            "comment": "",
+            "length": 7,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "things"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "datetimeoffset"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "offset_at",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "datetimeoffset",
+              "nullable": true,
+              "args": [
+                {
+                  "label": "",
+                  "int_value": "7"
+                }
+              ]
+            }
+          },
+          "name": "offset_at"
+        }
+      ],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    }
+  ],
+  "sqlc_version": "v1.32.0"
+}

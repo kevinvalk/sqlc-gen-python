@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -90,7 +91,8 @@
           "embed_table": null,
           "original_name": "tableoid",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "xmin",
@@ -116,7 +118,8 @@
           "embed_table": null,
           "original_name": "xmin",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "cmin",
@@ -142,7 +145,8 @@
           "embed_table": null,
           "original_name": "cmin",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "xmax",
@@ -168,7 +172,8 @@
           "embed_table": null,
           "original_name": "xmax",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "cmax",
@@ -194,7 +199,8 @@
           "embed_table": null,
           "original_name": "cmax",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "ctid",
@@ -220,7 +226,8 @@
           "embed_table": null,
           "original_name": "ctid",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -229,5 +236,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

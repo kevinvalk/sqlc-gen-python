@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -86,8 +87,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -99,5 +102,5 @@
       }
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

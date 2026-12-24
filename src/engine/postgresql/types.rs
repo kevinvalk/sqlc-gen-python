@@ -151,7 +151,7 @@ const EXTENSIONS: &[&str] = &["citext", "hstore", "lquery", "ltree", "ltxtquery"
 /// PostgreSQL's own name for a type sqlc read. sqlc reports one bare or `pg_catalog`-qualified,
 /// and by more than one name (a serial pseudo-type, a `LIMIT`'s `integer`), depending on how the column was declared
 /// and how sqlc analysed it. An override names a type by any of those, or by SQL's standard name as the schema spells
-/// it (`bigint`), which from sqlc is a guess and so never read here.
+/// it (`bigint`).
 ///
 /// IMPORTANT: A type qualified by any other schema is never PostgreSQL's own, but a domain or an extension's, and sqlc
 /// reports a domain by its name alone (`archive.money` may be a `numeric`). So we keep that schema, and drop it only
@@ -169,6 +169,7 @@ pub fn type_name(data_type: &str) -> String {
         "real" => "float4",
         "double precision" => "float8",
         "boolean" => "bool",
+        "bit varying" => "varbit",
         "character" => "bpchar",
         "character varying" => "varchar",
         "time without time zone" => "time",

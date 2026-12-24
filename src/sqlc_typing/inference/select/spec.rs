@@ -28,11 +28,15 @@ fn facts(engine: Engine, sql: &str, columns: usize) -> String {
     let Ok(result) = QueryResult::read(&engine.scan(&query.text), &query, &catalog()) else {
         return "refused".into();
     };
-    let mut facts: Vec<String> = (result.columns.iter())
-        .map(|column| {
+    let mut facts: Vec<String> = result
+        .columns
+        .iter()
+        .zip(&query.columns)
+        .map(|(column, reported)| {
+            let applied = column.apply(engine, reported);
             let flags = [
-                (column.verified_call, "+count"),
-                (column.type_name.is_some() && !column.verified_call, "+int"),
+                (!applied.is_func_call, "+count"),
+                (applied.r#type != reported.r#type && applied.is_func_call, "+int"),
                 (column.operand_typed, "+typed"),
                 (column.required_elements, "+elements"),
                 (column.problem.is_some(), "+problem"),
@@ -120,6 +124,31 @@ fn check(engine: Engine, cases: &[(&str, &str)]) {
         })
         .collect();
     assert!(wrong.is_empty(), "\n{}\n", wrong.join("\n"));
+}
+
+#[test]
+fn returning_reads_the_versions_of_the_target_row_that_exist() {
+    check(
+        Engine::PostgreSql,
+        &[
+            (
+                "UPDATE t SET x = 1 RETURNING old.id, new.x, old.note",
+                "value value null",
+            ),
+            (
+                r#"UPDATE t SET x = 1 RETURNING WITH (OLD AS "before") before.id, "new".x"#,
+                "value value",
+            ),
+            (
+                "DELETE FROM t RETURNING WITH (OLD AS gone, NEW AS deleted) gone.name, deleted.name::text",
+                "value null",
+            ),
+            (
+                "INSERT INTO t(id) VALUES (1) RETURNING old.id::bigint, new.id",
+                "null value",
+            ),
+        ],
+    );
 }
 
 #[test]
@@ -1286,26 +1315,6 @@ fn a_parenthesised_join_exposes_its_members_on_their_own_sides() {
                 "SELECT coalesce(b.y, 0), b.y + 1, 1 FROM a LEFT JOIN (b JOIN c ON x) ON y",
                 "value+typed null value+int",
             ),
-        ],
-    );
-}
-
-#[test]
-fn bits_are_no_bool_unless_something_compares_them() {
-    check(
-        Engine::Sqlite,
-        &[
-            ("SELECT x & 6 AS v FROM a", "null+problem"),
-            ("SELECT (x | 8) FROM a", "null+problem"),
-            ("SELECT x << 2 FROM a", "null+problem"),
-            ("SELECT x >> 1 + y FROM a", "value+problem"),
-            ("SELECT x & 6 > 0 FROM a", "null"),
-            ("SELECT x & 6 <> 0 AND y FROM a", "null"),
-            ("SELECT name || 'x' FROM a", "null"),
-            ("SELECT x <= 2 FROM a", "value"),
-            ("SELECT CASE WHEN x & 1 THEN 'odd' ELSE 'even' END FROM a", "value"),
-            ("SELECT CAST(x & 6 AS INTEGER) FROM a", "null"),
-            ("SELECT x IN (y | 1) FROM a", "null"),
         ],
     );
 }

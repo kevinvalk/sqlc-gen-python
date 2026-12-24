@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "program_id",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "data",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -107,7 +110,7 @@
   },
   "queries": [
     {
-      "text": "SELECT\n\tjson_extract(transactions.data, '$.transaction.signatures[0]'),\n\tjson_group_array(instructions.value)\nFROM\n  transactions,\n\tjson_each(json_extract(transactions.data, '$.transaction.message.instructions')) AS instructions\nWHERE\n\ttransactions.program_id = ?\n\tAND json_extract(transactions.data, '$.transaction.signatures[0]') > ?\n\tAND json_extract(json_extract(transactions.data, '$.transaction.message.accountKeys'), '$[' || json_extract(instructions.value, '$.programIdIndex') || ']') = transactions.program_id\nGROUP BY transactions.rowid\nLIMIT ?",
+      "text": "SELECT\n  json_extract(transactions.data, '$.transaction.signatures[0]'),\n  json_group_array(instructions.value)\nFROM transactions, json_each(json_extract(transactions.data, '$.transaction.message.instructions')) AS instructions\nWHERE transactions.program_id = ?\n  AND json_extract(transactions.data, '$.transaction.signatures[0]') > ?\n  AND json_extract(json_extract(transactions.data, '$.transaction.message.accountKeys'), '$[' || json_extract(instructions.value, '$.programIdIndex') || ']') = transactions.program_id\nGROUP BY transactions.rowid\nLIMIT ?",
       "name": "GetTransaction",
       "cmd": ":many",
       "columns": [
@@ -131,11 +134,12 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "json_group_array",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -147,13 +151,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "any"
+            "name": "text"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -183,8 +188,10 @@
             "embed_table": null,
             "original_name": "program_id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -212,8 +219,10 @@
             "embed_table": null,
             "original_name": "data",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -237,8 +246,10 @@
             "embed_table": null,
             "original_name": "",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -246,5 +257,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

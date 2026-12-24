@@ -87,7 +87,6 @@ async def scenario(api: Any) -> None:  # noqa: PLR0915
     assert await query.balance(account_id=cash.id) == 0
     outer = await query.list_accounts_with_entries()
     assert [(row.account, row.entry) for row in outer] == [(archived, None)]
-    # And so is its column, though sqlc says NOT NULL once a JOIN follows.
     shares = await query.list_shares()
     assert [(s.name, s.amount_cents, s.total_cents) for s in shares] == [("Cash", None, 0)]
     # A scalar subquery that finds no row is None, though sqlc says NOT NULL.

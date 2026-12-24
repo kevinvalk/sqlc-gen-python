@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -104,7 +106,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -130,7 +133,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -166,7 +170,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "title",
@@ -192,7 +197,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -236,8 +242,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -280,8 +288,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -324,8 +334,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -337,7 +349,7 @@
       }
     },
     {
-      "text": "INSERT INTO Books (title) VALUES (?)",
+      "text": "INSERT INTO books (title) VALUES (?)",
       "name": "InsertBook",
       "cmd": ":exec",
       "columns": [],
@@ -368,8 +380,10 @@
             "embed_table": null,
             "original_name": "title",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -412,8 +426,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -441,8 +457,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -481,8 +499,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -510,8 +530,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -550,8 +572,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -579,8 +603,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -588,7 +614,7 @@
       "insert_into_table": null
     },
     {
-      "text": "UPDATE Books SET title = ? WHERE id = ?",
+      "text": "UPDATE books SET title = ? WHERE id = ?",
       "name": "UpdateBook",
       "cmd": ":exec",
       "columns": [],
@@ -619,8 +645,10 @@
             "embed_table": null,
             "original_name": "title",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -648,8 +676,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -688,8 +718,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -728,8 +760,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -768,8 +802,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -777,7 +813,7 @@
       "insert_into_table": null
     },
     {
-      "text": "DELETE FROM Books WHERE id = ?",
+      "text": "DELETE FROM books WHERE id = ?",
       "name": "DeleteBook",
       "cmd": ":exec",
       "columns": [],
@@ -808,8 +844,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -845,7 +883,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -871,7 +910,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -901,8 +941,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -938,7 +980,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -964,7 +1007,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -994,8 +1038,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1031,7 +1077,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1057,7 +1104,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1087,8 +1135,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1096,7 +1146,7 @@
       "insert_into_table": null
     },
     {
-      "text": "SELECT id, title FROM Books WHERE id = ?",
+      "text": "SELECT id, title FROM books WHERE id = ?",
       "name": "GetBook",
       "cmd": ":one",
       "columns": [
@@ -1124,7 +1174,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "title",
@@ -1150,7 +1201,8 @@
           "embed_table": null,
           "original_name": "title",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1180,8 +1232,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1189,5 +1243,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::Engine;
 
 #[test]
 fn a_coalesce_a_nullif_or_a_case_is_found_as_code() {

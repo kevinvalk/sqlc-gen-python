@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_tinyint",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_tinyint_unsigned",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_smallint",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_smallint_unsigned",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_mediumint",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_mediumint_unsigned",
@@ -198,7 +204,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_int",
@@ -224,7 +231,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_int_unsigned",
@@ -250,7 +258,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_bigint",
@@ -276,7 +285,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_bigint_unsigned",
@@ -302,7 +312,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_year",
@@ -328,7 +339,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_float",
@@ -354,7 +366,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_double",
@@ -380,7 +393,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_decimal",
@@ -406,7 +420,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_char",
@@ -432,7 +447,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_varchar",
@@ -458,7 +474,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_tinytext",
@@ -484,7 +501,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_text",
@@ -510,7 +528,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_mediumtext",
@@ -536,7 +555,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_longtext",
@@ -562,7 +582,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_json",
@@ -588,7 +609,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_binary",
@@ -614,7 +636,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_varbinary",
@@ -640,7 +663,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_tinyblob",
@@ -666,7 +690,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_blob",
@@ -692,7 +717,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_mediumblob",
@@ -718,7 +744,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_longblob",
@@ -744,7 +771,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_bit_1",
@@ -770,7 +798,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_bit_64",
@@ -796,7 +825,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_date",
@@ -822,7 +852,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_datetime",
@@ -848,7 +879,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_timestamp",
@@ -874,7 +906,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_time",
@@ -900,7 +933,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c_set",
@@ -926,7 +960,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -977,7 +1012,8 @@
           "embed_table": null,
           "original_name": "c_bool",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_tinyint",
@@ -1003,7 +1039,8 @@
           "embed_table": null,
           "original_name": "c_tinyint",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_tinyint_unsigned",
@@ -1029,7 +1066,8 @@
           "embed_table": null,
           "original_name": "c_tinyint_unsigned",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_smallint",
@@ -1055,7 +1093,8 @@
           "embed_table": null,
           "original_name": "c_smallint",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_smallint_unsigned",
@@ -1081,7 +1120,8 @@
           "embed_table": null,
           "original_name": "c_smallint_unsigned",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_mediumint",
@@ -1107,7 +1147,8 @@
           "embed_table": null,
           "original_name": "c_mediumint",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_mediumint_unsigned",
@@ -1133,7 +1174,8 @@
           "embed_table": null,
           "original_name": "c_mediumint_unsigned",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_int",
@@ -1159,7 +1201,8 @@
           "embed_table": null,
           "original_name": "c_int",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_int_unsigned",
@@ -1185,7 +1228,8 @@
           "embed_table": null,
           "original_name": "c_int_unsigned",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_bigint",
@@ -1211,7 +1255,8 @@
           "embed_table": null,
           "original_name": "c_bigint",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_bigint_unsigned",
@@ -1237,7 +1282,8 @@
           "embed_table": null,
           "original_name": "c_bigint_unsigned",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_year",
@@ -1263,7 +1309,8 @@
           "embed_table": null,
           "original_name": "c_year",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_float",
@@ -1289,7 +1336,8 @@
           "embed_table": null,
           "original_name": "c_float",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_double",
@@ -1315,7 +1363,8 @@
           "embed_table": null,
           "original_name": "c_double",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_decimal",
@@ -1341,7 +1390,8 @@
           "embed_table": null,
           "original_name": "c_decimal",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_char",
@@ -1367,7 +1417,8 @@
           "embed_table": null,
           "original_name": "c_char",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_varchar",
@@ -1393,7 +1444,8 @@
           "embed_table": null,
           "original_name": "c_varchar",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_tinytext",
@@ -1419,7 +1471,8 @@
           "embed_table": null,
           "original_name": "c_tinytext",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_text",
@@ -1445,7 +1498,8 @@
           "embed_table": null,
           "original_name": "c_text",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_mediumtext",
@@ -1471,7 +1525,8 @@
           "embed_table": null,
           "original_name": "c_mediumtext",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_longtext",
@@ -1497,7 +1552,8 @@
           "embed_table": null,
           "original_name": "c_longtext",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_json",
@@ -1523,7 +1579,8 @@
           "embed_table": null,
           "original_name": "c_json",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_binary",
@@ -1549,7 +1606,8 @@
           "embed_table": null,
           "original_name": "c_binary",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_varbinary",
@@ -1575,7 +1633,8 @@
           "embed_table": null,
           "original_name": "c_varbinary",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_tinyblob",
@@ -1601,7 +1660,8 @@
           "embed_table": null,
           "original_name": "c_tinyblob",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_blob",
@@ -1627,7 +1687,8 @@
           "embed_table": null,
           "original_name": "c_blob",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_mediumblob",
@@ -1653,7 +1714,8 @@
           "embed_table": null,
           "original_name": "c_mediumblob",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_longblob",
@@ -1679,7 +1741,8 @@
           "embed_table": null,
           "original_name": "c_longblob",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_bit_1",
@@ -1705,7 +1768,8 @@
           "embed_table": null,
           "original_name": "c_bit_1",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_bit_64",
@@ -1731,7 +1795,8 @@
           "embed_table": null,
           "original_name": "c_bit_64",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_date",
@@ -1757,7 +1822,8 @@
           "embed_table": null,
           "original_name": "c_date",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_datetime",
@@ -1783,7 +1849,8 @@
           "embed_table": null,
           "original_name": "c_datetime",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_timestamp",
@@ -1809,7 +1876,8 @@
           "embed_table": null,
           "original_name": "c_timestamp",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_time",
@@ -1835,7 +1903,8 @@
           "embed_table": null,
           "original_name": "c_time",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c_set",
@@ -1861,7 +1930,8 @@
           "embed_table": null,
           "original_name": "c_set",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1887,8 +1957,10 @@
             "embed_table": null,
             "original_name": "",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1927,8 +1999,10 @@
             "embed_table": null,
             "original_name": "c_bool",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -1956,8 +2030,10 @@
             "embed_table": null,
             "original_name": "c_tinyint",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -1985,8 +2061,10 @@
             "embed_table": null,
             "original_name": "c_tinyint_unsigned",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -2014,8 +2092,10 @@
             "embed_table": null,
             "original_name": "c_smallint",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -2043,8 +2123,10 @@
             "embed_table": null,
             "original_name": "c_smallint_unsigned",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 6,
@@ -2072,8 +2154,10 @@
             "embed_table": null,
             "original_name": "c_mediumint",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 7,
@@ -2101,8 +2185,10 @@
             "embed_table": null,
             "original_name": "c_mediumint_unsigned",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 8,
@@ -2130,8 +2216,10 @@
             "embed_table": null,
             "original_name": "c_int",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 9,
@@ -2159,8 +2247,10 @@
             "embed_table": null,
             "original_name": "c_int_unsigned",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 10,
@@ -2188,8 +2278,10 @@
             "embed_table": null,
             "original_name": "c_bigint",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 11,
@@ -2217,8 +2309,10 @@
             "embed_table": null,
             "original_name": "c_bigint_unsigned",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 12,
@@ -2246,8 +2340,10 @@
             "embed_table": null,
             "original_name": "c_year",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 13,
@@ -2275,8 +2371,10 @@
             "embed_table": null,
             "original_name": "c_float",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 14,
@@ -2304,8 +2402,10 @@
             "embed_table": null,
             "original_name": "c_double",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 15,
@@ -2333,8 +2433,10 @@
             "embed_table": null,
             "original_name": "c_decimal",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 16,
@@ -2362,8 +2464,10 @@
             "embed_table": null,
             "original_name": "c_char",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 17,
@@ -2391,8 +2495,10 @@
             "embed_table": null,
             "original_name": "c_varchar",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 18,
@@ -2420,8 +2526,10 @@
             "embed_table": null,
             "original_name": "c_tinytext",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 19,
@@ -2449,8 +2557,10 @@
             "embed_table": null,
             "original_name": "c_text",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 20,
@@ -2478,8 +2588,10 @@
             "embed_table": null,
             "original_name": "c_mediumtext",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 21,
@@ -2507,8 +2619,10 @@
             "embed_table": null,
             "original_name": "c_longtext",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 22,
@@ -2536,8 +2650,10 @@
             "embed_table": null,
             "original_name": "c_json",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 23,
@@ -2565,8 +2681,10 @@
             "embed_table": null,
             "original_name": "c_binary",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 24,
@@ -2594,8 +2712,10 @@
             "embed_table": null,
             "original_name": "c_varbinary",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 25,
@@ -2623,8 +2743,10 @@
             "embed_table": null,
             "original_name": "c_tinyblob",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 26,
@@ -2652,8 +2774,10 @@
             "embed_table": null,
             "original_name": "c_blob",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 27,
@@ -2681,8 +2805,10 @@
             "embed_table": null,
             "original_name": "c_mediumblob",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 28,
@@ -2710,8 +2836,10 @@
             "embed_table": null,
             "original_name": "c_longblob",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 29,
@@ -2739,8 +2867,10 @@
             "embed_table": null,
             "original_name": "c_bit_1",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 30,
@@ -2768,8 +2898,10 @@
             "embed_table": null,
             "original_name": "c_bit_64",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 31,
@@ -2797,8 +2929,10 @@
             "embed_table": null,
             "original_name": "c_date",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 32,
@@ -2826,8 +2960,10 @@
             "embed_table": null,
             "original_name": "c_datetime",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 33,
@@ -2855,8 +2991,10 @@
             "embed_table": null,
             "original_name": "c_timestamp",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 34,
@@ -2884,8 +3022,10 @@
             "embed_table": null,
             "original_name": "c_time",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 35,
@@ -2913,8 +3053,10 @@
             "embed_table": null,
             "original_name": "c_set",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -2950,7 +3092,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "as_signed",
@@ -2972,7 +3115,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2984,5 +3128,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

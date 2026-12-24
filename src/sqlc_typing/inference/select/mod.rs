@@ -1,10 +1,9 @@
 //! We read a statement's tokens where sqlc's report of its result is not enough. sqlc types a call by the function's
 //! first overload without saying which function it called, and a `coalesce`, a `nullif` and a `CASE` by one operand.
-//! It reports a scalar subquery and every cast NOT NULL, though a subquery without a row, an aggregate of no rows, a
+//! It can report a scalar subquery or a cast NOT NULL, though a subquery without a row, an aggregate of no rows, a
 //! `nullif` of equal arguments and a `CASE` where no branch holds are NULL. It reports every `sqlc.embed` nullable,
 //! joined or not. And it reports NOT NULL the key a grouping set leaves out and the columns of a table an outer join
-//! may leave without a row: left of a `RIGHT` or `FULL` join of several tables, and on SQLite and MySQL what a `LEFT`
-//! join brings once a `JOIN` follows it.
+//! may leave without a row: left of a `RIGHT` or `FULL` join of several tables.
 //!
 //! IMPORTANT: Each reader answers only what it can prove, and what it cannot read gives the answer that widens a type
 //! (a column that may be NULL, a statement that may return no row, a table that may be missing). A wrong `X | None` is
@@ -17,7 +16,10 @@
 use std::ops::Range;
 
 use crate::engine::{Engine, Kind, Token};
-use crate::sqlc_typing::tokens::{Leveled, is, is_alias, is_name, is_name_at, leveled, lowered, parenthesised, top};
+use crate::sqlc_typing::Column;
+use crate::sqlc_typing::tokens::{
+    Leveled, is, is_alias, is_name, is_name_at, leveled, lowered, parenthesised, top, unquoted,
+};
 
 mod projection;
 
@@ -142,41 +144,15 @@ impl Aggregates {
     }
 }
 
-/// What we know of one item of a result list: a column of the result, or one of an embed's.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct Item {
-    /// Whether it is a bare `count(...)` (filtered or over a window as it may be), or a scalar subquery of one alone.
-    pub(super) count: bool,
-    /// The function it is a bare call of, lowercase, as sqlc says only that it is one.
-    pub(super) function: Option<String>,
-    pub(super) problem: Option<(&'static str, &'static str)>,
-    /// A decimal integer literal in the range every engine returns as an integer.
-    pub(super) integer: bool,
-    /// PostgreSQL's array_agg preserves a NULL input as an element of the array.
-    pub(super) required_elements: bool,
-    /// Whether it may be NULL where sqlc reports NOT NULL ([`projection`]).
-    pub(super) nullable: bool,
-    /// Whether it is a `coalesce`, a `nullif` or a `CASE` alone, in parentheses as it may be. sqlc types those by one
-    /// operand whatever the others are: `coalesce(quantity, 0.5)` as `quantity`, `nullif(label, '')` as `bool`, and
-    /// `CASE WHEN paid THEN paid_on ELSE '2020-01-01' END` as its `ELSE`, a `text`.
-    pub(super) operand_typed: bool,
-}
-
-impl Item {
-    fn nullable(nullable: bool) -> Self {
-        Self {
-            nullable,
-            ..Self::default()
-        }
-    }
-
+impl Column {
     fn union(self, other: Self) -> Self {
         Self {
             count: self.count && other.count,
             function: self.function, // sqlc reports the first branch's
             integer: self.integer && other.integer,
             operand_typed: self.operand_typed || other.operand_typed,
-            nullable: self.nullable || other.nullable,
+            may_be_null: self.may_be_null || other.may_be_null,
+            table_present: self.table_present && other.table_present,
             required_elements: self.required_elements && other.required_elements,
             problem: self.problem.or(other.problem),
         }
@@ -185,7 +161,7 @@ impl Item {
 
 #[derive(Default)]
 pub(super) struct Projection {
-    pub items: Option<Vec<Item>>,
+    pub items: Option<Vec<Column>>,
     pub single_row: bool,
     pub set_operation: bool,
     sources: Option<(Vec<String>, Vec<Source>)>,
@@ -239,6 +215,7 @@ struct Branch<'a, 't> {
     tokens: &'a [Leveled<'t>],
     select: Option<usize>,
     projection: &'a [Leveled<'t>],
+    returning: [Option<&'t str>; 2],
     tail: &'a [Leveled<'t>],
     sources: Option<(Vec<String>, Vec<Source>)>,
     grouping: Grouping,
@@ -252,7 +229,25 @@ impl<'a, 't> Branch<'a, 't> {
         let (at, verb) = verb(tokens)?;
         let range = list(tokens, (at, verb))?;
         let tail = &tokens[range.end..];
-        let projection = &tokens[range];
+        let mut projection = &tokens[range];
+        let mut returning = [None, None];
+        if aggregates.engine == Engine::PostgreSql && verb != "select" {
+            // PostgreSQL 18 RETURNING lets us name both versions of the target row. We resolve only those
+            // guaranteed to exist, as even a cast of OLD.id on INSERT can give NULL.
+            let (mut old, mut new) = ("old", "new");
+            if let [(_, _, "with"), rest @ ..] = projection {
+                let (aliases, fields) = parenthesised(rest)?;
+                projection = fields;
+                for alias in aliases.split(|t| t.2 == ",") {
+                    match alias {
+                        [(_, _, "old"), (_, _, "as"), (_, _, name)] => old = name,
+                        [(_, _, "new"), (_, _, "as"), (_, _, name)] => new = name,
+                        _ => return None,
+                    }
+                }
+            }
+            returning = [(verb != "insert").then_some(old), (verb != "delete").then_some(new)];
+        }
         let (grouping, keys) = grouping(tokens);
         // Where SQLite and MySQL allow a column beside an ungrouped aggregate, of no rows that column is NULL, as if no
         // source had a row
@@ -264,6 +259,7 @@ impl<'a, 't> Branch<'a, 't> {
             tokens,
             select: (verb == "select").then_some(at),
             projection,
+            returning,
             tail,
             grouping,
             keys,
@@ -612,7 +608,7 @@ fn several(arguments: &[Leveled]) -> bool {
 
 /// What an item's form tells, whatever its value: whether it is a count or an integer literal, typed by one operand,
 /// or of a form sqlc types wrongly on its engine.
-fn form(tokens: &[Leveled], aggregates: &Aggregates) -> Item {
+fn form(tokens: &[Leveled], aggregates: &Aggregates) -> Column {
     let count = match parenthesised(tokens) {
         Some((inner, after)) if is_alias(after) => selects(inner, aggregates).is_some_and(|(call, _)| call == "count"),
         _ => call(tokens).is_some_and(|(call, _)| call == "count"),
@@ -629,13 +625,8 @@ fn form(tokens: &[Leveled], aggregates: &Aggregates) -> Item {
     };
     let integer =
         matches!(alone, [(_, Kind::Number, number), after @ ..] if number.parse::<i32>().is_ok() && is_alias(after));
-    // sqlc types these by their form: on SQLite `x & 6` as the `bool` a comparison is, where 4 would read `True`, and
-    // on MySQL a binary literal as text and `||` as a `bool`, though the server's `sql_mode` may make it concatenate
+    // sqlc types MySQL binary literals as text and `||` as a boolean even when sql_mode makes it concatenate.
     let problem = match aggregates.engine {
-        Engine::Sqlite if is_bitwise(alone) => Some((
-            "is an integer of bits, which sqlc types as a bool",
-            "add a cast, as CAST(<expr> AS INTEGER)",
-        )),
         Engine::MySql if is_binary_literal(alone) => Some((
             "is a binary literal, which sqlc types as text",
             "add a cast, as CAST(<expr> AS BINARY)",
@@ -646,43 +637,14 @@ fn form(tokens: &[Leveled], aggregates: &Aggregates) -> Item {
         )),
         _ => None,
     };
-    Item {
+    Column {
         count,
         function: call(alone).map(|(function, _)| function),
         problem,
         integer,
         operand_typed,
-        ..Item::default()
+        ..Column::default()
     }
-}
-
-/// Whether `tokens` are an integer of bits: a `&`, `|`, `<<` or `>>` at their top level, and nothing there that binds
-/// weaker and so makes it an operand (a comparison, `AND`, `IN`, a `CASE`'s own words). SQLite's and MySQL's tokens
-/// are single characters, so `||` is two of them and concatenates, and `<=` compares.
-fn is_bitwise(tokens: &[Leveled]) -> bool {
-    const WEAKER: &[&str] = &[
-        "and", "between", "case", "else", "end", "glob", "in", "is", "isnull", "like", "match", "not", "notnull", "or",
-        "regexp", "then", "when",
-    ];
-    let depth = tokens.first().map_or(0, |&(d, _, _)| d);
-    let top: Vec<&str> = (tokens.iter())
-        .filter(|&&(d, _, _)| d == depth)
-        .map(|&(_, _, t)| t)
-        .collect();
-    let mut bitwise = false;
-    let mut at = 0;
-    while at < top.len() {
-        match (top[at], top.get(at + 1).copied().unwrap_or_default()) {
-            ("<<" | ">>", _) | ("<", "<") | (">", ">") => (bitwise, at) = (true, at + 1),
-            ("||", _) | ("|", "|") => at += 1,
-            ("&" | "|", _) => bitwise = true,
-            ("<" | ">" | "=" | "!" | "<=" | ">=" | "<>" | "!=" | "==", _) => return false,
-            (word, _) if is(word, WEAKER) => return false,
-            _ => {}
-        }
-        at += 1;
-    }
-    bitwise
 }
 
 /// Whether `tokens` are one of MySQL's binary literals with at most an alias, which a driver returns as `bytes`:
@@ -720,8 +682,7 @@ fn after_case<'b, 't>(tokens: &'b [Leveled<'t>]) -> Option<&'b [Leveled<'t>]> {
 
 /// Whether the `CASE` that `tokens` open with gives a literal of one kind in each branch, an `ELSE` among them: a
 /// string in each, or `TRUE` or `FALSE` in each. sqlc's type of its `ELSE` is then the `CASE`'s, as PostgreSQL resolves
-/// literals of no type to `text`, and `TRUE` and `FALSE` are `bool` (on SQLite and MySQL sqlc's type of those is a
-/// guess we refuse anyway).
+/// literals of no type to `text`, and `TRUE` and `FALSE` are `bool`.
 fn is_literal_case(tokens: &[Leveled]) -> bool {
     case_literals(tokens).is_some_and(|values| {
         values.iter().all(|&(kind, _)| kind == Kind::String) || values.iter().all(|&(_, v)| is(v, &["true", "false"]))
@@ -957,8 +918,4 @@ fn leading_alias(tokens: &[Leveled]) -> Option<String> {
         [] => return None,
     };
     (is_name(*kind) && !is(alias, KEYWORDS)).then(|| unquoted(alias))
-}
-
-fn unquoted(name: &str) -> String {
-    name.trim_matches(['"', '`', '[', ']']).to_string()
 }

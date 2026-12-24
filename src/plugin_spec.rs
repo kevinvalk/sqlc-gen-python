@@ -1,5 +1,23 @@
 use super::*;
 
+#[test]
+fn we_reject_older_sqlc_releases_before_generating_any_files() {
+    let request = |version: &str| GenerateRequest {
+        sqlc_version: version.into(),
+        ..GenerateRequest::default()
+    };
+    for version in ["v1.31.1", "1.31.0", "v1.9.0"] {
+        let error = crate::generate(&request(version)).unwrap_err().to_string();
+        assert!(
+            error.contains("requires sqlc v1.32.0") && error.contains(version),
+            "{error}"
+        );
+    }
+    for version in ["v1.32.0", "v1.33.0", "devel", ""] {
+        request(version).check_sqlc_version().unwrap();
+    }
+}
+
 fn schema(name: &str) -> Schema {
     Schema {
         name: name.into(),
@@ -32,6 +50,22 @@ fn an_unqualified_reference_means_the_default_schema() {
     assert!(unqualified.is(&public, &catalog("public")));
     assert!(!unqualified.is(&public, &catalog("analytics")));
     assert_eq!(catalog("public").schema("").map(|s| s.name.as_str()), Some("public"));
+}
+
+#[test]
+fn the_empty_public_schema_does_not_hide_the_tables_sqlc_appends() {
+    let mut catalog = catalog("public");
+    catalog.schemas.push(Schema {
+        tables: vec![Table {
+            rel: Some(Identifier {
+                name: "authors".into(),
+                ..Identifier::default()
+            }),
+            ..Table::default()
+        }],
+        ..schema("public")
+    });
+    assert!(catalog.table("", "authors").is_some());
 }
 
 #[test]

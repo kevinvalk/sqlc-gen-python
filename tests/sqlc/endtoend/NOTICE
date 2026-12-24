@@ -1,7 +1,7 @@
-The requests in this directory are what sqlc v1.31.1 sends a plugin for
+The requests in this directory are what sqlc v1.32.0 sends a plugin for
 its own end-to-end test cases, and the schemas are copied from those
 cases (internal/endtoend/testdata at commit
-a95e91d70ad9e1181253c333a1cfdd75ae4b95a5), which are distributed under this license:
+75191a250b5f7726179b8144639913b2daaa6da7), which are distributed under this license:
 
 MIT License
 

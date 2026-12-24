@@ -6,6 +6,22 @@ mod spec;
 
 include!(concat!(env!("OUT_DIR"), "/plugin.rs"));
 
+impl GenerateRequest {
+    pub(crate) fn check_sqlc_version(&self) -> anyhow::Result<()> {
+        // We cannot recover SQL that sqlc truncated. Before v1.32.0, an é in a SQLite comment could turn
+        // WHERE id = 12 into WHERE id = 1 (https://github.com/sqlc-dev/sqlc/issues/4235).
+        let version = &self.sqlc_version;
+        let release = version.strip_prefix('v').unwrap_or(version);
+        let mut parts = release.split('.').map(str::parse::<u32>);
+        if let (Some(Ok(major)), Some(Ok(minor))) = (parts.next(), parts.next())
+            && (major, minor) < (1, 32)
+        {
+            anyhow::bail!("sqlc-gen-python requires sqlc v1.32.0 or later, found {version}");
+        }
+        Ok(())
+    }
+}
+
 impl Identifier {
     /// An empty schema means the catalog's default schema, so we need the catalog to compare.
     pub fn is(&self, other: &Identifier, catalog: &Catalog) -> bool {
@@ -37,13 +53,14 @@ impl Catalog {
     }
 
     /// All but the engine's own schemas, which sqlc may report but no model describes.
-    pub fn user_schemas(&self) -> impl Iterator<Item = &Schema> {
+    pub fn user_schemas(&self) -> impl DoubleEndedIterator<Item = &Schema> {
         (self.schemas.iter()).filter(|schema| !["pg_catalog", "information_schema"].contains(&schema.name.as_str()))
     }
 
     /// sqlc often leaves the schema out, which means the default schema and not "any schema".
     pub fn schema(&self, name: &str) -> Option<&Schema> {
         let name = if name.is_empty() { &self.default_schema } else { name };
-        self.user_schemas().find(|schema| schema.name == name)
+        // sqlc's coreResultCatalog appends the populated public schema after an empty one.
+        self.user_schemas().rfind(|schema| schema.name == name)
     }
 }

@@ -4,10 +4,12 @@ accounts	account
 activities	activity
 address	address
 addresses	address
+albums	album
 alertreport	alertreport
 alias	alias
 aliases	alias
 analyses	analysis
+arena	arena
 arenas	arena
 array_enum_table	array_enum_table
 array_values	array_value
@@ -56,6 +58,7 @@ children	child
 cities	city
 clients	client
 codes	code
+collections	collection
 contacts	contact
 crises	crisis
 criteria	criterium
@@ -88,6 +91,7 @@ entries	entry
 event	event
 events	event
 exclusions	exclusion
+expirations	expiration
 fake	fake
 first_view	first_view
 fish	fish
@@ -149,12 +153,14 @@ paths	path
 payments	payment
 people	person
 person	person
+person_email	person_email
 pet	pet
 plan_items	plan_item
 plans	plan
 posts	post
 potatoes	potato
 presets	preset
+prices	price
 primary_table	primary_table
 producer_group_attribute	producer_group_attribute
 product_meta	product_metum
@@ -167,6 +173,8 @@ query_return_full_table	query_return_full_table
 query_return_struct_enum_table	query_return_struct_enum_table
 query_sqlc_embed_table	query_sqlc_embed_table
 quizzes	quiz
+recipes	recipe
+recipes_fts	recipes_ft
 repro	repro
 routergroup	routergroup
 scalars	scalar
@@ -174,6 +182,7 @@ second_table	second_table
 second_view	second_view
 series	series
 sheep	sheep
+singers	singer
 slack_feedback	slack_feedback
 solar_commcard_mapping	solar_commcard_mapping
 something	something
@@ -188,7 +197,6 @@ sys_actions	sys_action
 t	t
 t1	t1
 t2	t2
-tasks	task
 tbl	tbl
 tbl_ft	tbl_ft
 test	test
@@ -196,6 +204,7 @@ test_codes	test_code
 test_table	test_table
 testing	testing
 tests	test
+things	thing
 tickets	ticket
 transactions	transaction
 translators	translator
@@ -209,6 +218,7 @@ users	user
 users_2	users_2
 users_accounts	users_account
 vampires	vampire
+venue	venue
 venues	venue
 versions	version
 vertices	vertex

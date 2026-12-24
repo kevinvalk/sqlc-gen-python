@@ -2,6 +2,7 @@
 #[path = "parameters_spec.rs"]
 mod spec;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use anyhow::{Result, bail};
@@ -11,7 +12,7 @@ use crate::engine::{Engine, Kind, Statement, Token};
 use crate::plugin;
 use crate::problem::Problem;
 use crate::python::Type;
-use crate::sqlc_typing::tokens::{Leveled, column, is, is_name, is_name_at, leveled, parenthesised};
+use crate::sqlc_typing::tokens::{Leveled, column, is, is_name, is_name_at, leveled, parenthesised, unquoted};
 
 fn check_parameters(statement: &Statement, query: &plugin::Query) -> Result<()> {
     if query.params.is_empty() {
@@ -20,13 +21,14 @@ fn check_parameters(statement: &Statement, query: &plugin::Query) -> Result<()> 
     let engine = statement.engine;
     let tokens = leveled(&statement.code);
     check_case_parameters(statement, &tokens, &query.params)?;
-    if engine != Engine::PostgreSql {
+    if engine == Engine::MySql {
         return Ok(());
     }
+    if engine == Engine::PostgreSql {
+        check_operands(statement, &query.params)?;
+    }
 
-    check_operands(statement, &query.params)?;
-    // sqlc's PostgreSQL analyser takes a parameter's type from the first column it finds in a comparison, even in a
-    // row of several columns (`internal/compiler/resolve.go`, `ast.A_Expr`)
+    // On PostgreSQL and SQLite sqlc types every parameter in a row comparison by the first column.
     for (number, field) in row_parameters(&tokens, &statement.placeholders) {
         if let Some(column) = query
             .params
@@ -36,10 +38,12 @@ fn check_parameters(statement: &Statement, query: &plugin::Query) -> Result<()> 
             && column.table.is_some()
             && !column.original_name.is_empty()
             && column.original_name != field
+            && !(engine == Engine::Sqlite && column.original_name.eq_ignore_ascii_case(&field))
         {
             bail!(Problem::new(
                 format!(
-                    "parameter ${number} is compared with \"{field}\" in a row, but sqlc typed it by \"{}\"",
+                    "parameter {} is compared with \"{field}\" in a row, but sqlc typed it by \"{}\"",
+                    engine.placeholder(number),
                     column.original_name
                 ),
                 format!("cast the parameter to the type of \"{field}\"")
@@ -176,7 +180,7 @@ fn compared_values<'a, 't>(leveled: &'a [Leveled<'t>], case: usize) -> Vec<&'a [
     values
 }
 
-/// Plain placeholders compared positionally to columns in a PostgreSQL row comparison. A cast on the
+/// Plain placeholders compared positionally to columns in a row comparison. A cast on the
 /// placeholder gives sqlc its own type, so we leave those out.
 ///
 /// TODO: We do not read a row compared with `IN`, `IS DISTINCT FROM` or `BETWEEN`, nor one in parentheses of its
@@ -185,11 +189,17 @@ fn row_parameters(tokens: &[Leveled], placeholders: &[(usize, i32)]) -> Vec<(i32
     let numbers: HashMap<usize, i32> = placeholders.iter().copied().collect();
     let mut parameters = Vec::new();
     for (at, &(depth, _, op)) in tokens.iter().enumerate() {
-        if !matches!(op, "=" | "<" | "<=" | ">" | ">=" | "<>" | "!=") || at == 0 || tokens[at - 1].2 != ")" {
+        if at == 0 || tokens[at - 1].2 != ")" {
             continue;
         }
-        let right = match &tokens[at + 1..] {
-            [(_, _, row), rest @ ..] if is(row, &["row"]) => rest,
+        // SQLite's lexer gives us one token per character of a comparison.
+        let right = match (op, &tokens[at + 1..]) {
+            ("<" | ">" | "!" | "=", [(_, _, "="), rest @ ..]) | ("<", [(_, _, ">"), rest @ ..]) => rest,
+            (op, rest) if COMPARISONS.contains(&op) => rest,
+            _ => continue,
+        };
+        let right = match right {
+            [(_, _, "row"), rest @ ..] => rest,
             rest => rest,
         };
         let Some((right, _)) = parenthesised(right) else {
@@ -219,10 +229,7 @@ fn row_parameters(tokens: &[Leveled], placeholders: &[(usize, i32)]) -> Vec<(i32
                     && let Some(parts) = column(field)
                     && let Some(name) = parts.last()
                 {
-                    let name = match name.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
-                        Some(quoted) => quoted.replace("\"\"", "\""),
-                        None => (*name).to_owned(),
-                    };
+                    let name = unquoted(name);
                     parameters.push((number, name));
                 }
             }
@@ -492,46 +499,35 @@ fn check_operands(statement: &Statement, parameters: &[plugin::Parameter]) -> Re
     Ok(())
 }
 
-/// sqlc's MySQL and SQLite requests bind positional placeholders in request order, even when their numbers differ.
-pub(crate) fn bind_number(engine: Engine, position: usize, parameter: &plugin::Parameter) -> i32 {
+/// We bind MySQL's `?` in request order because sqlc can number them 0 or give several the same number.
+fn bind_number(engine: Engine, position: usize, parameter: &plugin::Parameter) -> i32 {
     match engine {
-        Engine::PostgreSql => parameter.number,
-        Engine::MySql | Engine::Sqlite => position as i32 + 1,
+        Engine::MySql => position as i32 + 1,
+        Engine::PostgreSql | Engine::Sqlite => parameter.number,
     }
 }
 
-pub(crate) fn parameter_columns(statement: &Statement, query: &plugin::Query) -> Result<Vec<plugin::Column>> {
-    let engine = statement.engine;
+/// One bind in sqlc's request. Only an explicit name can make two binds share a Python argument.
+#[derive(Debug)]
+pub(crate) struct Parameter<'a> {
+    pub number: i32,
+    pub argument: usize,
+    pub column: Cow<'a, plugin::Column>,
+}
+
+pub(crate) fn parameters<'a>(statement: &Statement, query: &'a plugin::Query) -> Result<Vec<Parameter<'a>>> {
     check_parameters(statement, query)?;
-    let is_guess = |column: &plugin::Column| types::is_guess(Engine::MySql, column, true);
-    let mut named: HashMap<&str, &plugin::Column> = HashMap::new();
-    for column in query
-        .params
-        .iter()
-        .filter_map(|p| p.column.as_ref())
-        .filter(|c| c.is_named_param)
-    {
-        // PostgreSQL can parse `@day::date AT TIME ZONE 'UTC'` as `@(pg_catalog.timezone(...))`. sqlc can
-        // replace the whole expression with a placeholder and give it the flattened function call as a name.
-        if !engine.is_identifier(&column.name)
-            || (engine == Engine::PostgreSql && column.name.starts_with("pg_catalog"))
-        {
-            bail!(Problem::new(
-                format!(
-                    "sqlc named a parameter \"{}\", which is no name: sqlc.arg was given one that is no identifier, \
-                     or an operator that binds tighter than @, such as AT TIME ZONE or +, made @ take an expression, \
-                     all of which sqlc may have replaced",
-                    column.name
-                ),
-                "write sqlc.arg(name), or parenthesise (@name::type)"
-            ));
-        }
-        // sqlc shares a placeholder across uses on PostgreSQL and SQLite. Only MySQL reports one per use.
-        if engine != Engine::MySql {
-            continue;
-        }
-        if let Some(other) = named.get(column.name.as_str()) {
-            if other.is_sqlc_slice != column.is_sqlc_slice {
+    let engine = statement.engine;
+    let is_guess = |column: &plugin::Column| types::is_guess(engine, column, true);
+    let mut named = HashMap::new();
+    let mut parameters = Vec::with_capacity(query.params.len());
+    let mut next = 0;
+    for (position, parameter) in query.params.iter().enumerate() {
+        let column = parameter.column.as_ref();
+        let mut argument = next;
+        if let Some(column) = column.filter(|c| c.is_named_param && !c.name.is_empty()) {
+            let (index, typed) = named.entry(&column.name).or_insert((next, column));
+            if typed.is_sqlc_slice != column.is_sqlc_slice {
                 bail!(Problem::new(
                     format!(
                         "parameter \"{}\" is used as both a scalar and a sqlc.slice",
@@ -540,40 +536,35 @@ pub(crate) fn parameter_columns(statement: &Statement, query: &plugin::Query) ->
                     "give the scalar and slice different names"
                 ));
             }
-            if !is_guess(other) {
-                continue;
+            argument = *index;
+            if is_guess(typed) {
+                *typed = column;
             }
         }
-        named.insert(&column.name, column);
+        if argument == next {
+            next += 1;
+        }
+        parameters.push(Parameter {
+            number: bind_number(engine, position, parameter),
+            argument,
+            column: column.map(Cow::Borrowed).unwrap_or_default(),
+        });
     }
 
-    // MySQL reports each use of a name separately. In `sqlc.narg(x) IS NULL OR col = sqlc.narg(x)` the
-    // comparison supplies the missing type and its source column. Each occurrence keeps its own nullability.
-    Ok(query
-        .params
-        .iter()
-        .map(|parameter| {
-            let Some(column) = &parameter.column else {
-                return plugin::Column::default();
-            };
-            if column.is_named_param
-                && let Some(typed) = named.get(column.name.as_str())
-                && is_guess(column)
-                && !is_guess(typed)
-            {
-                return plugin::Column {
-                    r#type: typed.r#type.clone(),
-                    table: typed.table.clone(),
-                    original_name: typed.original_name.clone(),
-                    is_func_call: typed.is_func_call,
-                    is_array: typed.is_array,
-                    array_dims: typed.array_dims,
-                    length: typed.length,
-                    unsigned: typed.unsigned,
-                    ..column.clone()
-                };
-            }
-            column.clone()
-        })
-        .collect())
+    // With bare `?` MySQL and SQLite report each use separately. In `sqlc.narg(x) IS NULL OR col = sqlc.narg(x)`
+    // we take the type from the comparison but keep each use's nullability.
+    for parameter in &mut parameters {
+        let column = &parameter.column;
+        if column.is_named_param
+            && let Some(&(_, typed)) = named.get(&column.name)
+            && is_guess(column)
+            && !is_guess(typed)
+        {
+            parameter.column = Cow::Owned(plugin::Column {
+                not_null: column.not_null,
+                ..typed.clone()
+            });
+        }
+    }
+    Ok(parameters)
 }

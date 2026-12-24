@@ -288,14 +288,6 @@ impl Engine {
             Self::Sqlite | Self::MySql => data_type.to_string(),
         }
     }
-
-    pub fn is_identifier(self, name: &str) -> bool {
-        match self {
-            Self::PostgreSql => postgresql::is_identifier(name),
-            Self::Sqlite => sqlite::is_identifier(name),
-            Self::MySql => mysql::is_identifier(name),
-        }
-    }
 }
 
 /// Where each placeholder among `tokens` stands, and the number of the parameter it binds: `$n` and `?n` bind `n`, and

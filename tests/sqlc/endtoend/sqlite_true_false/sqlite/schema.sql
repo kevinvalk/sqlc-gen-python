@@ -1,0 +1,6 @@
+-- schema.sql
+CREATE TABLE users (
+  id     INTEGER PRIMARY KEY,
+  active BOOLEAN NOT NULL DEFAULT TRUE
+);
+;

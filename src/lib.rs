@@ -13,6 +13,7 @@ pub mod sqlc_typing;
 use anyhow::Result;
 
 pub fn generate(request: &plugin::GenerateRequest) -> Result<Vec<plugin::File>> {
+    request.check_sqlc_version()?;
     let config = config::Config::from_request(request)?;
     let api = api::resolve(request, &config)?;
     Ok(render::files(&api, &config, &request.sqlc_version))

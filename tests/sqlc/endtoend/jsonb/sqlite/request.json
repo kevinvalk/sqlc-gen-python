@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "b",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "c",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "d",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "e",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "f",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "g",
@@ -198,7 +204,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "h",
@@ -224,7 +231,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -237,7 +245,7 @@
   },
   "queries": [
     {
-      "text": "INSERT INTO foo (\n    a,\n    b,\n    c,\n    d,\n    e,\n    f,\n    g,\n    h\n) VALUES (\n    ?1,\n    ?2,\n    ?3,\n    ?4,\n    ?5,\n    ?6,\n    ?7,\n    ?8\n) RETURNING a, json(b), c, json(d), e, json(f), g, json(h)",
+      "text": "INSERT INTO foo (\n  a,\n  b,\n  c,\n  d,\n  e,\n  f,\n  g,\n  h\n)\nVALUES (\n  ?1,\n  ?2,\n  ?3,\n  ?4,\n  ?5,\n  ?6,\n  ?7,\n  ?8\n)\nRETURNING a, json(b), c, json(d), e, json(f), g, json(h)",
       "name": "InsertFoo",
       "cmd": ":exec",
       "columns": [
@@ -265,7 +273,8 @@
           "embed_table": null,
           "original_name": "a",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "b",
@@ -291,7 +300,8 @@
           "embed_table": null,
           "original_name": "b",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c",
@@ -317,7 +327,8 @@
           "embed_table": null,
           "original_name": "c",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "d",
@@ -343,7 +354,8 @@
           "embed_table": null,
           "original_name": "d",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "e",
@@ -369,7 +381,8 @@
           "embed_table": null,
           "original_name": "e",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "f",
@@ -395,7 +408,8 @@
           "embed_table": null,
           "original_name": "f",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "g",
@@ -421,7 +435,8 @@
           "embed_table": null,
           "original_name": "g",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "h",
@@ -447,7 +462,8 @@
           "embed_table": null,
           "original_name": "h",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -477,8 +493,10 @@
             "embed_table": null,
             "original_name": "a",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -506,8 +524,10 @@
             "embed_table": null,
             "original_name": "b",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -535,8 +555,10 @@
             "embed_table": null,
             "original_name": "c",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -564,8 +586,10 @@
             "embed_table": null,
             "original_name": "d",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -593,8 +617,10 @@
             "embed_table": null,
             "original_name": "e",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 6,
@@ -622,8 +648,10 @@
             "embed_table": null,
             "original_name": "f",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 7,
@@ -651,8 +679,10 @@
             "embed_table": null,
             "original_name": "g",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 8,
@@ -680,8 +710,10 @@
             "embed_table": null,
             "original_name": "h",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -721,7 +753,8 @@
           "embed_table": null,
           "original_name": "a",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "b",
@@ -747,7 +780,8 @@
           "embed_table": null,
           "original_name": "b",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "c",
@@ -773,7 +807,8 @@
           "embed_table": null,
           "original_name": "c",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "d",
@@ -799,7 +834,8 @@
           "embed_table": null,
           "original_name": "d",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "e",
@@ -825,7 +861,8 @@
           "embed_table": null,
           "original_name": "e",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "f",
@@ -851,7 +888,8 @@
           "embed_table": null,
           "original_name": "f",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "g",
@@ -877,7 +915,8 @@
           "embed_table": null,
           "original_name": "g",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "h",
@@ -903,7 +942,8 @@
           "embed_table": null,
           "original_name": "h",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -912,5 +952,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

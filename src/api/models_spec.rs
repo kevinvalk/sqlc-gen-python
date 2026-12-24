@@ -362,8 +362,6 @@ fn a_column_that_admits_null_is_optional() {
 
 #[test]
 fn an_array_sqlc_gave_no_depth_is_an_error_not_a_guess() {
-    // sqlc 1.31 sets a depth on every array column; one without is a request
-    // this plugin has no evidence of.
     let tags = plugin::Column {
         is_array: true,
         ..column("tags", "text", true)

@@ -117,6 +117,7 @@ pub mod authors {
         plugin::Parameter {
             number,
             column: Some(column),
+            ..Default::default()
         }
     }
 

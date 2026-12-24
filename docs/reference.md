@@ -1,6 +1,6 @@
 # Reference
 
-What the README leaves out. When generation fails, the message says what to change, so [the last section](#what-generation-cannot-see) only lists what generation cannot see.
+[Getting started](../README.md#use) · [Options](../README.md#options) · [Database and driver limitations](#what-generation-cannot-see)
 
 ## Connections and drivers
 
@@ -19,9 +19,31 @@ A connection keeps the types it registered as they were, columns of a row type i
 
 ## Rows and parameters
 
+Pass the connection first and query parameters by keyword. Above `max_params`, pass one `params` record. Batch queries and `:copyfrom` always take an iterable of parameter records.
+
+Models, query rows and parameter records are frozen. Dataclasses take keyword arguments only, and Pydantic models reject extra fields.
+
+We read columns by position. sqlc expands `*` and `sqlc.embed` into explicit column lists, so a join can return two columns named `id` and we keep both.
+
 A `:one` that finds no row returns `None`, and one that finds a second row raises. With `raise_on_none` the missing row raises too. On SQLAlchemy those are `NoResultFound` and `MultipleResultsFound`, on the other backends `models.NoRowError` and `models.MultipleRowsError`. Without `raise_on_none`, a `:one` of a single nullable column returns `None` for no row and for a NULL alike.
 
 An `INSERT ... RETURNING` can return no row either, as a trigger may skip the insert. And when a write returns a second row, it has already run by the time the function raises, so call it in a transaction you can roll back.
+
+## Nested PostgreSQL rows
+
+To return a list of models in one column, cast the array to the table’s row type, as in the [invoicing example](../examples/invoicing/query/invoices.sql).
+
+```sql
+ARRAY(
+    SELECT line_items FROM line_items WHERE line_items.invoice_id = invoices.id ORDER BY position
+)::line_items[] AS lines
+```
+
+You get a `list[models.LineItem]` with `unit_price` as a `Decimal`. A `:one` that selects only such arrays without a `FROM` always returns a row.
+
+For nested rows, we compare the column names and order the driver reports with the schema used to generate the code. A mismatch raises `ValueError` with both lists. A type change alone can go undetected. [Reconnect after a migration](#connections-and-drivers) so the driver sees the new columns.
+
+Select columns individually if the row type has a single nullable column, contains a domain or itself contains rows. SQLAlchemy also rules out ranges and `hstore` inside rows. Async SQLAlchemy rules out types asyncpg cannot decode there, including `citext` and `money`.
 
 ## Streaming
 
@@ -38,6 +60,8 @@ On MySQL, finish a stream before you run anything else on its connection, or use
 On the `psycopg` backend a stream reads a server-side cursor named after the stream, which PostgreSQL only declares in a transaction. So stream on a connection that is not in autocommit, and open one stream of a query at a time on it, as a second raises `DuplicateCursor`.
 
 ## Type overrides and converters
+
+Each `overrides` entry sets `python_type` for either a `db_type` or a `column`. To allow `None` in results without changing the column’s Python type, specify just `column` and `nullable: true`.
 
 An override with only a `python_type` changes the annotation and converts nothing: the value is still what the driver returns. To convert, name two functions as well. `to_db` takes your value and returns what the driver binds, and `from_db` takes what the driver returns, as [the type map](typemap.md) lists it, and returns your value. Neither is called for NULL, and for an array each is called per element. [The ledger example](../examples/ledger/sqlc.yaml) keeps a JSON document in a SQLite `TEXT` column this way.
 

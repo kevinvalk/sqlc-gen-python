@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "full_name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "EmailAddress",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "created_at",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -133,7 +137,7 @@
   },
   "queries": [
     {
-      "text": "INSERT INTO Users (full_name, \"EmailAddress\", created_at)\nVALUES (?, ?, ?)",
+      "text": "INSERT INTO users (full_name, \"EmailAddress\", created_at)\nVALUES (?, ?, ?)",
       "name": "InsertUser",
       "cmd": ":exec",
       "columns": [],
@@ -164,8 +168,10 @@
             "embed_table": null,
             "original_name": "full_name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -193,8 +199,10 @@
             "embed_table": null,
             "original_name": "EmailAddress",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -222,8 +230,10 @@
             "embed_table": null,
             "original_name": "created_at",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -235,7 +245,7 @@
       }
     },
     {
-      "text": "SELECT id, full_name, \"EmailAddress\", created_at\nFROM Users",
+      "text": "SELECT id, full_name, \"EmailAddress\", created_at\nFROM users",
       "name": "SelectUsers",
       "cmd": ":many",
       "columns": [
@@ -263,7 +273,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "full_name",
@@ -289,7 +300,8 @@
           "embed_table": null,
           "original_name": "full_name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "EmailAddress",
@@ -315,7 +327,8 @@
           "embed_table": null,
           "original_name": "EmailAddress",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -341,7 +354,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -350,5 +364,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

@@ -54,6 +54,10 @@ pub fn scalar_type(column: &plugin::Column) -> Option<Type> {
     if name == "tinyint" && column.length == 1 {
         return Some(Type::BOOL_FROM_INT);
     }
+    // The analysis core names SET directly. Only the default analyzer reports it as a catalog enum.
+    if name == "set" && column.type_expr.is_some() {
+        return Some(Type::STR);
+    }
     (TYPES.iter())
         .find(|(known, _)| *known == name)
         .map(|(_, python)| python.clone())

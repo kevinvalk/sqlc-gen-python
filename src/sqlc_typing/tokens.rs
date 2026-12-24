@@ -103,3 +103,12 @@ pub(super) fn is_alias(tokens: &[Leveled]) -> bool {
         _ => false,
     }
 }
+
+pub(super) fn unquoted(name: &str) -> String {
+    match name.as_bytes() {
+        [b'"', .., b'"'] => name[1..name.len() - 1].replace("\"\"", "\""),
+        [b'`', .., b'`'] => name[1..name.len() - 1].replace("``", "`"),
+        [b'[', .., b']'] => name[1..name.len() - 1].to_owned(),
+        _ => name.to_owned(),
+    }
+}

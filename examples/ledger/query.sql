@@ -6,15 +6,14 @@ RETURNING *;
 SELECT * FROM accounts WHERE id = ?;
 
 -- name: GetQuotedText :one
--- Text the driver must get as written: triple quotes, a backslash, and `%s`, `:x` and placeholders in strings and in a
--- comment before a parameter. Not a non-ASCII one, which sqlc cuts a SQLite statement short after.
+-- The driver must get the quotes, backslash and UTF-8 comment intact, including the placeholder lookalikes.
 SELECT CAST('"""' AS TEXT) AS triple_quotes, CAST('\ %s :x' AS TEXT) AS backslash,
-  -- not ? or :x
+  -- naïve – café, ? and :x
   name
 FROM accounts WHERE id = ?;
 
 -- name: GetAccountByName :one
-SELECT * FROM accounts WHERE name = sqlc.arg(name);
+SELECT * FROM accounts WHERE name = :name;
 
 -- name: ArchiveAccount :execrows
 UPDATE accounts SET archived = TRUE WHERE id = ? AND NOT archived;
@@ -60,9 +59,7 @@ SELECT amount_cents, count(*) OVER () AS entries
 FROM entries WHERE account_id = ? ORDER BY id;
 
 -- name: ListShares :many
--- Each account's amounts beside the ledger's total. An account without
--- entries has no amount, though sqlc reports it NOT NULL once a JOIN follows
--- the LEFT JOIN.
+-- Each account's amounts beside the ledger's total. An account without entries has no amount.
 SELECT accounts.name, entries.amount_cents, ledger.total_cents
 FROM accounts
 LEFT JOIN entries ON entries.account_id = accounts.id

@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "int_val",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "text_val",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -131,7 +134,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -164,7 +168,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -197,7 +202,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -212,7 +218,7 @@
       "columns": [
         {
           "name": "group_concat",
-          "not_null": true,
+          "not_null": false,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -230,7 +236,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -245,7 +252,7 @@
       "columns": [
         {
           "name": "group_concat",
-          "not_null": true,
+          "not_null": false,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -263,7 +270,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -278,7 +286,7 @@
       "columns": [
         {
           "name": "group_concat",
-          "not_null": true,
+          "not_null": false,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -296,7 +304,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -311,7 +320,7 @@
       "columns": [
         {
           "name": "group_concat",
-          "not_null": true,
+          "not_null": false,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -329,7 +338,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -362,7 +372,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -395,7 +406,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -428,7 +440,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -461,7 +474,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -494,7 +508,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -527,7 +542,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -560,7 +576,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -569,7 +586,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select acos(1.0)",
+      "text": "SELECT acos(1.0)",
       "name": "GetAcos",
       "cmd": ":one",
       "columns": [
@@ -593,7 +610,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -602,7 +620,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select acosh(1.0)",
+      "text": "SELECT acosh(1.0)",
       "name": "GetAcosh",
       "cmd": ":one",
       "columns": [
@@ -626,7 +644,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -635,7 +654,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select asin(1.0)",
+      "text": "SELECT asin(1.0)",
       "name": "GetAsin",
       "cmd": ":one",
       "columns": [
@@ -659,7 +678,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -668,7 +688,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select asinh(1.0)",
+      "text": "SELECT asinh(1.0)",
       "name": "GetAsinh",
       "cmd": ":one",
       "columns": [
@@ -692,7 +712,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -701,7 +722,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select atan(1.0)",
+      "text": "SELECT atan(1.0)",
       "name": "GetAtan",
       "cmd": ":one",
       "columns": [
@@ -725,7 +746,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -734,7 +756,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select atan2(1.0, 0.5)",
+      "text": "SELECT atan2(1.0, 0.5)",
       "name": "GetAtan2",
       "cmd": ":one",
       "columns": [
@@ -758,7 +780,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -767,7 +790,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select atanh(1.0)",
+      "text": "SELECT atanh(1.0)",
       "name": "GetAtanh",
       "cmd": ":one",
       "columns": [
@@ -791,7 +814,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -800,7 +824,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select ceil(1.0)",
+      "text": "SELECT ceil(1.0)",
       "name": "GetCeil",
       "cmd": ":one",
       "columns": [
@@ -818,13 +842,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "integer"
+            "name": "real"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -833,7 +858,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select ceiling(1.0)",
+      "text": "SELECT ceiling(1.0)",
       "name": "GetCeilin",
       "cmd": ":one",
       "columns": [
@@ -851,13 +876,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "integer"
+            "name": "real"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -866,7 +892,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select cos(1.0)",
+      "text": "SELECT cos(1.0)",
       "name": "GetCos",
       "cmd": ":one",
       "columns": [
@@ -890,7 +916,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -899,7 +926,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select cosh(1.0)",
+      "text": "SELECT cosh(1.0)",
       "name": "GetCosh",
       "cmd": ":one",
       "columns": [
@@ -923,7 +950,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -932,7 +960,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select degrees(1.0)",
+      "text": "SELECT degrees(1.0)",
       "name": "GetDegrees",
       "cmd": ":one",
       "columns": [
@@ -956,7 +984,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -965,7 +994,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select exp(1.0)",
+      "text": "SELECT exp(1.0)",
       "name": "GetExp",
       "cmd": ":one",
       "columns": [
@@ -989,7 +1018,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -998,7 +1028,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select floor(1.0)",
+      "text": "SELECT floor(1.0)",
       "name": "GetFloor",
       "cmd": ":one",
       "columns": [
@@ -1016,13 +1046,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "integer"
+            "name": "real"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1031,7 +1062,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select ln(1.0)",
+      "text": "SELECT ln(1.0)",
       "name": "GetLn",
       "cmd": ":one",
       "columns": [
@@ -1055,7 +1086,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1064,7 +1096,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select log(1.0)",
+      "text": "SELECT log(1.0)",
       "name": "GetLog",
       "cmd": ":one",
       "columns": [
@@ -1088,7 +1120,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1097,7 +1130,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select log10(1.0)",
+      "text": "SELECT log10(1.0)",
       "name": "GetLog10",
       "cmd": ":one",
       "columns": [
@@ -1121,7 +1154,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1130,7 +1164,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select log(1.0, 2.0)",
+      "text": "SELECT log(1.0, 2.0)",
       "name": "GetLogBase",
       "cmd": ":one",
       "columns": [
@@ -1154,7 +1188,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1163,7 +1198,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select log2(1.0)",
+      "text": "SELECT log2(1.0)",
       "name": "GetLog2",
       "cmd": ":one",
       "columns": [
@@ -1187,7 +1222,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1196,7 +1232,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select mod(1, 2)",
+      "text": "SELECT mod(1, 2)",
       "name": "GetMod",
       "cmd": ":one",
       "columns": [
@@ -1220,7 +1256,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1229,7 +1266,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select pi()",
+      "text": "SELECT pi()",
       "name": "GetPi",
       "cmd": ":one",
       "columns": [
@@ -1253,7 +1290,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1262,7 +1300,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select pow(1, 2)",
+      "text": "SELECT pow(1, 2)",
       "name": "GetPow",
       "cmd": ":one",
       "columns": [
@@ -1286,7 +1324,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1295,7 +1334,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select power(1, 2)",
+      "text": "SELECT power(1, 2)",
       "name": "GetPower",
       "cmd": ":one",
       "columns": [
@@ -1319,7 +1358,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1328,7 +1368,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select radians(1)",
+      "text": "SELECT radians(1)",
       "name": "GetRadians",
       "cmd": ":one",
       "columns": [
@@ -1352,7 +1392,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1361,7 +1402,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select sin(1.0)",
+      "text": "SELECT sin(1.0)",
       "name": "GetSin",
       "cmd": ":one",
       "columns": [
@@ -1385,7 +1426,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1394,7 +1436,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select sinh(1.0)",
+      "text": "SELECT sinh(1.0)",
       "name": "GetSinh",
       "cmd": ":one",
       "columns": [
@@ -1418,7 +1460,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1427,7 +1470,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select sqrt(1.0)",
+      "text": "SELECT sqrt(1.0)",
       "name": "GetSqrt",
       "cmd": ":one",
       "columns": [
@@ -1451,7 +1494,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1460,7 +1504,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select tan(1.0)",
+      "text": "SELECT tan(1.0)",
       "name": "GetTan",
       "cmd": ":one",
       "columns": [
@@ -1484,7 +1528,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1493,7 +1538,7 @@
       "insert_into_table": null
     },
     {
-      "text": "select trunc(1.0)",
+      "text": "SELECT trunc(1.0)",
       "name": "GetTrunc",
       "cmd": ":one",
       "columns": [
@@ -1511,13 +1556,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "integer"
+            "name": "real"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1550,7 +1596,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1583,7 +1630,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1616,7 +1664,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1649,7 +1698,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1682,7 +1732,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1715,7 +1766,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1748,7 +1800,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1781,7 +1834,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1796,7 +1850,7 @@
       "columns": [
         {
           "name": "ifnull",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -1814,7 +1868,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1829,7 +1884,7 @@
       "columns": [
         {
           "name": "iif",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -1847,7 +1902,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1880,7 +1936,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1913,7 +1970,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1946,7 +2004,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1979,7 +2038,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2012,7 +2072,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2027,7 +2088,7 @@
       "columns": [
         {
           "name": "likelihood",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2045,7 +2106,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2060,7 +2122,7 @@
       "columns": [
         {
           "name": "likely",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2078,7 +2140,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2111,7 +2174,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2144,7 +2208,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2177,7 +2242,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2192,7 +2258,7 @@
       "columns": [
         {
           "name": "max",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2210,7 +2276,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2225,7 +2292,7 @@
       "columns": [
         {
           "name": "min",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2243,7 +2310,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2276,7 +2344,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2309,7 +2378,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2342,7 +2412,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2357,7 +2428,7 @@
       "columns": [
         {
           "name": "random",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2369,13 +2440,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "any"
+            "name": "integer"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2390,7 +2462,7 @@
       "columns": [
         {
           "name": "randomblob",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2402,13 +2474,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "any"
+            "name": "blob"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2441,7 +2514,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2474,7 +2548,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2507,7 +2582,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2540,7 +2616,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2573,7 +2650,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2606,7 +2684,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2621,7 +2700,7 @@
       "columns": [
         {
           "name": "soundex",
-          "not_null": true,
+          "not_null": false,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -2633,13 +2712,14 @@
           "type": {
             "catalog": "",
             "schema": "",
-            "name": "text"
+            "name": "any"
           },
           "is_sqlc_slice": false,
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2672,7 +2752,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2705,7 +2786,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2738,7 +2820,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2771,7 +2854,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2804,7 +2888,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2837,7 +2922,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2870,7 +2956,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2903,7 +2990,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2936,7 +3024,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -2969,7 +3058,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3002,7 +3092,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3035,7 +3126,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3068,7 +3160,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3083,7 +3176,7 @@
       "columns": [
         {
           "name": "unlikely",
-          "not_null": false,
+          "not_null": true,
           "is_array": false,
           "comment": "",
           "length": -1,
@@ -3101,7 +3194,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3134,7 +3228,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3167,7 +3262,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3176,5 +3272,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

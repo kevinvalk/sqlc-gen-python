@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_datemultirange_null",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tsrange_null",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tsmultirange_null",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tstzrange_null",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tstzmultirange_null",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_numrange_null",
@@ -198,7 +204,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_nummultirange_null",
@@ -224,7 +231,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int4range_null",
@@ -250,7 +258,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int4multirange_null",
@@ -276,7 +285,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int8range_null",
@@ -302,7 +312,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int8multirange_null",
@@ -328,7 +339,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_daterange",
@@ -354,7 +366,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_datemultirange",
@@ -380,7 +393,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tsrange",
@@ -406,7 +420,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tsmultirange",
@@ -432,7 +447,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tstzrange",
@@ -458,7 +474,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_tstzmultirange",
@@ -484,7 +501,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_numrange",
@@ -510,7 +528,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_nummultirange",
@@ -536,7 +555,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int4range",
@@ -562,7 +582,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int4multirange",
@@ -588,7 +609,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int8range",
@@ -614,7 +636,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "v_int8multirange",
@@ -640,7 +663,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -688,7 +712,8 @@
           "embed_table": null,
           "original_name": "v_daterange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_datemultirange_null",
@@ -714,7 +739,8 @@
           "embed_table": null,
           "original_name": "v_datemultirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tsrange_null",
@@ -740,7 +766,8 @@
           "embed_table": null,
           "original_name": "v_tsrange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tsmultirange_null",
@@ -766,7 +793,8 @@
           "embed_table": null,
           "original_name": "v_tsmultirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tstzrange_null",
@@ -792,7 +820,8 @@
           "embed_table": null,
           "original_name": "v_tstzrange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tstzmultirange_null",
@@ -818,7 +847,8 @@
           "embed_table": null,
           "original_name": "v_tstzmultirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_numrange_null",
@@ -844,7 +874,8 @@
           "embed_table": null,
           "original_name": "v_numrange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_nummultirange_null",
@@ -870,7 +901,8 @@
           "embed_table": null,
           "original_name": "v_nummultirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int4range_null",
@@ -896,7 +928,8 @@
           "embed_table": null,
           "original_name": "v_int4range_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int4multirange_null",
@@ -922,7 +955,8 @@
           "embed_table": null,
           "original_name": "v_int4multirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int8range_null",
@@ -948,7 +982,8 @@
           "embed_table": null,
           "original_name": "v_int8range_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int8multirange_null",
@@ -974,7 +1009,8 @@
           "embed_table": null,
           "original_name": "v_int8multirange_null",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_daterange",
@@ -1000,7 +1036,8 @@
           "embed_table": null,
           "original_name": "v_daterange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_datemultirange",
@@ -1026,7 +1063,8 @@
           "embed_table": null,
           "original_name": "v_datemultirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tsrange",
@@ -1052,7 +1090,8 @@
           "embed_table": null,
           "original_name": "v_tsrange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tsmultirange",
@@ -1078,7 +1117,8 @@
           "embed_table": null,
           "original_name": "v_tsmultirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tstzrange",
@@ -1104,7 +1144,8 @@
           "embed_table": null,
           "original_name": "v_tstzrange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_tstzmultirange",
@@ -1130,7 +1171,8 @@
           "embed_table": null,
           "original_name": "v_tstzmultirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_numrange",
@@ -1156,7 +1198,8 @@
           "embed_table": null,
           "original_name": "v_numrange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_nummultirange",
@@ -1182,7 +1225,8 @@
           "embed_table": null,
           "original_name": "v_nummultirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int4range",
@@ -1208,7 +1252,8 @@
           "embed_table": null,
           "original_name": "v_int4range",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int4multirange",
@@ -1234,7 +1279,8 @@
           "embed_table": null,
           "original_name": "v_int4multirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int8range",
@@ -1260,7 +1306,8 @@
           "embed_table": null,
           "original_name": "v_int8range",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "v_int8multirange",
@@ -1286,7 +1333,8 @@
           "embed_table": null,
           "original_name": "v_int8multirange",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -1295,5 +1343,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

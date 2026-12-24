@@ -16,25 +16,14 @@ mod spec;
 
 /// We keep one Python argument per chosen name and record which argument binds each SQL placeholder.
 pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &Statement) -> Result<(Vec<Field>, Sql)> {
-    let columns = crate::sqlc_typing::parameter_columns(statement, query)?;
-
-    // sqlc's Go codegen numbers parameters that spell one name, but a name the user chose (`sqlc.arg`, `@name`) must
-    // bind the placeholder it was written at, so it never takes or gives a suffix. Every later use of such a name holds
-    // the index of its first use.
-    let mut chosen = HashMap::new();
+    let parameters = crate::sqlc_typing::parameters(statement, query)?;
     let mut spellings = Vec::new();
-    let mut arguments = Vec::with_capacity(columns.len());
     let mut seen: HashMap<String, &plugin::Column> = HashMap::new();
-    for column in &columns {
-        let argument = if column.is_named_param && !column.name.is_empty() {
-            *chosen.entry(&column.name).or_insert(spellings.len())
-        } else {
-            spellings.len()
-        };
-        arguments.push(argument);
-        if argument < spellings.len() {
+    for parameter in &parameters {
+        if parameter.argument < spellings.len() {
             continue;
         }
+        let column = &parameter.column;
         let spelling = resolver.spelling(&column.name);
         spellings.push(spelling);
         if column.name.is_empty() {
@@ -63,11 +52,13 @@ pub(super) fn resolve(query: &plugin::Query, resolver: &Resolver, statement: &St
         resolver.config.records,
     )?;
     let mut fields: Vec<Field> = Vec::with_capacity(names.len());
-    let mut binds = Vec::with_capacity(columns.len());
-    for (position, ((column, parameter), argument)) in columns.iter().zip(&query.params).zip(arguments).enumerate() {
+    let mut binds = Vec::with_capacity(parameters.len());
+    for parameter in &parameters {
+        let column = &parameter.column;
+        let argument = parameter.argument;
         let name = &names[argument];
         binds.push(Bind {
-            number: crate::sqlc_typing::bind_number(resolver.engine, position, parameter),
+            number: parameter.number,
             argument,
             name,
             slice: column.is_sqlc_slice.then_some(column.name.as_str()),

@@ -9,9 +9,11 @@ fn a_type_reads_the_same_bare_or_pg_catalog_qualified() {
     for (bare, qualified) in [
         ("int8", "pg_catalog.int8"),
         ("bool", "pg_catalog.bool"),
+        ("bit varying", "pg_catalog.varbit"),
         ("numeric", "pg_catalog.numeric"),
         ("timestamptz", "pg_catalog.timestamptz"),
     ] {
+        assert_eq!(type_name(bare), type_name(qualified), "{bare}");
         assert_eq!(scalar_type(bare), scalar_type(qualified), "{bare}");
     }
 }

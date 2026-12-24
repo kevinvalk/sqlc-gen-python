@@ -1,5 +1,4 @@
-use super::*;
-use crate::engine::{Piece, binds};
+use crate::engine::{Engine, Piece, binds};
 
 /// The numbers of the placeholders `sql` holds as code, in order.
 fn found(sql: &str) -> Vec<i32> {
@@ -88,15 +87,13 @@ fn an_escape_string_goes_on_after_whitespace_holding_a_newline() {
     for sql in ["SELECT E'a'\n'\\' $1 '", "SELECT E'a' \r\n\t'\\' $1 '"] {
         assert_eq!(found(sql), [0; 0], "{sql:?}");
     }
-    // Not across a comment in libpg_query, which sqlc parses with, nor without a newline
+    // Not across a comment in libpg_query, nor without a newline
     assert_eq!(found("SELECT E'a' -- c\n'\\' $1 ''"), [1]);
     assert_eq!(found("SELECT E'a' '\\' $1 ''"), [1]);
 }
 
 #[test]
 fn a_named_parameter_sqlc_left_as_written_is_an_error() {
-    // sqlc does not analyse MERGE, so `@amount` reaches PostgreSQL, which reads it as the absolute value of the column
-    // `amount`
     for (sql, param) in [
         ("UPDATE SET amount = b.amount - @amount", "@amount"),
         (r#"SELECT @"Amount""#, r#"@"Amount""#),
@@ -109,12 +106,6 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
             "{sql}: {error}"
         );
     }
-    // PostgreSQL reads `=@` as one operator, so sqlc saw no parameter and left the name as written
-    let glued = error("SELECT id FROM t WHERE id=@id", &[]);
-    assert!(
-        glued.contains("as the operator =@") && glued.contains("write a space before @id"),
-        "{glued}"
-    );
     // Operators holding `@`, and what is not code
     for sql in [
         "SELECT tags @> '{a}', tags <@ tags, tags <@tags, a @@ b, @-x, @ x, @1",
@@ -122,15 +113,5 @@ fn a_named_parameter_sqlc_left_as_written_is_an_error() {
         "SELECT x@--a\n",
     ] {
         assert_eq!(found(sql), [0; 0], "{sql}");
-    }
-}
-
-#[test]
-fn an_identifier_is_one_word_to_postgresql() {
-    for name in ["day", "_x", "größe", "a$1"] {
-        assert!(is_identifier(name), "{name}");
-    }
-    for name in ["", "1st", "+x", "Europe/Amsterdam", "a b"] {
-        assert!(!is_identifier(name), "{name}");
     }
 }

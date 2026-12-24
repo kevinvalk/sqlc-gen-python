@@ -205,14 +205,7 @@ pub fn modules(
     let mut defined = HashMap::new(); // Each module's functions and classes, with the query each is for
     let mut misnamed = HashSet::new();
     let mut files: HashMap<String, &String> = HashMap::new();
-    for query in sqlc_typing::checked_queries(resolver.engine, queries) {
-        let query = match query {
-            Ok(query) => query,
-            Err(error) => {
-                problems.note(error);
-                continue;
-            }
-        };
+    for query in queries {
         let file = &query.filename;
         let name = match module_name(file) {
             Ok(name) => Some(name),

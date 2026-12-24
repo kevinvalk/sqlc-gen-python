@@ -1,0 +1,1069 @@
+{
+  "settings": {
+    "engine": "googlesql"
+  },
+  "catalog": {
+    "comment": "",
+    "default_schema": "public",
+    "name": "",
+    "schemas": [
+      {
+        "comment": "",
+        "name": "public",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "public",
+        "tables": [
+          {
+            "rel": {
+              "catalog": "",
+              "schema": "public",
+              "name": "singers"
+            },
+            "columns": [
+              {
+                "name": "singer_id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "first_name",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": 1024,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "string"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "string",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "1024"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "last_name",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": 1024,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "string"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "string",
+                  "nullable": false,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "1024"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "full_name",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": 2048,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "string"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "string",
+                  "nullable": false,
+                  "args": [
+                    {
+                      "label": "",
+                      "int_value": "2048"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "active",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "bool"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "bool",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "updated_at",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "singers"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "timestamp"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "timestamp",
+                  "nullable": false,
+                  "args": []
+                }
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "rel": {
+              "catalog": "",
+              "schema": "public",
+              "name": "albums"
+            },
+            "columns": [
+              {
+                "name": "singer_id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "albums"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "album_id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "albums"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "title",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "albums"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "string"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "string",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "ident": "max"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "created_at",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "albums"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "timestamp"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "timestamp",
+                  "nullable": true,
+                  "args": []
+                }
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "rel": {
+              "catalog": "",
+              "schema": "public",
+              "name": "tickets"
+            },
+            "columns": [
+              {
+                "name": "ticket_id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "tickets"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "singer_id",
+                "not_null": true,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "tickets"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": false,
+                  "args": []
+                }
+              },
+              {
+                "name": "seat_id",
+                "not_null": false,
+                "is_array": false,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "tickets"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "int64"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 0,
+                "type_expr": {
+                  "name": "int64",
+                  "nullable": true,
+                  "args": []
+                }
+              },
+              {
+                "name": "embedding",
+                "not_null": false,
+                "is_array": true,
+                "comment": "",
+                "length": -1,
+                "is_named_param": false,
+                "is_func_call": false,
+                "scope": "",
+                "table": {
+                  "catalog": "",
+                  "schema": "public",
+                  "name": "tickets"
+                },
+                "table_alias": "",
+                "type": {
+                  "catalog": "",
+                  "schema": "",
+                  "name": "float32"
+                },
+                "is_sqlc_slice": false,
+                "embed_table": null,
+                "original_name": "",
+                "unsigned": false,
+                "array_dims": 1,
+                "type_expr": {
+                  "name": "array",
+                  "nullable": true,
+                  "args": [
+                    {
+                      "label": "",
+                      "type": {
+                        "name": "float32",
+                        "nullable": false,
+                        "args": []
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "INFORMATION_SCHEMA",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      },
+      {
+        "comment": "",
+        "name": "SPANNER_SYS",
+        "tables": [],
+        "enums": [],
+        "composite_types": []
+      }
+    ]
+  },
+  "queries": [
+    {
+      "text": "SELECT singer_id, first_name, last_name, full_name, active, updated_at FROM singers",
+      "name": "ListSingers",
+      "cmd": ":many",
+      "columns": [
+        {
+          "name": "singer_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "singer_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "first_name",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": 1024,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "string"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "first_name",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "string",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "int_value": "1024"
+              }
+            ]
+          }
+        },
+        {
+          "name": "last_name",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": 1024,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "string"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "last_name",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "string",
+            "nullable": false,
+            "args": [
+              {
+                "label": "",
+                "int_value": "1024"
+              }
+            ]
+          }
+        },
+        {
+          "name": "full_name",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": 2048,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "string"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "full_name",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "string",
+            "nullable": false,
+            "args": [
+              {
+                "label": "",
+                "int_value": "2048"
+              }
+            ]
+          }
+        },
+        {
+          "name": "active",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "bool"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "active",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "bool",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "updated_at",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "singers"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "timestamp"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "updated_at",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "timestamp",
+            "nullable": false,
+            "args": []
+          }
+        }
+      ],
+      "params": [],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT singer_id, album_id, title, created_at FROM albums WHERE singer_id = @singer_id",
+      "name": "ListAlbums",
+      "cmd": ":many",
+      "columns": [
+        {
+          "name": "singer_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "albums"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "singer_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "album_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "albums"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "album_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "title",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "albums"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "string"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "title",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "string",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "ident": "max"
+              }
+            ]
+          }
+        },
+        {
+          "name": "created_at",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "albums"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "timestamp"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "created_at",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "timestamp",
+            "nullable": true,
+            "args": []
+          }
+        }
+      ],
+      "params": [
+        {
+          "number": 1,
+          "column": {
+            "name": "singer_id",
+            "not_null": true,
+            "is_array": false,
+            "comment": "",
+            "length": -1,
+            "is_named_param": false,
+            "is_func_call": false,
+            "scope": "",
+            "table": {
+              "catalog": "",
+              "schema": "public",
+              "name": "albums"
+            },
+            "table_alias": "",
+            "type": {
+              "catalog": "",
+              "schema": "",
+              "name": "int64"
+            },
+            "is_sqlc_slice": false,
+            "embed_table": null,
+            "original_name": "singer_id",
+            "unsigned": false,
+            "array_dims": 0,
+            "type_expr": {
+              "name": "int64",
+              "nullable": false,
+              "args": []
+            }
+          },
+          "name": "singer_id"
+        }
+      ],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    },
+    {
+      "text": "SELECT ticket_id, singer_id, seat_id, embedding FROM tickets",
+      "name": "ListTickets",
+      "cmd": ":many",
+      "columns": [
+        {
+          "name": "ticket_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "tickets"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "ticket_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "singer_id",
+          "not_null": true,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "tickets"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "singer_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": false,
+            "args": []
+          }
+        },
+        {
+          "name": "seat_id",
+          "not_null": false,
+          "is_array": false,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "tickets"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "int64"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "seat_id",
+          "unsigned": false,
+          "array_dims": 0,
+          "type_expr": {
+            "name": "int64",
+            "nullable": true,
+            "args": []
+          }
+        },
+        {
+          "name": "embedding",
+          "not_null": false,
+          "is_array": true,
+          "comment": "",
+          "length": -1,
+          "is_named_param": false,
+          "is_func_call": false,
+          "scope": "",
+          "table": {
+            "catalog": "",
+            "schema": "public",
+            "name": "tickets"
+          },
+          "table_alias": "",
+          "type": {
+            "catalog": "",
+            "schema": "",
+            "name": "float32"
+          },
+          "is_sqlc_slice": false,
+          "embed_table": null,
+          "original_name": "embedding",
+          "unsigned": false,
+          "array_dims": 1,
+          "type_expr": {
+            "name": "array",
+            "nullable": true,
+            "args": [
+              {
+                "label": "",
+                "type": {
+                  "name": "float32",
+                  "nullable": false,
+                  "args": []
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "params": [],
+      "comments": [],
+      "filename": "query.sql",
+      "insert_into_table": null
+    }
+  ],
+  "sqlc_version": "v1.32.0"
+}

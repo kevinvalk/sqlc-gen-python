@@ -19,8 +19,7 @@ dev = [
     # Draws the arguments of the runtime sweep (autoprop.py).
     "hypothesis==6.168.5",
     "mypy==2.4.1",
-    # PostgreSQL's own scanner, libpg_query, which sqlc parses with (through pg_query_go) and scanner.py holds the SQL
-    # rewriting to.
+    # We check the SQL rewriting against PostgreSQL's scanner in scanner.py.
     "pglast==7.22",
     "psycopg[binary]==3.3.8",
     # `records: pydantic`

@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "name",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "email",
@@ -94,7 +96,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "vip",
@@ -120,7 +123,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "preferred_method",
@@ -146,7 +150,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "metadata",
@@ -172,7 +177,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "created_at",
@@ -198,7 +204,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": "Someone we send invoices to."
@@ -234,7 +241,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "customer_id",
@@ -260,7 +268,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "number",
@@ -286,7 +295,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "status",
@@ -312,7 +322,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "total",
@@ -338,7 +349,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "issued_on",
@@ -364,7 +376,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "notes",
@@ -390,7 +403,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "attachment",
@@ -416,7 +430,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "pay_within",
@@ -442,7 +457,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "created_at",
@@ -468,7 +484,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -504,7 +521,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": true,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "position",
@@ -530,7 +548,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "description",
@@ -556,7 +575,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "quantity",
@@ -582,7 +602,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "unit_price",
@@ -608,7 +629,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -672,8 +694,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -701,8 +725,10 @@
             "embed_table": null,
             "original_name": "email",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -730,8 +756,10 @@
             "embed_table": null,
             "original_name": "vip",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -759,8 +787,10 @@
             "embed_table": null,
             "original_name": "preferred_method",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -788,8 +818,10 @@
             "embed_table": null,
             "original_name": "metadata",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -829,7 +861,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -855,7 +888,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "email",
@@ -881,7 +915,8 @@
           "embed_table": null,
           "original_name": "email",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "vip",
@@ -907,7 +942,8 @@
           "embed_table": null,
           "original_name": "vip",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "preferred_method",
@@ -933,7 +969,8 @@
           "embed_table": null,
           "original_name": "preferred_method",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "metadata",
@@ -959,7 +996,8 @@
           "embed_table": null,
           "original_name": "metadata",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -985,7 +1023,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1015,8 +1054,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1048,7 +1089,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "backslash",
@@ -1070,7 +1112,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1096,7 +1139,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1126,8 +1170,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -1166,7 +1212,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1192,7 +1239,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "email",
@@ -1218,7 +1266,8 @@
           "embed_table": null,
           "original_name": "email",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "vip",
@@ -1244,7 +1293,8 @@
           "embed_table": null,
           "original_name": "vip",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "preferred_method",
@@ -1270,7 +1320,8 @@
           "embed_table": null,
           "original_name": "preferred_method",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "metadata",
@@ -1296,7 +1347,8 @@
           "embed_table": null,
           "original_name": "metadata",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -1322,7 +1374,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1352,8 +1405,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -1391,7 +1446,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1417,7 +1473,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1447,8 +1504,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -1476,8 +1535,10 @@
             "embed_table": null,
             "original_name": "email",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -1515,7 +1576,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1541,7 +1603,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "email",
@@ -1567,7 +1630,8 @@
           "embed_table": null,
           "original_name": "email",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "vip",
@@ -1593,7 +1657,8 @@
           "embed_table": null,
           "original_name": "vip",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "preferred_method",
@@ -1619,7 +1684,8 @@
           "embed_table": null,
           "original_name": "preferred_method",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "metadata",
@@ -1645,7 +1711,8 @@
           "embed_table": null,
           "original_name": "metadata",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -1671,7 +1738,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1701,8 +1769,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -1738,7 +1808,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "name",
@@ -1764,7 +1835,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "email",
@@ -1790,7 +1862,8 @@
           "embed_table": null,
           "original_name": "email",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "vip",
@@ -1816,7 +1889,8 @@
           "embed_table": null,
           "original_name": "vip",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "preferred_method",
@@ -1842,7 +1916,8 @@
           "embed_table": null,
           "original_name": "preferred_method",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "metadata",
@@ -1868,7 +1943,8 @@
           "embed_table": null,
           "original_name": "metadata",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -1894,7 +1970,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1924,8 +2001,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -1963,7 +2042,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -1993,8 +2073,10 @@
             "embed_table": null,
             "original_name": "vip",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -2022,8 +2104,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -2051,8 +2135,10 @@
             "embed_table": null,
             "original_name": "email",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -2090,7 +2176,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -2116,8 +2203,10 @@
             "embed_table": null,
             "original_name": "",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -2145,8 +2234,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -2174,8 +2265,10 @@
             "embed_table": null,
             "original_name": "vip",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -2199,8 +2292,10 @@
             "embed_table": null,
             "original_name": "",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -2224,8 +2319,10 @@
             "embed_table": null,
             "original_name": "",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 6,
@@ -2253,8 +2350,10 @@
             "embed_table": null,
             "original_name": "preferred_method",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -2295,8 +2394,10 @@
             "embed_table": null,
             "original_name": "customer_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -2324,8 +2425,10 @@
             "embed_table": null,
             "original_name": "number",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -2353,8 +2456,10 @@
             "embed_table": null,
             "original_name": "issued_on",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -2382,8 +2487,10 @@
             "embed_table": null,
             "original_name": "notes",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -2411,8 +2518,10 @@
             "embed_table": null,
             "original_name": "attachment",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 6,
@@ -2440,8 +2549,10 @@
             "embed_table": null,
             "original_name": "pay_within",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -2481,7 +2592,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "customer_id",
@@ -2507,7 +2619,8 @@
           "embed_table": null,
           "original_name": "customer_id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "number",
@@ -2533,7 +2646,8 @@
           "embed_table": null,
           "original_name": "number",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "status",
@@ -2559,7 +2673,8 @@
           "embed_table": null,
           "original_name": "status",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "total",
@@ -2585,7 +2700,8 @@
           "embed_table": null,
           "original_name": "total",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "issued_on",
@@ -2611,7 +2727,8 @@
           "embed_table": null,
           "original_name": "issued_on",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "notes",
@@ -2637,7 +2754,8 @@
           "embed_table": null,
           "original_name": "notes",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "attachment",
@@ -2663,7 +2781,8 @@
           "embed_table": null,
           "original_name": "attachment",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "pay_within",
@@ -2689,7 +2808,8 @@
           "embed_table": null,
           "original_name": "pay_within",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -2715,7 +2835,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -2745,8 +2866,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -2782,7 +2905,8 @@
           "embed_table": null,
           "original_name": "status",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -2812,8 +2936,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -2849,7 +2975,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "customers",
@@ -2875,7 +3002,8 @@
           },
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -2905,8 +3033,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -2942,7 +3072,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "customer_id",
@@ -2968,7 +3099,8 @@
           "embed_table": null,
           "original_name": "customer_id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "number",
@@ -2994,7 +3126,8 @@
           "embed_table": null,
           "original_name": "number",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "status",
@@ -3020,7 +3153,8 @@
           "embed_table": null,
           "original_name": "status",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "total",
@@ -3046,7 +3180,8 @@
           "embed_table": null,
           "original_name": "total",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "issued_on",
@@ -3072,7 +3207,8 @@
           "embed_table": null,
           "original_name": "issued_on",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "notes",
@@ -3098,7 +3234,8 @@
           "embed_table": null,
           "original_name": "notes",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "attachment",
@@ -3124,7 +3261,8 @@
           "embed_table": null,
           "original_name": "attachment",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "pay_within",
@@ -3150,7 +3288,8 @@
           "embed_table": null,
           "original_name": "pay_within",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "created_at",
@@ -3176,7 +3315,8 @@
           "embed_table": null,
           "original_name": "created_at",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -3206,8 +3346,10 @@
             "embed_table": null,
             "original_name": "status",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -3235,8 +3377,10 @@
             "embed_table": null,
             "original_name": "customer_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3268,7 +3412,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -3298,8 +3443,10 @@
             "embed_table": null,
             "original_name": "customer_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3338,8 +3485,10 @@
             "embed_table": null,
             "original_name": "issued_on",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -3367,8 +3516,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3407,8 +3558,10 @@
             "embed_table": null,
             "original_name": "invoice_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -3436,8 +3589,10 @@
             "embed_table": null,
             "original_name": "position",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 3,
@@ -3465,8 +3620,10 @@
             "embed_table": null,
             "original_name": "description",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 4,
@@ -3494,8 +3651,10 @@
             "embed_table": null,
             "original_name": "quantity",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 5,
@@ -3523,8 +3682,10 @@
             "embed_table": null,
             "original_name": "unit_price",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [
@@ -3566,7 +3727,8 @@
           "embed_table": null,
           "original_name": "invoice_id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "position",
@@ -3592,7 +3754,8 @@
           "embed_table": null,
           "original_name": "position",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "description",
@@ -3618,7 +3781,8 @@
           "embed_table": null,
           "original_name": "description",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "quantity",
@@ -3644,7 +3808,8 @@
           "embed_table": null,
           "original_name": "quantity",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "unit_price",
@@ -3670,7 +3835,8 @@
           "embed_table": null,
           "original_name": "unit_price",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -3700,8 +3866,10 @@
             "embed_table": null,
             "original_name": "invoice_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3737,7 +3905,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "number",
@@ -3763,7 +3932,8 @@
           "embed_table": null,
           "original_name": "number",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "description",
@@ -3789,7 +3959,8 @@
           "embed_table": null,
           "original_name": "description",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3833,8 +4004,10 @@
             "embed_table": null,
             "original_name": "invoice_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -3862,8 +4035,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3902,8 +4077,10 @@
             "embed_table": null,
             "original_name": "customer_id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -3935,7 +4112,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [],
@@ -3975,7 +4153,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": true,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "empty_email",
@@ -3997,7 +4176,8 @@
           "embed_table": null,
           "original_name": "",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -4027,8 +4207,10 @@
             "embed_table": null,
             "original_name": "id",
             "unsigned": true,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -4036,5 +4218,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

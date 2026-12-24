@@ -13,7 +13,7 @@ pub(crate) fn check_macros(statement: &Statement) -> Result<()> {
     };
     if let Some(call) = statement.code.windows(4).find(is_call) {
         let name = format!("{}.{}", statement.original(&call[0]), statement.original(&call[2]));
-        return Err(unrewritten(statement.engine, &name));
+        return Err(unrewritten(&name));
     }
     Ok(())
 }
@@ -22,12 +22,8 @@ pub(crate) fn check_macros(statement: &Statement) -> Result<()> {
 pub(crate) fn misnumbered(engine: Engine) -> &'static str {
     match engine {
         Engine::PostgreSql => "",
-        // sqlc numbers a `sqlc.arg` among `?`s, and a `sqlc.slice` used twice, differently than SQLite does
-        Engine::Sqlite => {
-            "on SQLite, name every parameter of the statement with sqlc.arg rather than mix them with ?, \
-             and use a sqlc.slice once; in some clauses, such as HAVING, ORDER BY and \
-             ON CONFLICT ... DO UPDATE, sqlc reads no parameter at all"
-        }
+        // We get two bare placeholders but only one parameter for a repeated slice.
+        Engine::Sqlite => "on SQLite, use a sqlc.slice once per statement",
         // sqlc reports no parameter for the first three, and an executable comment is no code to our lexer
         Engine::MySql => {
             "on MySQL, sqlc reads no parameter in some subqueries, such as > ANY (SELECT ...), nor in \
@@ -37,29 +33,10 @@ pub(crate) fn misnumbered(engine: Engine) -> &'static str {
     }
 }
 
-/// A hint for the error about a named parameter sqlc left as written: where sqlc 1.31.1 reads none.
-fn unrewritten(engine: Engine, name: &str) -> Error {
-    let (reason, remedy) = match engine {
-        Engine::PostgreSql => (
-            "as it rewrites none in a statement it does not analyse, such as MERGE",
-            "write it as INSERT ... ON CONFLICT, or UPDATE ... FROM",
-        ),
-        Engine::Sqlite => (
-            "as on SQLite it reads no parameter in some clauses, such as HAVING, ORDER BY and \
-             ON CONFLICT ... DO UPDATE",
-            "write the row's own value as excluded.<column> in a DO UPDATE, \
-             and filter groups in a WHERE around a subquery rather than in a HAVING",
-        ),
-        Engine::MySql => (
-            "as on MySQL it reads no parameter in some subqueries, such as > ANY (SELECT ...) and \
-             > ALL (SELECT ...)",
-            "write = ANY as IN (SELECT ...), or compare with (SELECT min(...)) or \
-             (SELECT max(...))",
-        ),
-    };
-    Problem::new(format!("sqlc did not rewrite {name}, {reason}"), remedy).into()
-}
-
-pub(crate) fn named_placeholder(engine: Engine, name: &str) -> Error {
-    unrewritten(engine, &format!("{name} into a placeholder"))
+pub(crate) fn unrewritten(name: &str) -> Error {
+    Problem::new(
+        format!("sqlc did not rewrite {name} into a placeholder or column list"),
+        "check the macro or parameter name in the query",
+    )
+    .into()
 }

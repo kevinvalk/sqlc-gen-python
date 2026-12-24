@@ -59,10 +59,6 @@ Each is for someone else's bug, and goes when the bug does.
   - Fixed upstream when, after an asyncmy upgrade, `cargo xtask verify --mutants` no longer catches "asyncmy's execute called without the bridge".
   - Then remove the asynchronous half of `prelude` (`src/backend/pymysql.rs`), `Body::typed` (`src/backend/dbapi.rs`), the names only they read (`src/python/vocabulary.rs`), its pinned copy `ASYNCMY` (`tests/rust/support/prelude.rs`), the mutant and their specs; make the fixed release the minimum asyncmy (in the README), and re-bless.
 
-- **sqlc's SQLite parser** places each statement by characters but cuts the file by bytes, so after non-ASCII text every statement of the file is shifted and cut short ([sqlc#4235](https://github.com/sqlc-dev/sqlc/issues/4235)). We refuse such a file (`checked_queries` in `src/sqlc_typing/sqlc_fixes/mod.rs`).
-  - Upstream added a [regression test](https://github.com/sqlc-dev/sqlc/pull/4568). On a sqlc upgrade, `sqlite_query_text` in `cargo xtask capture` flags when both statements around a non-ASCII comment reach us whole.
-  - Then remove the check, its spec and the README limitation, and re-bless.
-
 - **asyncmy's MariaDB bulk insert** sends an integer above 2⁶³ − 1 as a signed one, as `pack_bulk_rows` never sets the unsigned flag in the `COM_STMT_BULK_EXECUTE` that a prepared `executemany` sends MariaDB: MariaDB refuses the row, and `INSERT IGNORE` stores 0 (TODO: no upstream issue yet, file one on long2ice/asyncmy and link it here). With asyncmy's prepared statements on MariaDB, the billing scenario's invoice ids start below 2⁶³ (`tests/python/suite/scenario_billing.py`), and `docs/reference.md` tells users.
   - Fixed upstream when, after an asyncmy upgrade, `test_asyncmy_binds_a_large_unsigned_integer_as_signed_in_a_mariadb_bulk_insert` fails.
   - Then remove that test, the exception in the billing scenario and the line in `docs/reference.md`.

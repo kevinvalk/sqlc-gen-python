@@ -4,11 +4,11 @@ usage: cargo xtask capture [--sqlc-bin PATH] [--check]
 
 We run every case of sqlc's own end-to-end suite (``internal/endtoend/testdata`` at the release tag ``.prototools``
 pins) and every example under ``examples/`` through sqlc's built-in ``json`` codegen, which dumps the exact
-``GenerateRequest`` a plugin gets. A case runs the way sqlc's ``TestReplay`` runs it: once per context it allows,
-``base`` (static analysis) and ``managed-db`` (analysed against a live PostgreSQL). Each request is reduced to what a
-wasm plugin sees, minus what a test case supplies itself, and written to:
+``GenerateRequest`` a plugin gets. We run the ``base`` and ``managed-db`` contexts by default, and ``core`` where
+sqlc's test explicitly requests it. Each request is reduced to what a wasm plugin sees, minus what a test case
+supplies itself, and written to:
 
-- ``tests/sqlc/endtoend/<case>/request[.managed-db][.<n>].json``: one file per distinct request, at the first case (in
+- ``tests/sqlc/endtoend/<case>/request[.<context>][.<n>].json``: one file per distinct request, at the first case (in
   path order) that produced it. The tree mirrors sqlc's testdata, so a request sits at the path of its Go output.
 - ``tests/sqlc/endtoend/<case>/schema[.<n>].sql`` beside it: the schema sqlc read for that package as one script a
   database can run, so the runtime sweep can build the tables a request describes.
@@ -145,9 +145,8 @@ POSTGRES = "16.15"
 SERVERS = 4
 
 CONFIGS = ("sqlc.json", "sqlc.yaml", "sqlc.yml")
-CONTEXTS = ("base", "managed-db")
-# The commands of sqlc's tests that compile a case's queries, as `generate` does. Any other (`parse`, `analyze`, `fmt`
-# after v1.31.1) reads SQL that need not compile, and sends a plugin nothing.
+DEFAULT_CONTEXTS = ("base", "managed-db")
+# Only these commands compile queries. `parse`, `analyze` and `fmt` send a plugin nothing.
 COMPILES = ("generate", "diff", "vet")
 # The settings that decide a request. The rest of a config (Go options, plugins, vet rules, cloud) never reaches a
 # plugin's input.
@@ -200,6 +199,7 @@ def main() -> None:
     shutil.rmtree(work / "check", ignore_errors=True)
     started = time.monotonic()
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # So a termination still cleans up
+    os.environ.pop("SQLCEXPERIMENT", None)  # Only the test case and its context choose the analyzer.
 
     require_tools()
     sqlc = sqlc_binary(args.sqlc_bin, version, work)
@@ -208,7 +208,6 @@ def main() -> None:
 
     upstream = copy_tree(source / TESTDATA, work / "run/upstream")
     local = copy_tree(EXAMPLES, work / "run/local")
-    sqlite_query_text(sqlc, work / "run/sqlite-text")
     runs = [*upstream_runs(upstream), *local_runs(local)]
     with ExitStack() as stack, ThreadPoolExecutor() as pool:
         free = postgres_servers(stack)
@@ -256,25 +255,6 @@ def main() -> None:
         print("\n".join(differences))
         sys.exit(f"the capture differs from what is committed; see {out}")
     wire_contract(sqlc)
-
-
-def sqlite_query_text(sqlc: Path, work: Path) -> None:
-    """Once sqlc preserves both statements we can drop the ASCII restriction for that version."""
-    work.mkdir(parents=True, exist_ok=True)
-    first, second = "SELECT id FROM customers", "SELECT id FROM customers WHERE id = ?"
-    (work / "schema.sql").write_text("CREATE TABLE customers(id integer PRIMARY KEY);\n")
-    (work / "query.sql").write_text(f"-- name: First :one\n-- café\n{first};\n\n-- name: Second :one\n{second};\n")
-    config = {"version": "2", "sql": [{"engine": "sqlite", "schema": "schema.sql", "queries": "query.sql"}]}
-    run = Run("sqlite-text", "base", "generate", work, config, {}, None)
-    outcome = generate_with(sqlc, run, config)
-    if outcome.status != "captured":
-        sys.exit(f"SQLite query text: {outcome.detail}")
-    (request,) = outcome.requests
-    queries = {query["name"]: query["text"] for query in request["queries"]}
-    if queries == {"First": first, "Second": second}:
-        sys.exit("sqlc now preserves SQLite text after a UTF-8 comment. Review checked_queries and the README")
-    if queries != {"First": first[:-1], "Second": ";\n\n" + second[:-2]}:
-        sys.exit(f"sqlc changed the SQLite UTF-8 offset failure. Review checked_queries for {queries!r}")
 
 
 def catalog_nullability(sqlc: Path, work: Path, server: str) -> None:
@@ -463,7 +443,10 @@ def wire_sqlite_and_mysql(wire: Wire) -> None:
         (wire.work / "sample.sql").write_text(schema)
         package = {"engine": engine, "schema": "sample.sql", "queries": query.name}
         config = {"version": "2", "plugins": [wire.plugin], "sql": [package | {"codegen": [codegen]}]}
-        query.write_text("-- name: Lookup :many\nSELECT id FROM sample WHERE id = sqlc.arg(pg_catalog_id);\n")
+        query.write_text(
+            "-- name: Lookup :many\nSELECT id FROM sample "
+            "WHERE (sqlc.narg(pg_catalog_id) IS NULL OR id = sqlc.narg(pg_catalog_id)) AND id = ?;\n"
+        )
         if engine == "sqlite":
             with query.open("a") as source:
                 source.write(
@@ -474,8 +457,8 @@ def wire_sqlite_and_mysql(wire: Wire) -> None:
         if (result := wire.generate(config)).returncode:
             sys.exit(f"sqlc rejected {engine} lookups: {result.stderr}")
         generated = (wire.work / "out/lookup.py").read_text()
-        if "pg_catalog_id: int" not in generated:
-            sys.exit(f"sqlc.arg(pg_catalog_id) lost its integer parameter on {engine}")
+        if "pg_catalog_id: int | None" not in generated:
+            sys.exit(f"sqlc.narg(pg_catalog_id) lost its nullable integer type on {engine}")
         if engine == "sqlite":
             if "def stream_put(" in generated or "def stream_find(" not in generated:
                 sys.exit("a SQLite WITH can stream a SELECT calling replace(), but cannot stream a REPLACE INTO")
@@ -763,14 +746,19 @@ def upstream_runs(root: Path) -> Iterator[Run]:
         children.clear()
         case = Path(directory)
         settings: Json = json.loads((case / "exec.json").read_text()) if "exec.json" in files else {}
-        for context in settings.get("contexts", CONTEXTS):
+        for context in settings.get("contexts", DEFAULT_CONTEXTS):
+            environment = settings.get("env", {})
+            if context == "core":
+                # TestReplay adds the case's own experiments to the ones its context enables.
+                experiments = environment.get("SQLCEXPERIMENT", "")
+                environment = environment | {"SQLCEXPERIMENT": f"coreanalyzer,{experiments}"}
             yield Run(
                 case=case.relative_to(root).as_posix(),
                 context=context,
                 command=settings.get("command", "generate"),
                 directory=case,
                 config=analysis_only(case / config),
-                environment=settings.get("env", {}),
+                environment=environment,
                 expected_error=expected_error(case, context),
             )
 
@@ -806,12 +794,12 @@ def expected_error(case: Path, context: str) -> str | None:
 
 def generate(sqlc: Path, free: Queue[str], run: Run) -> Outcome:
     """Run sqlc's ``json`` codegen, which writes the request a plugin would get."""
-    if run.context not in CONTEXTS:
-        return Outcome(run, "skipped", detail="sqlc's tests have no such context")
     if run.command not in COMPILES:
         return Outcome(run, "skipped", detail="sqlc's test compiles no queries")
-    if run.context == "base":
+    if run.context in {"base", "core"}:
         return generate_with(sqlc, run, run.config)
+    if run.context != "managed-db":
+        return Outcome(run, "skipped", detail="sqlc's tests have no such context")
     server = free.get()
     try:
         # As in sqlc's managed-db test context, every package is analysed on a server.

@@ -28,28 +28,7 @@ fn a_missing_parameter_type_cannot_turn_a_scalar_bind_into_a_slice() {
             ..Default::default()
         };
         assert!(
-            error_of(parameter_columns(&Engine::MySql.scan(&query.text), &query))
-                .contains("both a scalar and a sqlc.slice")
-        );
-    }
-}
-
-#[test]
-fn postgres_expression_names_have_no_special_meaning_on_mysql_or_sqlite() {
-    let query = plugin::Query {
-        params: vec![param(
-            1,
-            plugin::Column {
-                is_named_param: true,
-                ..column("pg_catalog_id", "integer", true)
-            },
-        )],
-        ..Default::default()
-    };
-    for engine in [Engine::MySql, Engine::Sqlite] {
-        assert_eq!(
-            parameter_columns(&engine.scan(&query.text), &query).unwrap()[0].name,
-            "pg_catalog_id"
+            error_of(parameters(&Engine::MySql.scan(&query.text), &query)).contains("both a scalar and a sqlc.slice")
         );
     }
 }
@@ -65,18 +44,28 @@ fn a_row_comparison_refuses_a_parameter_that_sqlc_typed_by_another_column() {
             }),
         )
     };
-    let run = |right: &str| {
-        let query = plugin::Query {
-            params: vec![param(1, column("name", "text", true)), wrong()],
-            ..query(
-                ":exec",
-                &format!("DELETE FROM authors WHERE (name, id) < ($1, {right})"),
-            )
+    for (engine, first, right, cast) in [
+        (Engine::PostgreSql, "$1", "$2", "$2::bigint"),
+        (Engine::Sqlite, "?1", "?2", "CAST(?2 AS INTEGER)"),
+    ] {
+        let run = |second: &str| {
+            let query = plugin::Query {
+                params: vec![param(1, column("name", "text", true)), wrong()],
+                ..query(
+                    ":exec",
+                    &format!("DELETE FROM authors WHERE (name, id) >= ({first}, {second})"),
+                )
+            };
+            check_parameters(engine, &query)
         };
-        check_parameters(Engine::PostgreSql, &query)
-    };
-    assert!(error_of(run("$2")).contains("sqlc typed it by \"name\""));
-    run("$2::bigint").unwrap();
+        let error = error_of(run(right));
+        assert!(
+            error.contains(&format!("parameter {right} is compared with \"id\"")),
+            "{error}"
+        );
+        assert!(error.contains("sqlc typed it by \"name\""), "{error}");
+        run(cast).unwrap();
+    }
 }
 
 #[test]

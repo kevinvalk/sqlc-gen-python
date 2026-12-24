@@ -1,8 +1,4 @@
 case	context	request	note
-accurate_cte/postgresql/stdlib	managed-db	accurate_cte/postgresql/stdlib/request.managed-db.json	
-accurate_enum/postgresql/stdlib	managed-db	accurate_enum/postgresql/stdlib/request.managed-db.json	
-accurate_sqlite/sqlite/stdlib	managed-db	accurate_sqlite/sqlite/stdlib/request.managed-db.json	
-accurate_star_expansion/postgresql/stdlib	managed-db	accurate_star_expansion/postgresql/stdlib/request.managed-db.json	
 alias/mysql	base	alias/mysql/request.json	
 alias/mysql	managed-db	alias/mysql/request.json	
 alias/postgresql/pgx/v4	base	alias/postgresql/pgx/v4/request.json	
@@ -37,6 +33,7 @@ array_text_join/pgx/v5	base	array_text_join/pgx/v4/request.json
 array_text_join/pgx/v5	managed-db	array_text_join/pgx/v4/request.json	
 array_text_join/stdlib	base	array_text_join/pgx/v4/request.json	
 array_text_join/stdlib	managed-db	array_text_join/pgx/v4/request.json	
+array_unnest/googlesql	base	array_unnest/googlesql/request.json	
 bad_config/engine	base	-	error: error creating compiler: unknown engine: bad_engine
 bad_config/engine	managed-db	-	error: error creating compiler: unknown engine: bad_engine
 batch/postgresql/pgx/v4	base	batch/postgresql/pgx/v4/request.json	
@@ -108,6 +105,8 @@ citext/pgx	base	citext/pgx/request.json
 citext/pgx	managed-db	citext/pgx/request.json	
 citext/stdlib	base	citext/pgx/request.json	
 citext/stdlib	managed-db	citext/pgx/request.json	
+clickhouse_mixed_placeholders/clickhouse	base	-	error: query.sql:2:59: query mixes the named placeholder "name" with a positional one; bind every parameter by name or every one by position
+clickhouse_named_placeholders/clickhouse	base	clickhouse_named_placeholders/clickhouse/request.json	
 coalesce/mysql	base	coalesce/mysql/request.json	
 coalesce/mysql	managed-db	coalesce/mysql/request.json	
 coalesce/postgresql/pgx/v4	base	coalesce/postgresql/pgx/v4/request.json	
@@ -130,6 +129,7 @@ coalesce_join/postgresql	base	coalesce_join/postgresql/request.json
 coalesce_join/postgresql	managed-db	coalesce_join/postgresql/request.json	
 coalesce_params/mysql	base	coalesce_params/mysql/request.json	
 codegen_json	base	build_tags/postgresql/stdlib/request.json	
+codegen_json_type_expr	base	codegen_json_type_expr/request.json	
 codegen_struct_field_names/stdlib	base	codegen_struct_field_names/stdlib/request.json	
 codegen_struct_field_names/stdlib	managed-db	codegen_struct_field_names/stdlib/request.json	
 column_alias/stdlib	managed-db	column_alias/stdlib/request.managed-db.json	
@@ -199,12 +199,22 @@ copyfrom_multicolumn_parameter_limit/mysql	base	copyfrom_multicolumn_parameter_l
 copyfrom_multicolumn_parameter_limit/mysql	managed-db	copyfrom_multicolumn_parameter_limit/mysql/request.json	
 copyfrom_named_params/postgresql/pgx	base	copyfrom_named_params/postgresql/pgx/request.json	
 copyfrom_named_params/postgresql/pgx	managed-db	copyfrom_named_params/postgresql/pgx/request.json	
+copyfrom_no_params/mysql	base	-	error: query.sql:1:1: :copyfrom requires parameters
+copyfrom_no_params/mysql	managed-db	-	error: query.sql:1:1: :copyfrom requires parameters
+copyfrom_no_params/pgx/v5	base	-	error: query.sql:1:1: :copyfrom requires parameters
+copyfrom_no_params/pgx/v5	managed-db	-	error: query.sql:1:1: :copyfrom requires parameters
 copyfrom_singlecolumn/postgresql/pgx/v4	base	copyfrom_singlecolumn/postgresql/pgx/v4/request.json	
 copyfrom_singlecolumn/postgresql/pgx/v4	managed-db	copyfrom_singlecolumn/postgresql/pgx/v4/request.managed-db.json	
 copyfrom_singlecolumn/postgresql/pgx/v5	base	copyfrom_singlecolumn/postgresql/pgx/v4/request.json	
 copyfrom_singlecolumn/postgresql/pgx/v5	managed-db	copyfrom_singlecolumn/postgresql/pgx/v4/request.managed-db.json	
 copyfrom_singlecolumn_struct_only/mysql	base	copyfrom_singlecolumn_struct_only/mysql/request.json	
 copyfrom_singlecolumn_struct_only/mysql	managed-db	copyfrom_singlecolumn_struct_only/mysql/request.json	
+copyfrom_unsupported_engine/duckdb	base	copyfrom_unsupported_engine/duckdb/request.json	sqlc expects: error generating code: :copyfrom is only supported by pgx and github.com/go-sql-driver/mysql
+copyfrom_unsupported_engine/duckdb	managed-db	copyfrom_unsupported_engine/duckdb/request.json	sqlc expects: error generating code: :copyfrom is only supported by pgx and github.com/go-sql-driver/mysql
+core_types/clickhouse	base	core_types/clickhouse/request.json	
+core_types/duckdb	base	core_types/duckdb/request.json	
+core_types/googlesql	base	core_types/googlesql/request.json	
+core_types/mssql	base	core_types/mssql/request.json	
 count_star/mysql	base	count_star/mysql/request.json	
 count_star/mysql	managed-db	count_star/mysql/request.json	
 count_star/postgresql/pgx/v4	base	count_star/postgresql/pgx/v4/request.json	
@@ -223,6 +233,7 @@ create_table_like/mysql	base	create_table_like/mysql/request.json
 create_table_like/mysql	managed-db	create_table_like/mysql/request.json	
 create_table_like/postgresql	base	create_table_like/postgresql/request.json	
 create_table_like/postgresql	managed-db	create_table_like/postgresql/request.json	
+create_view/googlesql	base	create_view/googlesql/request.json	
 create_view/mysql	base	create_view/mysql/request.json	
 create_view/mysql	managed-db	create_view/mysql/request.json	
 create_view/postgresql	base	create_view/postgresql/request.json	
@@ -297,6 +308,7 @@ datatype/stdlib	base	datatype/pgx/v4/request.json
 datatype/stdlib	managed-db	datatype/pgx/v4/request.managed-db.json	
 ddl_alter_materialized_views_set_schema/postgresql/pgx	base	ddl_alter_materialized_views_set_schema/postgresql/pgx/request.json	
 ddl_alter_materialized_views_set_schema/postgresql/pgx	managed-db	ddl_alter_materialized_views_set_schema/postgresql/pgx/request.json	
+ddl_alter_table_add_column/googlesql	base	ddl_alter_table_add_column/googlesql/request.json	
 ddl_alter_table_add_column/mysql	base	ddl_alter_table_add_column/mysql/request.json	
 ddl_alter_table_add_column/mysql	managed-db	ddl_alter_table_add_column/mysql/request.json	
 ddl_alter_table_add_column/postgresql/pgx/v4	base	ddl_alter_table_add_column/postgresql/pgx/v4/request.json	
@@ -313,6 +325,7 @@ ddl_alter_table_add_column_if_not_exists/postgresql/pgx/v5	base	ddl_alter_table_
 ddl_alter_table_add_column_if_not_exists/postgresql/pgx/v5	managed-db	ddl_alter_table_add_column_if_not_exists/postgresql/pgx/v4/request.managed-db.json	
 ddl_alter_table_add_column_if_not_exists/postgresql/stdlib	base	ddl_alter_table_add_column_if_not_exists/postgresql/pgx/v4/request.json	
 ddl_alter_table_add_column_if_not_exists/postgresql/stdlib	managed-db	ddl_alter_table_add_column_if_not_exists/postgresql/pgx/v4/request.managed-db.json	
+ddl_alter_table_alter_type/googlesql	base	ddl_alter_table_alter_type/googlesql/request.json	
 ddl_alter_table_alter_type/mysql	base	ddl_alter_table_alter_type/mysql/request.json	
 ddl_alter_table_alter_type/mysql	managed-db	ddl_alter_table_alter_type/mysql/request.json	
 ddl_alter_table_alter_type/postgresql/pgx/v4	base	ddl_alter_table_alter_type/postgresql/pgx/v4/request.json	
@@ -339,6 +352,7 @@ ddl_alter_table_column_drop_not_null/postgresql/pgx/v5	base	ddl_alter_table_colu
 ddl_alter_table_column_drop_not_null/postgresql/pgx/v5	managed-db	ddl_alter_table_column_drop_not_null/postgresql/pgx/v4/request.managed-db.json	
 ddl_alter_table_column_drop_not_null/postgresql/stdlib	base	ddl_alter_table_column_drop_not_null/postgresql/pgx/v4/request.json	
 ddl_alter_table_column_drop_not_null/postgresql/stdlib	managed-db	ddl_alter_table_column_drop_not_null/postgresql/pgx/v4/request.managed-db.json	
+ddl_alter_table_drop_column/googlesql	base	ddl_alter_table_drop_column/googlesql/request.json	
 ddl_alter_table_drop_column/mysql	base	ddl_alter_table_change_column/mysql/request.json	
 ddl_alter_table_drop_column/mysql	managed-db	ddl_alter_table_change_column/mysql/request.json	
 ddl_alter_table_drop_column/postgresql/pgx/v4	base	ddl_alter_table_drop_column/postgresql/pgx/v4/request.json	
@@ -375,6 +389,7 @@ ddl_alter_table_index/postgresql/pgx/v5	base	ddl_alter_table_index/postgresql/pg
 ddl_alter_table_index/postgresql/pgx/v5	managed-db	ddl_alter_table_index/postgresql/pgx/v4/request.managed-db.json	
 ddl_alter_table_index/postgresql/stdlib	base	ddl_alter_table_index/postgresql/pgx/v4/request.json	
 ddl_alter_table_index/postgresql/stdlib	managed-db	ddl_alter_table_index/postgresql/pgx/v4/request.managed-db.json	
+ddl_alter_table_rename/googlesql	base	ddl_alter_table_rename/googlesql/request.json	
 ddl_alter_table_rename/mysql	base	ddl_alter_table_rename/mysql/request.json	
 ddl_alter_table_rename/mysql	managed-db	ddl_alter_table_rename/mysql/request.json	
 ddl_alter_table_rename/postgresql/pgx/v4	base	ddl_alter_table_rename/postgresql/pgx/v4/request.json	
@@ -634,6 +649,7 @@ ddl_pg_temp/postgresql/stdlib	base	ddl_pg_temp/postgresql/pgx/v4/request.json
 ddl_pg_temp/postgresql/stdlib	managed-db	ddl_pg_temp/postgresql/pgx/v4/request.managed-db.json	
 ddl_rename_drop_materialized_views/postgresql/pgx/v4	managed-db	ddl_rename_drop_materialized_views/postgresql/pgx/v4/request.managed-db.json	
 ddl_rename_drop_materialized_views/postgresql/pgx/v5	managed-db	ddl_rename_drop_materialized_views/postgresql/pgx/v4/request.managed-db.json	
+ddl_spanner/googlesql	base	ddl_spanner/googlesql/request.json	
 delete_from/mysql	base	delete_from/mysql/request.json	
 delete_from/mysql	managed-db	delete_from/mysql/request.json	
 delete_from/postgresql/pgx/v4	base	delete_from/postgresql/pgx/v4/request.json	
@@ -657,6 +673,7 @@ do/postgresql/pgx	base	do/postgresql/pgx/request.json
 do/postgresql/pgx	managed-db	do/postgresql/pgx/request.json	
 do/postgresql/pq	base	do/postgresql/pgx/request.json	
 do/postgresql/pq	managed-db	do/postgresql/pgx/request.json	
+duckdb_json/duckdb	base	duckdb_json/duckdb/request.json	
 duplicate_go_names/enum	base	duplicate_go_names/enum/request.json	sqlc expects: error generating code: struct name conflicts with enum name: Foo
 duplicate_go_names/enum	managed-db	duplicate_go_names/enum/request.json	sqlc expects: error generating code: struct name conflicts with enum name: Foo
 duplicate_go_names/null_enum	base	duplicate_go_names/null_enum/request.json	sqlc expects: error generating code: struct name conflicts with enum name: NullFoo
@@ -771,6 +788,15 @@ exec_rows/go_postgresql_pgx/v5	base	exec_rows/go_postgresql_pgx/v4/request.json
 exec_rows/go_postgresql_pgx/v5	managed-db	exec_rows/go_postgresql_pgx/v4/request.managed-db.json	
 exec_rows/go_postgresql_stdlib	base	exec_rows/go_postgresql_pgx/v4/request.json	
 exec_rows/go_postgresql_stdlib	managed-db	exec_rows/go_postgresql_pgx/v4/request.managed-db.json	
+experiment_coreanalyzer/mysql	base	experiment_coreanalyzer/mysql/request.json	
+experiment_coreanalyzer/mysql	managed-db	experiment_coreanalyzer/mysql/request.json	
+experiment_coreanalyzer/postgresql/stdlib	base	experiment_coreanalyzer/postgresql/stdlib/request.json	
+experiment_coreanalyzer/postgresql/stdlib	managed-db	experiment_coreanalyzer/postgresql/stdlib/request.json	
+experiment_coreanalyzer/sqlite	base	experiment_coreanalyzer/sqlite/request.json	
+experiment_coreanalyzer/sqlite	managed-db	experiment_coreanalyzer/sqlite/request.json	
+fmt/mysql	base	-	skipped: sqlc's test compiles no queries
+fmt/postgresql	base	-	skipped: sqlc's test compiles no queries
+fmt/sqlite	base	-	skipped: sqlc's test compiles no queries
 full_outer_join/sqlite	base	full_outer_join/sqlite/request.json	
 full_outer_join/sqlite	managed-db	full_outer_join/sqlite/request.json	
 func_aggregate/pganalyze	managed-db	func_aggregate/pganalyze/request.managed-db.json	
@@ -797,12 +823,15 @@ func_call_cast/postgresql/stdlib	base	func_call_cast/postgresql/pgx/v4/request.j
 func_call_cast/postgresql/stdlib	managed-db	func_call_cast/postgresql/pgx/v4/request.json	
 func_call_cast/sqlite	base	func_call_cast/sqlite/request.json	
 func_call_cast/sqlite	managed-db	func_call_cast/sqlite/request.json	
+func_call_named_arg_unknown_func/pgx/v5	base	func_call_named_arg_unknown_func/pgx/v5/request.json	
 func_match_types/mysql	base	func_match_types/mysql/request.json	
 func_match_types/mysql	managed-db	func_match_types/mysql/request.json	
 func_match_types/postgresql	base	func_match_types/postgresql/request.json	
 func_match_types/postgresql	managed-db	func_match_types/postgresql/request.json	
 func_match_types/sqlite	base	func_match_types/sqlite/request.json	
 func_match_types/sqlite	managed-db	func_match_types/sqlite/request.json	
+func_nullability/googlesql	base	func_nullability/googlesql/request.json	
+func_out_args_no_return/pgx/v5	base	func_out_args_no_return/pgx/v5/request.json	
 func_out_param/pgx	base	func_out_param/pgx/request.json	
 func_out_param/pgx	managed-db	func_out_param/pgx/request.managed-db.json	
 func_return_date/postgresql/pganalyze	managed-db	func_return_date/postgresql/pganalyze/request.managed-db.json	
@@ -920,6 +949,8 @@ insert_values_public/postgresql/pgx/v5	base	insert_values_public/postgresql/pgx/
 insert_values_public/postgresql/pgx/v5	managed-db	insert_values_public/postgresql/pgx/v4/request.managed-db.json	
 insert_values_public/postgresql/stdlib	base	insert_values_public/postgresql/pgx/v4/request.json	
 insert_values_public/postgresql/stdlib	managed-db	insert_values_public/postgresql/pgx/v4/request.managed-db.json	
+insert_values_union/sqlite	base	insert_values_union/sqlite/request.json	
+insert_values_union/sqlite	managed-db	insert_values_union/sqlite/request.json	
 interval/pgx/v4	base	interval/pgx/v4/request.json	
 interval/pgx/v5	base	interval/pgx/v4/request.json	
 interval/stdlib	base	interval/pgx/v4/request.json	
@@ -944,6 +975,9 @@ invalid_params/pgx/v5	managed-db	-	error: query.sql:2:8: column "foo" does not e
 invalid_params/stdlib	base	-	error: query.sql:1:1: could not determine data type of parameter $1 query.sql:5:1: could not determine data type of parameter $2 query.sql:8:8: column "foo" does not exist query.sql:11:1: could not determine
 invalid_params/stdlib	managed-db	-	error: query.sql:2:8: column "foo" does not exist query.sql:5:8: column "foo" does not exist query.sql:8:8: column "foo" does not exist query.sql:8:20: could not determine data type of parameter $3
 invalid_params_type_mismatch/postgresql/pgx	managed-db	-	error: query.sql:3:12: column "name" is of type boolean but expression is of type bigint
+invalid_qualified_name/column/pgx/v5	base	-	error: query.sql:2:23: invalid column reference: w.x.y.z
+invalid_qualified_name/function/pgx/v5	base	-	error: query.sql:1:1: invalid name: w.x.y.z
+invalid_qualified_name/type/pgx/v5	base	-	error: query.sql:1:1: parse type name: invalid name: w.x.y.z query.sql:5:1: parse type name: invalid name: w.x.y.z
 invalid_queries_bar/pgx/v4	base	-	error: query.sql:1:1: INSERT has more target columns than expressions query.sql:5:1: INSERT has more expressions than target columns
 invalid_queries_bar/pgx/v4	managed-db	-	error: query.sql:2:23: INSERT has more target columns than expressions query.sql:5:35: INSERT has more expressions than target columns
 invalid_queries_bar/pgx/v5	base	-	error: query.sql:1:1: INSERT has more target columns than expressions query.sql:5:1: INSERT has more expressions than target columns
@@ -1080,6 +1114,8 @@ json_tags/snake_case/postgresql/pgx/v5	base	json_tags/camel_case/postgresql/pgx/
 json_tags/snake_case/postgresql/pgx/v5	managed-db	json_tags/camel_case/postgresql/pgx/v4/request.json	
 json_tags/snake_case/postgresql/stdlib	base	json_tags/camel_case/postgresql/pgx/v4/request.json	
 json_tags/snake_case/postgresql/stdlib	managed-db	json_tags/camel_case/postgresql/pgx/v4/request.json	
+json_tags_case_style_invalid	base	json_tags_case_style_invalid/request.json	sqlc expects: error generating code: invalid options: unsupported json_tags_case_style: "kebab"
+json_tags_case_style_invalid	managed-db	json_tags_case_style_invalid/request.managed-db.json	sqlc expects: error generating code: invalid options: unsupported json_tags_case_style: "kebab"
 json_tags_null_enum/camel_case/postgresql/stdlib	base	json_tags_null_enum/camel_case/postgresql/stdlib/request.json	
 json_tags_null_enum/camel_case/postgresql/stdlib	managed-db	json_tags_null_enum/camel_case/postgresql/stdlib/request.managed-db.json	
 json_tags_null_enum/none/postgresql/stdlib	base	json_tags_null_enum/camel_case/postgresql/stdlib/request.json	
@@ -1137,6 +1173,10 @@ missing_semicolon/stdlib	managed-db	-	error: query.sql:5:1: missing semicolon at
 mix_param_types/mysql	base	mix_param_types/mysql/request.json	
 mix_param_types/mysql	managed-db	mix_param_types/mysql/request.json	
 mix_param_types/postgresql	base	mix_param_types/postgresql/request.json	
+mssql_named_param_case/mssql	base	mssql_named_param_case/mssql/request.json	
+mssql_sql_package_pgx/mssql	base	mssql_sql_package_pgx/mssql/request.json	sqlc expects: error generating code: invalid options: engine "mssql" supports sql_package "database/sql" only, not "pgx/v5"
+multibyte_comment/sqlite	base	multibyte_comment/sqlite/request.json	
+multibyte_comment/sqlite	managed-db	multibyte_comment/sqlite/request.json	
 multidimension_array/pgx/v4	base	multidimension_array/pgx/v4/request.json	
 multidimension_array/pgx/v4	managed-db	multidimension_array/pgx/v4/request.json	
 multidimension_array/pgx/v5	base	multidimension_array/pgx/v4/request.json	
@@ -1149,8 +1189,14 @@ multischema/pgx/v5	base	multischema/pgx/v4/request.json
 multischema/pgx/v5	managed-db	multischema/pgx/v4/request.json	
 multischema/stdlib	base	multischema/pgx/v4/request.json	
 multischema/stdlib	managed-db	multischema/pgx/v4/request.json	
+mysql_ddl_routines/mysql	base	mysql_ddl_routines/mysql/request.json	
+mysql_ddl_routines/mysql	managed-db	mysql_ddl_routines/mysql/request.json	
+mysql_default_expression/mysql	base	mysql_default_expression/mysql/request.json	
+mysql_default_expression/mysql	managed-db	mysql_default_expression/mysql/request.json	
 mysql_default_value/mysql	base	mysql_default_value/mysql/request.json	
 mysql_default_value/mysql	managed-db	mysql_default_value/mysql/request.json	
+mysql_json_table/mysql	base	mysql_json_table/mysql/request.json	
+mysql_json_table/mysql	managed-db	mysql_json_table/mysql/request.json	
 mysql_optimizer_hints/mysql	base	mysql_optimizer_hints/mysql/request.json	
 mysql_optimizer_hints/mysql	managed-db	mysql_optimizer_hints/mysql/request.json	
 mysql_reference_manual	base	mysql_reference_manual/request.0.json	
@@ -1210,6 +1256,12 @@ output_files_suffix/pgx/v5	base	output_file_names/stdlib/request.json
 output_files_suffix/pgx/v5	managed-db	output_file_names/stdlib/request.json	
 output_files_suffix/stdlib	base	output_file_names/stdlib/request.json	
 output_files_suffix/stdlib	managed-db	output_file_names/stdlib/request.json	
+output_models_path/postgresql	base	output_models_path/postgresql/request.json	
+output_models_path/postgresql	managed-db	output_models_path/postgresql/request.managed-db.json	
+output_models_shared/postgresql	base	output_models_shared/postgresql/request.0.json	
+output_models_shared/postgresql	base	output_models_shared/postgresql/request.1.json	
+output_models_shared/postgresql	managed-db	output_models_shared/postgresql/request.managed-db.0.json	
+output_models_shared/postgresql	managed-db	output_models_shared/postgresql/request.1.json	
 overrides/mysql	base	overrides/mysql/request.json	
 overrides/mysql	managed-db	overrides/mysql/request.json	
 overrides/postgresql/pgx/v4	base	overrides/postgresql/pgx/v4/request.json	
@@ -1232,6 +1284,14 @@ overrides_config/v2/yaml/global_and_queryset	base	overrides_config/v2/yaml/globa
 overrides_config/v2/yaml/global_and_queryset	managed-db	overrides_config/v2/yaml/global/request.managed-db.json	
 overrides_config/v2/yaml/queryset	base	overrides_config/v2/yaml/global/request.json	
 overrides_config/v2/yaml/queryset	managed-db	overrides_config/v2/yaml/global/request.managed-db.json	
+overrides_decimal_package/postgresql	base	overrides_decimal_package/postgresql/request.json	
+overrides_decimal_package/postgresql	managed-db	overrides_decimal_package/postgresql/request.managed-db.json	
+overrides_global_engine	base	overrides_global_engine/request.0.json	
+overrides_global_engine	base	overrides_global_engine/request.1.json	
+overrides_global_engine	base	overrides_global_engine/request.2.json	
+overrides_global_engine	managed-db	overrides_global_engine/request.0.json	
+overrides_global_engine	managed-db	overrides_global_engine/request.1.json	
+overrides_global_engine	managed-db	overrides_global_engine/request.2.json	
 overrides_go_struct_tags/invalid_tags	base	overrides_go_struct_tags/invalid_tags/request.json	sqlc expects: error generating code: bad syntax for struct tag pair
 overrides_go_struct_tags/invalid_tags	managed-db	overrides_go_struct_tags/invalid_tags/request.json	sqlc expects: error generating code: bad syntax for struct tag pair
 overrides_go_struct_tags/mysql	base	overrides_go_struct_tags/mysql/request.json	
@@ -1401,6 +1461,9 @@ returning/postgresql/stdlib	base	returning/postgresql/pgx/v4/request.json
 returning/postgresql/stdlib	managed-db	returning/postgresql/pgx/v4/request.json	
 returning/sqlite	base	returning/sqlite/request.json	
 returning/sqlite	managed-db	returning/sqlite/request.json	
+returning_old_new/postgresql/pgx/v5	base	returning_old_new/postgresql/pgx/v5/request.json	
+returning_old_new/postgresql/stdlib	base	returning_old_new/postgresql/pgx/v5/request.json	
+scalar_function_as_table/sqlite	base	-	error: query.sql:2:8: column "a" does not exist
 schema_scoped_create/mysql	base	schema_scoped_create/mysql/request.json	
 schema_scoped_create/postgresql/pgx/v4	base	schema_scoped_create/postgresql/pgx/v4/request.json	
 schema_scoped_create/postgresql/pgx/v4	managed-db	schema_scoped_create/postgresql/pgx/v4/request.managed-db.json	
@@ -1493,6 +1556,8 @@ select_nested_count/postgresql	base	select_nested_count/postgresql/request.json
 select_nested_count/postgresql	managed-db	select_nested_count/postgresql/request.json	
 select_nested_count/sqlite	base	select_nested_count/sqlite/request.json	
 select_nested_count/sqlite	managed-db	select_nested_count/sqlite/request.json	
+select_no_columns/pgx/v5	base	select_no_columns/pgx/v5/request.json	
+select_no_columns/pgx/v5	managed-db	select_no_columns/pgx/v5/request.json	
 select_not_exists/pgx/v4	base	select_not_exists/pgx/v4/request.json	
 select_not_exists/pgx/v4	managed-db	select_not_exists/pgx/v4/request.managed-db.json	
 select_not_exists/pgx/v5	base	select_not_exists/pgx/v4/request.json	
@@ -1545,6 +1610,8 @@ select_union_subquery/mysql	base	select_union_subquery/mysql/request.json
 select_union_subquery/mysql	managed-db	select_union_subquery/mysql/request.json	
 select_union_subquery/postgresql	base	select_union_subquery/postgresql/request.json	
 select_union_subquery/postgresql	managed-db	select_union_subquery/postgresql/request.json	
+select_values_subquery/sqlite	base	select_values_subquery/sqlite/request.json	
+select_values_subquery/sqlite	managed-db	select_values_subquery/sqlite/request.json	
 selectstatic/mysql	base	selectstatic/mysql/request.json	
 selectstatic/mysql	managed-db	selectstatic/mysql/request.json	
 show_warnings/mysql	base	show_warnings/mysql/request.json	
@@ -1575,12 +1642,12 @@ sqlc_arg/postgresql/stdlib	base	sqlc_arg/postgresql/pgx/v4/request.json
 sqlc_arg/postgresql/stdlib	managed-db	sqlc_arg/postgresql/pgx/v4/request.json	
 sqlc_arg/sqlite	base	sqlc_arg/sqlite/request.json	
 sqlc_arg/sqlite	managed-db	sqlc_arg/sqlite/request.json	
-sqlc_arg_invalid/mysql	base	-	error: query.sql:1:1: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter t
-sqlc_arg_invalid/mysql	managed-db	-	error: query.sql:1:1: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter t
-sqlc_arg_invalid/postgresql	base	-	error: query.sql:1:1: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter t
-sqlc_arg_invalid/postgresql	managed-db	-	error: query.sql:1:1: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter t
-sqlc_arg_invalid/sqlite	base	-	error: query.sql:7:1: function "sqlc.argh" does not exist query.sql:10:45: expected 1 parameter to sqlc.arg; got 2 query.sql:13:45: expected 1 parameter to sqlc.arg; got 0 query.sql:16:45: expected parameter
-sqlc_arg_invalid/sqlite	managed-db	-	error: query.sql:7:1: function "sqlc.argh" does not exist query.sql:10:45: expected 1 parameter to sqlc.arg; got 2 query.sql:13:45: expected 1 parameter to sqlc.arg; got 0 query.sql:16:45: expected parameter
+sqlc_arg_invalid/mysql	base	-	error: query.sql:2:45: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter 
+sqlc_arg_invalid/mysql	managed-db	-	error: query.sql:2:45: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter 
+sqlc_arg_invalid/postgresql	base	-	error: query.sql:2:45: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter 
+sqlc_arg_invalid/postgresql	managed-db	-	error: query.sql:2:45: function "sqlc.argh" does not exist query.sql:5:45: expected 1 parameter to sqlc.arg; got 2 query.sql:8:45: expected 1 parameter to sqlc.arg; got 0 query.sql:11:45: expected parameter 
+sqlc_arg_invalid/sqlite	base	-	error: query.sql:7:45: function "sqlc.argh" does not exist query.sql:10:45: expected 1 parameter to sqlc.arg; got 2 query.sql:13:45: expected 1 parameter to sqlc.arg; got 0 query.sql:16:45: expected paramete
+sqlc_arg_invalid/sqlite	managed-db	-	error: query.sql:7:45: function "sqlc.argh" does not exist query.sql:10:45: expected 1 parameter to sqlc.arg; got 2 query.sql:13:45: expected 1 parameter to sqlc.arg; got 0 query.sql:16:45: expected paramete
 sqlc_embed/mysql	base	sqlc_embed/mysql/request.json	
 sqlc_embed/postgresql/pgx	base	sqlc_embed/postgresql/pgx/request.json	
 sqlc_embed/postgresql/pgx	managed-db	sqlc_embed/postgresql/pgx/request.json	
@@ -1610,10 +1677,16 @@ sqlc_slice/sqlite	base	sqlc_slice/sqlite/request.json
 sqlc_slice/sqlite	managed-db	sqlc_slice/sqlite/request.json	
 sqlc_slice_prepared/sqlite	base	sqlc_slice_prepared/sqlite/request.json	
 sqlc_slice_prepared/sqlite	managed-db	sqlc_slice_prepared/sqlite/request.json	
+sqlite_func_nullable_arg/sqlite	base	sqlite_func_nullable_arg/sqlite/request.json	
+sqlite_func_nullable_arg/sqlite	managed-db	sqlite_func_nullable_arg/sqlite/request.json	
+sqlite_named_params/sqlite	base	sqlite_named_params/sqlite/request.json	
+sqlite_named_params/sqlite	managed-db	sqlite_named_params/sqlite/request.json	
 sqlite_skip_todo	base	sqlite_skip_todo/request.json	
 sqlite_skip_todo	managed-db	sqlite_skip_todo/request.json	
 sqlite_table_options/sqlite	base	sqlite_table_options/sqlite/request.json	
 sqlite_table_options/sqlite	managed-db	sqlite_table_options/sqlite/request.json	
+sqlite_true_false/sqlite	base	sqlite_true_false/sqlite/request.json	
+sqlite_true_false/sqlite	managed-db	sqlite_true_false/sqlite/request.json	
 star_expansion/mysql	base	star_expansion/mysql/request.json	
 star_expansion/mysql	managed-db	star_expansion/mysql/request.json	
 star_expansion/postgresql/pgx/v4	base	star_expansion/postgresql/pgx/v4/request.json	
@@ -1624,6 +1697,12 @@ star_expansion/postgresql/stdlib	base	star_expansion/postgresql/pgx/v4/request.j
 star_expansion/postgresql/stdlib	managed-db	star_expansion/postgresql/pgx/v4/request.json	
 star_expansion/sqlite	base	star_expansion/sqlite/request.json	
 star_expansion/sqlite	managed-db	star_expansion/sqlite/request.json	
+star_expansion_core/mysql	base	star_expansion_core/mysql/request.json	
+star_expansion_core/mysql	managed-db	star_expansion_core/mysql/request.json	
+star_expansion_core/postgresql	base	star_expansion_core/postgresql/request.json	
+star_expansion_core/postgresql	managed-db	star_expansion_core/postgresql/request.json	
+star_expansion_core/sqlite	base	star_expansion_core/sqlite/request.json	
+star_expansion_core/sqlite	managed-db	star_expansion_core/sqlite/request.json	
 star_expansion_cte/pgx/v4	base	star_expansion_cte/pgx/v4/request.json	
 star_expansion_cte/pgx/v4	managed-db	star_expansion_cte/pgx/v4/request.json	
 star_expansion_cte/pgx/v5	base	star_expansion_cte/pgx/v4/request.json	
@@ -1734,6 +1813,8 @@ update_join/mysql	base	update_join/mysql/request.json
 update_join/mysql	managed-db	update_join/mysql/request.json	
 update_join/postgresql	base	update_join/postgresql/request.json	
 update_join/postgresql	managed-db	update_join/postgresql/request.managed-db.json	
+update_join_json_table/mysql	base	update_join_json_table/mysql/request.json	
+update_join_json_table/mysql	managed-db	update_join_json_table/mysql/request.json	
 update_set/myql	base	update_set/myql/request.json	
 update_set/myql	managed-db	update_set/myql/request.json	
 update_set/postgresql/pgx/v4	base	update_set/postgresql/pgx/v4/request.json	
@@ -1771,6 +1852,7 @@ vet_failures	base	build_tags/postgresql/stdlib/request.json	sqlc expects: query.
 vet_failures	managed-db	build_tags/postgresql/stdlib/request.managed-db.json	sqlc expects: query.sql: GetAuthor: no-pg: invalid engine: postgresql query.sql: ListAuthors: no-pg: invalid engine: postgresql query.sql: CreateAuthor: no-pg: invalid engine: postgresql query.sql: CreateAuthor: on
 virtual_table/sqlite	base	virtual_table/sqlite/request.json	
 virtual_table/sqlite	managed-db	virtual_table/sqlite/request.json	
+virtual_table_fts5_hidden/sqlite	core	virtual_table_fts5_hidden/sqlite/request.core.json	
 wasm_plugin_sqlc_gen_greeter	base	build_tags/postgresql/stdlib/request.json	
 wasm_plugin_sqlc_gen_greeter	managed-db	build_tags/postgresql/stdlib/request.managed-db.json	
 wasm_plugin_sqlc_gen_test	base	build_tags/postgresql/stdlib/request.json	

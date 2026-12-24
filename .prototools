@@ -1,4 +1,4 @@
-sqlc = "1.31.1"
+sqlc = "1.32.0"
 
 # Pinned to a commit and not a branch, as the plugin decides which binary is downloaded and run
 [plugins.tools]

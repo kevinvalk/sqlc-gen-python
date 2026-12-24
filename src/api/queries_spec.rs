@@ -19,29 +19,6 @@ fn each_query_file_is_a_module_named_after_its_stem_in_sqlc_order() {
 }
 
 #[test]
-fn a_sqlite_query_from_the_first_non_ascii_text_of_its_file_on_is_an_error() {
-    let query = |name: &str, filename: &str, comment: &str| plugin::Query {
-        name: name.into(),
-        filename: filename.into(),
-        comments: vec![comment.into()],
-        ..query(":exec", "SELECT 1")
-    };
-    let queries = vec![
-        query("A", "a.sql", "plain"),
-        query("B", "a.sql", "café"),
-        query("C", "a.sql", "plain"),
-        query("D", "b.sql", "plain"),
-    ];
-    let error = error_of(try_resolve_on("sqlite", queries.clone()));
-    assert!(error.contains(r#"a.sql: query "B": sqlc misplaces"#), "{error}");
-    assert!(!error.contains(r#"query "C""#), "one problem per file: {error}");
-
-    let resolved = try_resolve_on("sqlite", vec![queries[0].clone(), queries[3].clone()]).unwrap();
-    assert_eq!(resolved.len(), 2);
-    assert!(try_resolve_on("postgresql", queries).is_ok());
-}
-
-#[test]
 fn a_query_file_that_would_replace_a_generated_module_is_an_error() {
     // On a case-insensitive file system, `Models.py` is `models.py`.
     for (filename, stem) in [
@@ -119,7 +96,7 @@ authors.sql: query "A": column "value; net" has type "geometry", which has no ve
 authors.sql: query "C": column "value; net" has type "geometry", which has no verified Python mapping
   name its Python type with an override (db_type "geometry"), or, for a domain, declare the column with its base type and a CHECK constraint; or set unknown_type: Any to leave it unchecked
 authors.sql: query "B": column "value; net" has a type sqlc could not infer
-  add a cast, as <expr>::<type>, or coalesce(<expr>, <default>)::<type> if it can be NULL, as sqlc reports every cast NOT NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked"#
+  add a cast, as <expr>::<type>, or coalesce(<expr>, <default>)::<type> if it can be NULL, as sqlc can report a nullable cast as NOT NULL; with a database block in sqlc.yaml, also set analyzer: {database: false}, as only sqlc's static analysis can be told from a guess; or set unknown_type: Any to leave it unchecked"#
     );
 }
 
@@ -565,7 +542,7 @@ fn a_recursive_term_in_parentheses_is_read_and_one_we_cannot_read_widens_what_re
                    SELECT (SELECT a.id FROM authors a WHERE a.id > r.id ORDER BY a.id LIMIT 1) FROM r WHERE r.id IS NOT NULL
                  ) SELECT id FROM r";
     assert_eq!(optional("postgresql", chain, &["pg_catalog.int8"]), [true]);
-    // sqlc reports every cast NOT NULL, also the one of a nullable column beside a relation we cannot read
+    // sqlc reports a cast of a nullable column beside a relation we cannot read as NOT NULL.
     let values = "WITH RECURSIVE r(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM r WHERE n < 3)
                   SELECT (a.bio || 'x')::text FROM r JOIN authors a ON a.id = r.n";
     assert_eq!(optional("postgresql", values, &["text"]), [true]);
@@ -633,7 +610,7 @@ fn what_sqlc_types_by_its_form_is_an_error_that_asks_for_a_cast() {
     };
     for sql in ["SELECT id & 6 AS v FROM authors", "SELECT (id << 2) AS v FROM authors"] {
         assert!(
-            refused("sqlite", ":many", sql, "bool").contains("an integer of bits"),
+            refused("sqlite", ":many", sql, "int").contains("typed by its form"),
             "{sql}"
         );
     }

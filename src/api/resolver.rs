@@ -221,7 +221,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub(super) fn field(&self, name: String, reported: &plugin::Column, facts: &sqlc_typing::Column) -> Result<Field> {
-        let column = facts.apply(reported);
+        let column = facts.apply(self.engine, reported);
         let described = if column.name.is_empty() { &name } else { &column.name };
         let what = format!("column \"{described}\"");
         let ty = match sqlc_typing::expression_problem(self.engine, &column, self.catalog, facts, &name) {
@@ -230,7 +230,7 @@ impl<'a> Resolver<'a> {
         };
         Ok(Field {
             ty,
-            comment: column.comment,
+            comment: reported.comment.clone(),
             name,
         })
     }

@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use super::*;
 use crate::plugin;
+use crate::sqlc_typing::count_type;
 use crate::sqlc_typing::tokens::column;
 
 const DERIVED: (&str, &str) = (
@@ -22,7 +23,7 @@ const UNION: (&str, &str) = (
 struct Field {
     name: String,
     ty: Option<String>,
-    item: Item,
+    item: Column,
 }
 
 type Relations = BTreeMap<String, Option<Rc<Vec<Field>>>>;
@@ -215,17 +216,30 @@ impl Read<'_> {
                 .find(|source| source.alias.as_ref().or(source.table.as_ref()) == Some(&name))?;
             (self.engine == Engine::PostgreSql && self.table(source).is_some()).then(|| Field {
                 ty: source.table.clone(),
-                item: Item::nullable(source.outer),
+                item: Column::nullable(source.outer),
                 name,
             })
         };
         let lookup = |tokens: &[Leveled]| {
-            self.field(tokens, sources, &local).or_else(|| row(tokens)).or_else(|| {
+            if let Some(field) = self.field(tokens, sources, &local) {
+                return Some(field);
+            }
+            if let [(_, _, qualifier), (_, _, "."), name] = tokens
+                && branch
+                    .returning
+                    .iter()
+                    .flatten()
+                    .any(|alias| unquoted(alias) == unquoted(qualifier))
+                && let Some(field) = self.field(std::slice::from_ref(name), sources?.get(..1), &local)
+            {
+                return Some(field);
+            }
+            row(tokens).or_else(|| {
                 let parts = column(tokens)?;
                 let name = unquoted(parts.last()?);
                 sources.is_none_or(|sources| unplaced(&parts, sources)).then(|| Field {
                     name,
-                    item: Item::nullable(true),
+                    item: Column::nullable(true),
                     ..Field::default()
                 })
             })
@@ -280,11 +294,11 @@ impl Read<'_> {
                                 .field(key, sources, &local)
                                 .is_some_and(|column| column.ty.is_some())
                     });
-                field.item.nullable |= !aggregate && !defaulted;
+                field.item.may_be_null |= !aggregate && !defaulted;
             }
             let form = form(tokens, &self.aggregates);
-            field.item = Item {
-                nullable: field.item.nullable,
+            field.item = Column {
+                may_be_null: field.item.may_be_null,
                 required_elements: field.item.required_elements,
                 problem: field.item.problem.or(form.problem),
                 ..form
@@ -312,7 +326,7 @@ impl Read<'_> {
                 field.ty = Some("text".into());
                 field.item.problem = None;
             }
-            field.item.nullable = true;
+            field.item.may_be_null = true;
             field.item.required_elements = false;
         }
         Some(fields)
@@ -354,7 +368,7 @@ impl Read<'_> {
                     "[]".repeat(usize::try_from(column.array_dims).unwrap_or(0).min(6))
                 )
             }),
-            item: Item::nullable(!column.not_null),
+            item: Column::nullable(!column.not_null),
         }
     }
 
@@ -376,7 +390,7 @@ impl Read<'_> {
             None => self.table(source)?.columns.iter().map(|c| self.declared(c)).collect(),
         };
         for field in &mut fields {
-            field.item.nullable |= source.outer;
+            field.item.may_be_null |= source.outer;
         }
         Some(fields)
     }
@@ -396,10 +410,10 @@ impl Read<'_> {
                 // A relation we could not read may well have the column
                 Some(None) => Some(Field {
                     name: name.clone(),
-                    item: Item {
-                        nullable: true,
+                    item: Column {
+                        may_be_null: true,
                         problem: Some(DERIVED),
-                        ..Item::default()
+                        ..Column::default()
                     },
                     ..Field::default()
                 }),
@@ -412,7 +426,7 @@ impl Read<'_> {
                 if found.is_some() {
                     return None;
                 }
-                field.item.nullable |= source.outer;
+                field.item.may_be_null |= source.outer;
                 found = Some(field);
             }
         }
@@ -425,7 +439,7 @@ impl Read<'_> {
     fn expression(&self, tokens: &[Leveled], scope: Scope, depth: usize) -> Field {
         if depth >= 48 || tokens.is_empty() {
             return Field {
-                item: Item::nullable(true),
+                item: Column::nullable(true),
                 ..Field::default()
             };
         }
@@ -435,7 +449,7 @@ impl Read<'_> {
             ..Field::default()
         };
         let nullable = |nullable: bool| Field {
-            item: Item::nullable(nullable),
+            item: Column::nullable(nullable),
             ..Field::default()
         };
         if let Some((body, [])) = parenthesised(tokens) {
@@ -470,17 +484,17 @@ impl Read<'_> {
         let operator = |words: &[&str]| operators(tokens).find(|&at| is(tokens[at].2, words));
         if let Some(at) = operator(&["and", "or", "like", "ilike", "in", "between"]) {
             return Field {
-                item: Item::nullable(
+                item: Column::nullable(
                     is(tokens[at].2, &["in", "between"])
-                        || recurse(&tokens[..at]).item.nullable
-                        || recurse(&tokens[at + 1..]).item.nullable,
+                        || recurse(&tokens[..at]).item.may_be_null
+                        || recurse(&tokens[at + 1..]).item.may_be_null,
                 ),
                 ..valued("bool")
             };
         }
         if is(tokens[0].2, &["not"]) {
             return Field {
-                item: Item::nullable(recurse(&tokens[1..]).item.nullable),
+                item: Column::nullable(recurse(&tokens[1..]).item.may_be_null),
                 ..valued("bool")
             };
         }
@@ -507,9 +521,9 @@ impl Read<'_> {
             let left = recurse(&tokens[..at]);
             let right = recurse(right);
             return Field {
-                item: Item::nullable(
-                    left.item.nullable
-                        || right.item.nullable
+                item: Column::nullable(
+                    left.item.may_be_null
+                        || right.item.may_be_null
                         || (self.engine != Engine::PostgreSql && matches!(op, "/" | "%")),
                 ),
                 ty: matches!(op, "=" | "<>" | "!=" | "<" | ">" | "<=" | ">=" | "!").then(|| "bool".into()),
@@ -525,9 +539,9 @@ impl Read<'_> {
             let unread = self.engine == Engine::MySql && is_time(&ty) && !value.ty.as_deref().is_some_and(is_time);
             return Field {
                 ty: Some(self.engine.type_name(&ty)),
-                item: Item {
+                item: Column {
                     problem: None,
-                    nullable: value.item.nullable || unread,
+                    may_be_null: value.item.may_be_null || unread,
                     ..value.item
                 },
                 ..value
@@ -549,7 +563,9 @@ impl Read<'_> {
                 _ => None,
             };
             return Field {
-                item: Item::nullable((depth > 0 && ty.is_none()) || is(value, &["null"]) || *kind == Kind::Placeholder),
+                item: Column::nullable(
+                    (depth > 0 && ty.is_none()) || is(value, &["null"]) || *kind == Kind::Placeholder,
+                ),
                 ty,
                 name: unquoted(value),
             };
@@ -567,7 +583,7 @@ impl Read<'_> {
                 return Field {
                     name: unquoted(name),
                     ty,
-                    item: Item::nullable(arguments.iter().all(|argument| argument.item.nullable)),
+                    item: Column::nullable(arguments.iter().all(|argument| argument.item.may_be_null)),
                 };
             }
             if let Some(field) = self.aggregate(name, arguments, after, scope, depth) {
@@ -584,7 +600,7 @@ impl Read<'_> {
                 && let Some(fields) = self.query(&lowered(rows), scope.relations, depth + 1)
             {
                 field.item.required_elements =
-                    matches!(&fields[..], [f] if f.ty.is_some() && !f.item.nullable && f.item.problem.is_none());
+                    matches!(&fields[..], [f] if f.ty.is_some() && !f.item.may_be_null && f.item.problem.is_none());
             }
             return field;
         }
@@ -618,10 +634,7 @@ impl Read<'_> {
         if is(name, &["count"]) {
             return Some(Field {
                 name: "count".into(),
-                ty: Some(
-                    self.engine
-                        .type_name(crate::sqlc_typing::inference::count_type(self.engine)),
-                ),
+                ty: Some(self.engine.type_name(count_type(self.engine))),
                 ..Field::default()
             });
         }
@@ -630,7 +643,7 @@ impl Read<'_> {
         }
 
         let input = aggregate_input(arguments);
-        let input_valued = !self.expression(input, scope, depth + 1).item.nullable;
+        let input_valued = !self.expression(input, scope, depth + 1).item.may_be_null;
         let filter = match after {
             [(_, _, filter), rest @ ..] if is(filter, &["filter"]) => {
                 parenthesised(rest).map(|(predicate, _)| predicate)
@@ -651,7 +664,7 @@ impl Read<'_> {
                 ],
             );
         let mut field = Field::default();
-        field.item.nullable = !(grouped && input_valued);
+        field.item.may_be_null = !(grouped && input_valued);
         field.item.required_elements =
             self.engine == Engine::PostgreSql && is(name, &["array_agg"]) && (input_valued || filtered);
         Some(field)

@@ -42,7 +42,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               },
               {
                 "name": "id",
@@ -68,7 +69,8 @@
                 "embed_table": null,
                 "original_name": "",
                 "unsigned": false,
-                "array_dims": 0
+                "array_dims": 0,
+                "type_expr": null
               }
             ],
             "comment": ""
@@ -81,7 +83,7 @@
   },
   "queries": [
     {
-      "text": "INSERT INTO users (name) VALUES (?1)\n  RETURNING id",
+      "text": "INSERT INTO users (name)\nVALUES (?1)\nRETURNING id",
       "name": "InsertUserAndReturnID",
       "cmd": ":one",
       "columns": [
@@ -109,7 +111,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -139,8 +142,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -152,7 +157,7 @@
       }
     },
     {
-      "text": "INSERT INTO users (name) VALUES (?1)\n  RETURNING name, id",
+      "text": "INSERT INTO users (name)\nVALUES (?1)\nRETURNING name, id",
       "name": "InsertUserAndReturnUser",
       "cmd": ":one",
       "columns": [
@@ -180,7 +185,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "id",
@@ -206,7 +212,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -236,8 +243,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -249,7 +258,7 @@
       }
     },
     {
-      "text": "UPDATE users SET name = ?1\n  WHERE name = ?2\n  RETURNING id",
+      "text": "UPDATE users\nSET name = ?1\nWHERE name = ?2\nRETURNING id",
       "name": "UpdateUserAndReturnID",
       "cmd": ":one",
       "columns": [
@@ -277,7 +286,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -307,8 +317,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -336,8 +348,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -345,7 +359,7 @@
       "insert_into_table": null
     },
     {
-      "text": "UPDATE users SET name = ?1\n  WHERE name = ?2\n  RETURNING name, id",
+      "text": "UPDATE users\nSET name = ?1\nWHERE name = ?2\nRETURNING name, id",
       "name": "UpdateUserAndReturnUser",
       "cmd": ":one",
       "columns": [
@@ -373,7 +387,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "id",
@@ -399,7 +414,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -429,8 +445,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         },
         {
           "number": 2,
@@ -458,8 +476,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -467,7 +487,7 @@
       "insert_into_table": null
     },
     {
-      "text": "DELETE FROM users\n  WHERE name = ?1\n  RETURNING id",
+      "text": "DELETE FROM users\nWHERE name = ?1\nRETURNING id",
       "name": "DeleteUserAndReturnID",
       "cmd": ":one",
       "columns": [
@@ -495,7 +515,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -525,8 +546,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -534,7 +557,7 @@
       "insert_into_table": null
     },
     {
-      "text": "DELETE FROM users\n  WHERE name = ?1\n  RETURNING name, id",
+      "text": "DELETE FROM users\nWHERE name = ?1\nRETURNING name, id",
       "name": "DeleteUserAndReturnUser",
       "cmd": ":one",
       "columns": [
@@ -562,7 +585,8 @@
           "embed_table": null,
           "original_name": "name",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         },
         {
           "name": "id",
@@ -588,7 +612,8 @@
           "embed_table": null,
           "original_name": "id",
           "unsigned": false,
-          "array_dims": 0
+          "array_dims": 0,
+          "type_expr": null
         }
       ],
       "params": [
@@ -618,8 +643,10 @@
             "embed_table": null,
             "original_name": "name",
             "unsigned": false,
-            "array_dims": 0
-          }
+            "array_dims": 0,
+            "type_expr": null
+          },
+          "name": ""
         }
       ],
       "comments": [],
@@ -627,5 +654,5 @@
       "insert_into_table": null
     }
   ],
-  "sqlc_version": "v1.31.1"
+  "sqlc_version": "v1.32.0"
 }

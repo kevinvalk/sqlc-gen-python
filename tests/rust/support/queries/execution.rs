@@ -427,8 +427,8 @@ fn cut(query: &plugin::Query, engine: Engine, names: &[&str]) -> Option<Sql> {
             Bind {
                 argument: at.unwrap_or(i),
                 number: match engine {
-                    Engine::PostgreSql => parameter.number,
-                    _ => i as i32 + 1,
+                    Engine::MySql => i as i32 + 1,
+                    _ => parameter.number,
                 },
                 name: at.and_then(|at| names.get(at)).copied().unwrap_or("?"),
                 slice: (column.filter(|c| c.is_sqlc_slice)).map(|c| c.name.as_str()),
