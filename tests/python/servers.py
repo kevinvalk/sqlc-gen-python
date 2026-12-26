@@ -48,7 +48,7 @@ MYSQL_ARGUMENTS = ("--skip-log-bin", "--innodb-flush-log-at-trx-commit=0")
 
 CONTAINERS = {
     "postgresql": Container(
-        "postgres:18",
+        "postgres:19",
         "postgresql+psycopg://postgres:sqlc@127.0.0.1:{}/postgres",
         5432,
         (

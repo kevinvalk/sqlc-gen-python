@@ -14,36 +14,38 @@ dev = [
     "aiosqlite==0.22.1",
     # The async driver of the pymysql backend, and SQLAlchemy's (`mysql+asyncmy`). Not aiomysql 0.3.2, as that cannot
     # bind `bytes` on PyMySQL 1.2.
-    "asyncmy==0.2.18",
+    "asyncmy==0.3.0",
     "asyncpg==0.32.0",
     # Draws the arguments of the runtime sweep (autoprop.py).
-    "hypothesis==6.168.5",
-    "mypy==2.4.1",
+    "hypothesis==6.177.1",
+    "mypy==2.5.0",
     # We check the SQL rewriting against PostgreSQL's scanner in scanner.py.
     "pglast==8.9",
-    "psycopg[binary]==3.3.8",
+    "psycopg[binary]==3.3.10",
     # `records: pydantic`
-    "pydantic==2.14.3",
+    "pydantic==2.14.4",
     # The `nodejs` extra bundles node, so pyright never downloads it at runtime
     "pyright[nodejs]==1.1.414",
     "pymysql==1.2.4",
     "pytest==9.2.0",
     # Reads sqlc configurations, which may be YAML, when capturing sqlc's endtoend tests
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.5",
     # IMPORTANT: Must match the ruff crates in Cargo.toml, which the plugin formats with (tests/rust/golden.rs holds
     # the two together).
-    "ruff==0.17.4",
+    "ruff==0.17.8",
     # Generated code must work with SQLAlchemy 2.0 and 2.1, so we test the older one on the minimum Python.
-    "sqlalchemy[asyncio]==2.0.57; python_version < '3.12'",
-    "sqlalchemy[asyncio]==2.1.8; python_version >= '3.12'",
-    "types-pymysql==1.2.4.20261111",
-    "types-pyyaml==6.0.12.20261111",
+    "sqlalchemy[asyncio]==2.0.59; python_version < '3.12'",
+    "sqlalchemy[asyncio]==2.1.10; python_version >= '3.12'",
+    "types-pymysql==1.2.4.20261216",
+    "types-pyyaml==6.0.12.20261217",
 ]
 
 [tool.uv]
 # A range, so a developer's uv need not be the exact release CI runs (`UV_VERSION` in .github/workflows/ci.yml), as
 # uv.lock decides every package either way.
 required-version = ">=0.13.7,<0.15"
+# The same week before we lock a release as cargo waits (.cargo/config.toml).
+exclude-newer = "7 days"
 
 # The lint contract for generated code: every rule, minus those generated code cannot or should not satisfy. `gate.py`
 # applies exactly this to everything the plugin emits, and the developer scripts extend it in `ruff.toml`. We set no

@@ -30,7 +30,7 @@ on:
   # Run twice in the early morning for initial and follow up steps (create pull request and merge)
   schedule:
     # NOTE: We run this "second" in the grand scheme of images, web and infrastructure
-    - cron: 15,45 2 * * * # IMPORTANT: Any renovate auto scheduling periods should be within this time!!!!
+    - cron: 15,45 2 * * * # NOTE: GitHub starts it hours later, so .github/renovate.json5 schedules by day
 
 jobs:
   renovate:

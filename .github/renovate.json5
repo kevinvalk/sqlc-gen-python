@@ -2,17 +2,18 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // Once a week, every update in one branch, merged onto main as soon as CI (ci.yml runs on `renovate/**`), the whole
   // proof, passes on it: majors too. One that fails becomes a pull request, to finish by hand (docs/development.md).
-  extends: ["config:recommended", "group:all", "schedule:weekly"],
+  extends: ["config:recommended", "group:all"],
+  // All of Monday (UTC), as GitHub starts .github/workflows/renovate.yaml hours after its cron.
+  schedule: ["* * * * 1"],
   separateMajorMinor: false,
   automerge: true,
   automergeType: "branch",
-  // IMPORTANT: Within the cron of .github/workflows/renovate.yaml, in UTC as Renovate is without a timezone. Every
-  // day, so a branch whose CI finished after the run that made it still merges.
-  automergeSchedule: ["* 0-6 * * *"],
   // A week before a release is proposed, so a compromised one can be caught and yanked first.
   minimumReleaseAge: "7 days",
-  // What Cargo.lock and uv.lock hold beyond the versions we name.
-  lockFileMaintenance: { enabled: true },
+  // What Cargo.lock and uv.lock hold beyond the versions we name. A refresh has no release date, so it would wait for
+  // that week forever: cargo (.cargo/config.toml) and uv (tests/python/pyproject.toml) hold each package to it instead.
+  // NOTE: It also has a schedule of its own, which `schedule` above does not replace.
+  lockFileMaintenance: { enabled: true, schedule: ["* * * * 1"], minimumReleaseAge: null },
   enabledManagers: ["cargo", "pep621", "github-actions", "custom.regex"],
   // Not config:recommended's, which skip `tests/`, where the Python side of the proof and its databases live.
   ignorePaths: [],
@@ -35,6 +36,12 @@
       matchDepNames: ["ruff", "/^ruff_/"],
     },
     {
+      // A release that draws differently fails the runtime sweep, which then no longer exercises some functions, so on
+      // its own, not to hold up the rest.
+      groupName: "hypothesis",
+      matchPackageNames: ["hypothesis"],
+    },
+    {
       // pglast 8 is PostgreSQL 18's scanner, the one the pinned sqlc parses with: its major moves with sqlc's, by
       // hand.
       matchPackageNames: ["pglast"],
@@ -45,6 +52,11 @@
       matchPackageNames: ["sqlalchemy"],
       matchCurrentValue: "/^==2\\.0\\./",
       allowedVersions: "<2.1",
+    },
+    {
+      // The workflow reads Docker Hub without release dates, and a release without one would wait for its week forever.
+      matchDatasources: ["docker"],
+      minimumReleaseAge: null,
     },
     {
       // MySQL's long-term release. A 9.x is an innovation release, supported only until the next.
@@ -81,7 +93,7 @@
       extractVersionTemplate: "^v?(?<version>.*)$",
     },
     {
-      // The databases the proof runs on, `"postgres:18"` and `"mysql:8.4"` in servers.py. Not MariaDB's, as no range
+      // The databases the proof runs on, `"postgres:19"` and `"mysql:8.4"` in servers.py. Not MariaDB's, as no range
       // holds only its long-term releases (11.4, 11.8, 12.3), so it moves by hand; nor capture.py's POSTGRES, which is
       // the version sqlc's own tests run and moves with sqlc.
       customType: "regex",

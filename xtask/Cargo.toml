@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later OR LicenseRef-KevinValk-Commercial"
 description = "Developer commands for this repository: `cargo xtask <command>`"
 
 [dependencies]
-anyhow = "1.0.104"
-serde_json = "1.0.154"
+anyhow = "1.0.105"
+serde_json = "1.0.157"
 sqlc-gen-python = { path = ".." }
-toml = "1.2.1"
+toml = "1.2.3"

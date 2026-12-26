@@ -9,7 +9,7 @@ Run `cargo xtask verify` to regenerate this report. [Driver probes](../tests/pyt
 
 ## PostgreSQL
 
-Observed on PostgreSQL 18, session TimeZone Europe/Amsterdam, with psycopg 3.3, asyncpg 0.32.
+Observed on PostgreSQL 19, session TimeZone Europe/Amsterdam, with psycopg 3.3, asyncpg 0.32.
 
 | PostgreSQL | Annotation | psycopg | asyncpg | Verdict |
 |---|---|---|---|---|
@@ -111,9 +111,9 @@ Observed on PostgreSQL 18, session TimeZone Europe/Amsterdam, with psycopg 3.3, 
 | `interval[]` | `'1 year 2 mons 3 days 04:05:06.789'` | lossy: `{"1 year 2 mons 3 days 04:05:...` comes back as `{"428 days 04:05:06.789"}` | lossy: `{"1 year 2 mons 3 days 04:05:...` comes back as `{"428 days 04:05:06.789"}` |
 | `interval[]` | `'-178000000 years'` | lossy: `{"-178000000 years"}` comes back as `{"-545490560 days"}` | lossy: `{"-178000000 years"}` comes back as `{"-545490560 days"}` |
 | `json` | `'null'` | lossy: `null` comes back as `NULL` | lossy: `null` comes back as `NULL` |
-| `json` | `'1e400'` | binding back raises InvalidTextRepresentation | binding back raises Error |
+| `json` | `'1e400'` | binding back raises InvalidTextRepresentation | binding back raises DataError |
 | `json[]` | `'null'` | lossy: `{"null"}` comes back as `{NULL}` | lossy: `{"null"}` comes back as `{NULL}` |
-| `json[]` | `'1e400'` | binding back raises InvalidTextRepresentation | binding back raises Error |
+| `json[]` | `'1e400'` | binding back raises InvalidTextRepresentation | binding back raises DataError |
 | `jsonb` | `'null'` | lossy: `null` comes back as `NULL` | lossy: `null` comes back as `NULL` |
 | `jsonb[]` | `'null'` | lossy: `{"null"}` comes back as `{NULL}` | lossy: `{"null"}` comes back as `{NULL}` |
 | `ltree[]` | `''` |  | corrupt: the empty item never returns |
@@ -142,7 +142,7 @@ Observed on PostgreSQL 18, session TimeZone Europe/Amsterdam, with psycopg 3.3, 
 
 ## psycopg-only PostgreSQL
 
-Observed on PostgreSQL 18, session TimeZone Europe/Amsterdam, with psycopg 3.3.
+Observed on PostgreSQL 19, session TimeZone Europe/Amsterdam, with psycopg 3.3.
 
 | psycopg-only PostgreSQL | Annotation | psycopg | Verdict |
 |---|---|---|---|
@@ -177,7 +177,7 @@ Observed on PostgreSQL 18, session TimeZone Europe/Amsterdam, with psycopg 3.3.
 
 ## MySQL
 
-Observed on MySQL 8.4, session time zone +05:30, with pymysql 1.2, asyncmy 0.2.
+Observed on MySQL 8.4, session time zone +05:30, with pymysql 1.2, asyncmy 0.3.
 
 | MySQL | Annotation | PyMySQL | asyncmy | asyncmy, prepared | SQLAlchemy, PyMySQL | SQLAlchemy, asyncmy | Verdict |
 |---|---|---|---|---|---|---|---|

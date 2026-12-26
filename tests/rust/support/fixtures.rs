@@ -54,7 +54,7 @@ pub fn cases() -> Vec<Case> {
             let path = example.join("sqlc.yaml");
             let yaml = fs::read_to_string(&path).unwrap();
             let sqlc_yaml: SqlcYaml =
-                serde_yaml_ng::from_str(&yaml).unwrap_or_else(|error| panic!("parsing {path:?}: {error}"));
+                serde_saphyr::from_str(&yaml).unwrap_or_else(|error| panic!("parsing {path:?}: {error}"));
             (sqlc_yaml.sql.into_iter().flat_map(|package| package.codegen))
                 .map(move |codegen| Case {
                     example: example.clone(),

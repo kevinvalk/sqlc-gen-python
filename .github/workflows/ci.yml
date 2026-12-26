@@ -21,7 +21,7 @@ concurrency:
 env:
   # Exact, and a week old before Renovate proposes it, as this uv runs in the job whose build we release.
   # tests/python/pyproject.toml holds the range a developer's own uv must be in.
-  UV_VERSION: "0.13.7"
+  UV_VERSION: "0.14.0"
 
 jobs:
   # A Renovate branch that failed becomes a pull request whose push already ran these checks, so we skip that pull
@@ -32,7 +32,7 @@ jobs:
     if: >-
       ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/')
       && github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -42,13 +42,13 @@ jobs:
         task: [check, verify --mutants --check, capture --check]
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
       # capture runs sqlc's own singularisation, which is Go. Any Go bootstraps it as sqlc's go.mod selects the
       # toolchain (GOTOOLCHAIN=auto), so `stable` is not a pin.
       - if: matrix.task == 'capture --check'
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
           cache: false

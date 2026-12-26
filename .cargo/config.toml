@@ -3,3 +3,8 @@
 [alias]
 wasm = "build --locked --release --target wasm32-wasip1 --package sqlc-gen-python"
 xtask = "run --quiet --package xtask --"
+
+# A week before we lock a release, so a compromised one can be caught and yanked first. Renovate's own rule covers only
+# the versions we name, not what else a refresh of Cargo.lock brings.
+[registry]
+global-min-publish-age = "7 days"
