@@ -39,8 +39,8 @@ version: "2"
 plugins:
   - name: python
     wasm:
-      url: https://github.com/kevinvalk/sqlc-gen-python/releases/download/v1.3.1/sqlc-gen-python.wasm
-      sha256: a47d2234545d0bca9e30bdcf65e087d7e72a47f3ce1780992ae239f618ce93e0
+      url: https://github.com/kevinvalk/sqlc-gen-python/releases/download/v1.4.0/sqlc-gen-python.wasm
+      sha256: b52277340bcaa306be1ead3d5a5a535b1433030b48fbc7cb1900b834d93c5a2a
 sql:
   - engine: postgresql
     schema: schema.sql
