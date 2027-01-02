@@ -40,8 +40,8 @@ protoc-bin-vendored = "3.3.0"
 
 [dev-dependencies]
 # SQLAlchemy's bind expressions use look-around, which `regex` does not have
-fancy-regex = "0.21.0"
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+fancy-regex = "0.22.0"
+serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 sha2 = "0.11.3"
 similar-asserts = "2.0.0"
 toml = "1.2.3"

@@ -21,7 +21,7 @@ dev = [
     "mypy==2.5.0",
     # We check the SQL rewriting against PostgreSQL's scanner in scanner.py.
     "pglast==8.9",
-    "psycopg[binary]==3.3.10",
+    "psycopg[binary]==3.3.11",
     # `records: pydantic`
     "pydantic==2.14.4",
     # The `nodejs` extra bundles node, so pyright never downloads it at runtime
@@ -36,8 +36,8 @@ dev = [
     # Generated code must work with SQLAlchemy 2.0 and 2.1, so we test the older one on the minimum Python.
     "sqlalchemy[asyncio]==2.0.59; python_version < '3.12'",
     "sqlalchemy[asyncio]==2.1.10; python_version >= '3.12'",
-    "types-pymysql==1.2.4.20261216",
-    "types-pyyaml==6.0.12.20261217",
+    "types-pymysql==1.2.4.20261226",
+    "types-pyyaml==6.0.12.20261226",
 ]
 
 [tool.uv]

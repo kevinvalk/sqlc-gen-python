@@ -1,7 +1,7 @@
 # An exact release and not `stable`, as clippy and rustfmt must not change under a commit. The cost is one bump per
 # Rust release, which Renovate makes.
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 # NOTE: `minimal` leaves out rust-src, as wherever it is installed (rust-analyzer adds it) its path ends up in the
 # plugin's panic messages.
 profile = "minimal"
